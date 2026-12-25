@@ -1,0 +1,106 @@
+# Architecture
+
+## The idea
+
+A coding harness starts agents as child processes and talks to them through
+standard input and output. hop makes that work when the agent, or the command,
+is on another computer of the same owner:
+
+- it feels like a local process (`hop exec box -- claude --print ...`),
+- it survives a lost connection, a sleeping laptop and a restart of the harness,
+- it can do only what the owner of that computer allowed.
+
+hop is not a new network protocol. SSH carries the bytes, proves who is who and
+encrypts. MCP talks to agents. hop adds the part that both lack: **what an agent
+may do on the machine, and work that goes on without a connection.**
+
+### What it is not
+
+- Not a VPN, not a relay, not a cloud service. It never needs a server of ours.
+- Not a terminal multiplexer for people. Use tmux.
+- Not a fleet manager. It is for the computers of one owner, not for thousands.
+- Not a container platform. The sandbox limits an agent; it does not hold
+  a determined attacker with a kernel exploit.
+
+## Parts
+
+    your computer                          the other computer
+    ─────────────                          ──────────────────
+    harness ── stdio ── hop exec ─┐
+    agent ──── MCP ──── hop mcp ──┼─ ssh ── sshd ── hop gate ── keeper ── sandbox ── command
+    you ─────────────── hop run ──┘                 (policy)    (one per     (bwrap,
+                                                                 session)     Seatbelt)
+
+All are the same program.
+
+| Part | Does | Trusts |
+|---|---|---|
+| **client** (`run`, `exec`, `mcp`) | Finds the machine, speaks the protocol, connects again after a loss | The pinned key of the machine. Never what comes back: that is data |
+| **gate** | Starts for each connection. Checks the peer, the grant and the approval, writes the log | sshd, for which key was used. Nothing that the client says |
+| **keeper** | One per session. Owns the process, its output on disk and its limits. Lives on without a connection | The gate, as the same user, through a socket in a private folder |
+| **sandbox** | Limits what the command can read, write and reach | The kernel |
+| **policy** | Grants, approvals and pairings, in one file with a lock | Only the owner at the machine changes it |
+
+### Why there is no daemon
+
+The first plan had a service, `hopd`. A keeper per session is better:
+
+- Nothing to install. Two commands stay two commands.
+- A crash ends one session and not all of them.
+- hop can be updated while sessions run.
+- There is no program that listens all the time.
+
+The price: nothing starts work by itself after a restart of the machine. A
+session is then marked as lost. That is honest, because the process is gone too.
+
+Screen control is the exception. It has to live in the desktop session of the
+user, so it gets a helper of its own, later.
+
+## One primitive: the session
+
+A session is a command with its input, its output on disk, limits and an end.
+
+- **Remote job**: a session that nobody writes to.
+- **Remote agent**: a session whose input and output are the protocol of the
+  agent (stream-json, `codex app-server`, ACP). hop does not read it.
+- **Quick command** (`hop run`): a session that ends with its connection.
+
+So there is one place that starts programs, one that stops them, one that
+limits them and one that logs them.
+
+    starting ──> running ──> ended (exit code | stopped | timed out | over a limit)
+                    │
+                    └──────> lost  (the machine restarted, or the keeper died)
+
+### Connecting again without losing a byte
+
+The keeper writes each piece of output to disk before it sends it, with its
+position. A client that comes back says the last position that it saw. Input has
+positions too: the keeper says how much it took, and the client sends the rest
+again. So a harness sees one unbroken process. Details: [protocol.md](protocol.md).
+
+## Grants
+
+The owner gives each paired computer a grant. A new one gets the default, which
+is the sandbox where it works and otherwise read-only.
+
+| Field | Meaning |
+|---|---|
+| `mode` | `read-only`, `sandbox` or `host` |
+| `folders` | What it may work in. Never the home folder, `~/.ssh` or hop's own files |
+| `network` | `off`, or `on` |
+| `limits` | Sessions at once, time, output, memory, processes |
+
+A harness and a phone can so have different rights on the same machine.
+
+## Decisions
+
+| Decision | Instead of | Because |
+|---|---|---|
+| Use the `ssh` of the system | An SSH library | Its keys, `ProxyJump`, updates and 25 years of attacks |
+| Forced command per key | A port of our own | Nothing new listens. A stolen key opens only the gate |
+| JSON lines | gRPC, protobuf | One can read it, and every language has it. Base64 costs a third on data, which text can bear |
+| Keeper per session | A daemon | See above |
+| bubblewrap and Seatbelt | Docker | Starts in milliseconds and needs no root and no daemon |
+| Go | Rust | One static file for each system, and quick to build. KrakenCode only starts the program, so its language does not matter |
+| No relay | A server for hard networks | Tailscale solves it. A relay would be a target, and a bill |
