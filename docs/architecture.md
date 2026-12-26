@@ -26,20 +26,24 @@ may do on the machine, and work that goes on without a connection.**
 
     your computer                          the other computer
     ─────────────                          ──────────────────
-    harness ── stdio ── hop exec ─┐
+    harness ── SDK ──── hop api ──┐
+    harness ── stdio ── hop exec ─┤
     agent ──── MCP ──── hop mcp ──┼─ ssh ── sshd ── hop gate ── keeper ── sandbox ── command
-    you ─────────────── hop run ──┘                 (policy)    (one per     (bwrap,
-                                                                 session)     Seatbelt)
+    git ─────────────── hop:// ───┤                 (policy)    (one per     (bwrap,
+    you ─────────────── hop run ──┘                              session)     Seatbelt)
+                                                               │
+                                                             proxy ── the model, named hosts
 
 All are the same program.
 
 | Part | Does | Trusts |
 |---|---|---|
-| **client** (`run`, `exec`, `mcp`) | Finds the machine, speaks the protocol, connects again after a loss | The pinned key of the machine. Never what comes back: that is data |
+| **client** (`run`, `exec`, `mcp`, `api`) | Finds the machine, speaks the protocol, connects again after a loss | The pinned key of the machine. Never what comes back: that is data |
 | **gate** | Starts for each connection. Checks the peer, the grant and the approval, writes the log | sshd, for which key was used. Nothing that the client says |
 | **keeper** | One per session. Owns the process, its output on disk and its limits. Lives on without a connection | The gate, as the same user, through a socket in a private folder |
+| **proxy** | In the keeper. The only way out of a sandbox without network. Knows the hosts of the grant, and adds the key of the owner to requests for the model | Nothing that comes from the sandbox |
 | **sandbox** | Limits what the command can read, write and reach | The kernel |
-| **policy** | Grants, approvals and pairings, in one file with a lock | Only the owner at the machine changes it |
+| **policy** | Grants, approvals and pairings, in one file with a lock | The user account of the owner. Agents in the sandbox can't reach it |
 
 ### Why there is no daemon
 
@@ -61,7 +65,9 @@ user, so it gets a helper of its own, later.
 A session is a command with its input, its output on disk, limits and an end.
 
 - **Remote job**: a session that nobody writes to.
-- **Remote agent**: a session whose input and output are the protocol of the
+- **Headless agent** (`hop agent`): a session that the machine starts from a task. The
+  machine knows the options of each agent, so its log says what was asked.
+- **Remote agent** (`hop exec`): a session whose input and output are the protocol of the
   agent (stream-json, `codex app-server`, ACP). hop does not read it.
 - **Quick command** (`hop run`): a session that ends with its connection.
 
@@ -87,11 +93,21 @@ is the sandbox where it works and otherwise read-only.
 | Field | Meaning |
 |---|---|
 | `mode` | `read-only`, `sandbox` or `host` |
-| `folders` | What it may work in. Never the home folder, `~/.ssh` or hop's own files |
-| `network` | `off`, or `on` |
-| `limits` | Sessions at once, time, output, memory, processes |
+| `network` | off or on, only for the sandbox |
+| `hosts` | What the sandbox can reach without network, from `hop network` |
+| `logins` | Agents that can use a key of the owner, from `hop login` |
+| `read` | Folders with programs that the sandbox may start, from `hop allow` |
+| `limits` | Sessions at once, time and output of each |
 
-A harness and a phone can so have different rights on the same machine.
+A harness and a phone can so have different rights on the same machine. The
+shared folder is one for the machine. More about all this: [security.md](security.md).
+
+## SDKs
+
+They start `hop api` and speak JSON lines with it, the same frames as between
+client and gate. None has SSH, keys or connecting again in it. So three
+languages can't have three different security holes, and an update of hop fixes
+all of them. Rules and tests: [sdk.md](sdk.md).
 
 ## Decisions
 
@@ -101,6 +117,9 @@ A harness and a phone can so have different rights on the same machine.
 | Forced command per key | A port of our own | Nothing new listens. A stolen key opens only the gate |
 | JSON lines | gRPC, protobuf | One can read it, and every language has it. Base64 costs a third on data, which text can bear |
 | Keeper per session | A daemon | See above |
-| bubblewrap and Seatbelt | Docker | Starts in milliseconds and needs no root and no daemon |
+| bubblewrap and Seatbelt | Docker | Starts in milliseconds and needs no root and no daemon. Apple doesn't support own Seatbelt profiles, so hop proves that they hold |
+| SDKs start `hop api` | The protocol in each language | See above. Costs a process for each request |
+| A token, and an address of hop for the model | Opening TLS with a certificate of our own, as others do | Claude Code and Codex let one set the address. So hop never reads other traffic, and no program has to trust a new certificate |
+| JSON files for the state | A database | Small, one writer at a time, and one can read them |
 | Go | Rust | One static file for each system, and quick to build. KrakenCode only starts the program, so its language does not matter |
 | No relay | A server for hard networks | Tailscale solves it. A relay would be a target, and a bill |

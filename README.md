@@ -1,49 +1,111 @@
 # hop
 
-Lets your agents work on your other computers, over plain SSH. It works with a
-Tailscale name, an IP or a domain.
+Lets your coding agents work on your other computers: a Linux server, a
+Raspberry Pi, another Mac. Over plain SSH, with a sandbox, approvals and a log.
+
+- **Commands and jobs.** They go on when your laptop sleeps.
+- **Whole agents.** Give Claude Code or Codex a task on another computer. They work
+  on a branch of their own, without questions, and never see your key.
+- **Like a local process.** Also when the connection is lost and comes back. No byte
+  is lost.
+- **For every agent.** MCP server, command line, and SDKs for
+  [TypeScript](sdk/typescript), [Go](sdk/go) and [Rust](sdk/rust).
+- **No cloud, no open port, no service to install.** One program, and your SSH
+  over Tailscale, an IP or a domain.
+
+> Early version. Tested on macOS and Linux. Read
+> [where its security ends](docs/security.md#where-it-ends) before you use it.
 
 ## Start
 
-Put the `hop` program on both computers. The machine to control needs SSH on,
-and on Linux also bubblewrap (`sudo apt install bubblewrap`).
+Put `hop` on both computers. The machine to control needs SSH on, and on Linux
+also bubblewrap (`sudo apt install bubblewrap`). hop tells you what is missing.
 
     hop share            # on the machine to control; prints a code
     hop add hop_...      # on the computer with your agent
     hop run box "uname -a"
     claude mcp add --scope user hop -- hop mcp
 
-## Modes
+## Use
 
-The owner sets the mode on the machine itself with `hop mode`.
+    hop run box "npm test"              wait for a command
+    hop run pi,mac "npm test"           on several at once, or on "all"
+    hop start box "make release"        a job that goes on by itself
+    hop jobs box                        what runs, and how it ended
+    hop logs -f box <job>               watch it, from as many places as you like
+    hop stop box <job>
 
-| Mode | Agents can |
+    hop git                             once, then:
+    git push hop://box/myapp main       your code there, without a server between
+    git fetch hop://box/myapp agent     the work of an agent back
+
+### Hand over a whole task
+
+Once, on the machine. It asks for a key, and the agent never sees it:
+
+    hop login claude                    or codex
+
+Then, from your computer:
+
+    hop agent --dir myapp --branch box claude "fix the failing tests"
+    hop agent -d box codex "..."        in the background; prints the id
+    hop jobs                            what runs, on all machines
+    hop agent --continue <job> box claude "also update the docs"
+    git fetch hop://box/myapp hop/...   its work, on a branch of its own
+
+The agent asks no questions, because the sandbox is what holds it: it can change
+the shared folder and reach its own model. Nothing else, until you say so:
+
+    hop network github.com '*.npmjs.org'      or "all", or "off"
+
+With `--branch`, several agents can work on one repository at the same time. What
+an agent did not commit, hop commits when it ends, also when you stop it.
+`--budget 2` ends Claude at two dollars. `--json` is for programs.
+
+### Any other agent
+
+`hop exec` makes a program on the machine feel like a local process. So a harness
+that starts agents by itself needs nothing new:
+
+    hop exec --login claude --dir myapp box -- claude -p --input-format stream-json ...
+
+For other programs in your home folder, use `hop allow <program>` on the machine,
+and `--env NAME` for a key of its own. An agent that wants to make a sandbox inside,
+such as Codex, must be told that it runs in one already. `hop agent` does that.
+
+## Rights
+
+Only the owner sets them, on the machine itself.
+
+| `hop mode` | Agents can |
 |---|---|
 | `read-only` | see how the machine is doing, and read the shared folder |
-| `sandbox` | also run commands that can change only the shared folder; no network unless `--network` |
-| `host` | also ask for commands outside the sandbox; the owner approves each one with `hop approve` |
+| `sandbox` | also run what can change only the shared folder. It reaches only what `hop network` names |
+| `host` | also ask for commands outside the sandbox. You approve each one with `hop approve` |
 
-`hop log` shows what agents did. `hop peers` and `hop revoke` manage access.
+    hop peers                 who has access
+    hop mode read-only --for <id>     other rights for one of them
+    hop revoke <id>           take access away, and stop what it runs
+    hop running               what agents run here now
+    hop kill                  stop all of it
+    hop log                   what they did
 
-## How it works
+## Good to know
 
-`hop share` adds a line to `~/.ssh/authorized_keys` that lets a one-time key
-start `hop gate` and nothing else. `hop add` swaps it for a lasting key with the
-same limit. The gate checks the mode, writes the log and runs the command.
-
-## Limits
-
-- A command that you approve in host mode has all the rights of your user.
-- Agents can change files in the shared folder. Look at scripts from there
-  before you run them yourself.
+- Things in the shared folder can come from an agent. Don't run them outside hop.
 - The one-time code is a password until it is used.
 - Don't move the `hop` program after pairing: SSH starts it by its full path.
-- Turn off Tailscale SSH on the machine. It skips the key limits.
+- Turn off Tailscale SSH on the machine. It skips the limits of the key.
 - Windows is not supported yet.
 
-## Build and test
+## More
+
+[Architecture](docs/architecture.md) · [Security](docs/security.md) ·
+[Protocol](docs/protocol.md) · [SDKs](docs/sdk.md) · [Roadmap](docs/roadmap.md)
 
     go build -o bin/hop .
-    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o bin/hop-linux-amd64 .
-    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o bin/hop-linux-arm64 .
-    go test ./...        # starts its own private SSH server
+    go test ./...        # with an SSH server of its own; changes no settings
+
+## License
+
+[Apache-2.0](LICENSE)

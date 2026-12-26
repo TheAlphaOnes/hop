@@ -1,0 +1,104 @@
+# Security
+
+hop lets programs that can be tricked work on computers that matter. This page
+says what it protects, how, and where that ends.
+
+## Who could attack
+
+| | Who | Wants |
+|---|---|---|
+| **A** | An agent that was tricked, by a web page or a file. It holds a valid key and can ask the gate for anything | Out of the sandbox, more rights, your keys, to stay, to hide |
+| **B** | A machine that was taken over. It answers the client with anything | Your computer, your terminal, your agent |
+| **C** | Somebody in the network, or another user of the machine | To listen, to pretend, to get in |
+
+A is the normal case. We take for granted that it happens.
+
+Not covered: somebody who has your user account or root on one of the computers,
+and holes in the kernel, in OpenSSH or in the sandbox of the system.
+
+## What holds them
+
+| Rule | Against | Where |
+|---|---|---|
+| A key can start the gate and nothing else | A | `restrict,command=` in `authorized_keys` |
+| When the machine refuses the key, ssh may try your own keys. It then gets the harmless command `exit 1` | A | `dial` |
+| The machine checks the rights, not the client | A | `gate` |
+| No record, no action. The keeper writes how it ended | A | `audit` |
+| Only the owner approves and changes rights. MCP, `hop api` and the SDKs can't | A | `docs/protocol.md` |
+| An approval is for one computer, these arguments, this folder, with or without input, once, for 10 minutes | A | `Approval.same` |
+| Commands are lists of arguments and never go through a shell of hop. None begins with a dash | A | `start` |
+| Variables never reach what makes the sandbox. `LD_*` and `DYLD_*` are refused | A | `checkEnv`, `bubblewrap` |
+| A sandbox without network has one way out, a proxy of hop. It lets through the hosts that the owner named, and checks the address behind the name, so a name can't lead to your home network | A | `reach` |
+| Agents get a token in place of your key. hop swaps it outside of the sandbox, only for the address of the model and only for the requests that an agent needs | A | `model` |
+| Files only through `os.Root`, also when an agent swaps a link | A | `files` |
+| The sandbox must prove that it holds, once for each version of the system | A | `proveSandbox` |
+| Taking rights away stops what runs | A | `revoke`, `hop mode` |
+| Everything has a limit: lines, input, output, sessions, time, approvals | A, B | |
+| The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
+| Text from a machine can't control the terminal | B | `printable`, `safeWriter` |
+| One-time codes work once, for 10 minutes. The gate checks the time too | C | `pair` |
+| Nothing new listens in the network | C | |
+
+## The sandbox
+
+| | Linux (bubblewrap) | macOS (Seatbelt) |
+|---|---|---|
+| Can write | the shared folder, a private `/tmp` | the shared folder, a private temporary folder |
+| Can read | system programs, folders of `hop allow` | the same |
+| Home folder, keys, hop's files | not there | refused |
+| Other processes | not there | can't be stopped. **Their arguments and variables can be read** |
+| Network | off, hosts by name, or on | the same |
+| The key of an agent | not there | not there |
+| New user namespaces | off, where bubblewrap can (0.8 and later) | - |
+
+## Where it ends
+
+Please read this before you give an agent rights.
+
+- **Host mode is trust.** One approved command has all rights of your user. It
+  could change hop's rules, its log and your `authorized_keys`.
+- **An approval is for the command, not for the files that it uses.** hop warns
+  when the shared folder is involved, because agents can change files there.
+- **The shared folder is not safe for you.** An agent can leave a git hook or a
+  script there. Don't run things from it outside of hop. Use `hop run` for that.
+- **An agent can spend with your login.** It can't take the key away, but it can use
+  it as long as it runs. Set a limit at the provider. `hop logout` ends it at once.
+- **An allowed host is a way out.** An agent that may reach github.com can send your
+  files there. A site behind a large network, such as a CDN, can also be a way to
+  others there. Name few hosts. hop checks names, and does not look into TLS.
+- **A login is a way out too.** What a model gets, its provider gets. And a request
+  can ask the provider to open an address for it, such as a picture or a web search.
+  So data can leave through the model, also with the network off.
+- **`hop network all` is all of it:** the internet, your home network, and services
+  that listen on the machine itself. An agent with network can send away all
+  that it can read. On Linux that includes abstract Unix sockets.
+- **Apple calls custom sandbox profiles unsupported.** They work on macOS 26,
+  and Claude Code and Codex use them too. hop tests that they hold, and has no
+  sandbox when they don't. For the strongest limits, use a Linux machine.
+- **On a Mac, a sandboxed command can read the variables of your other programs.**
+  macOS has no rule against it. So an API key in the environment of a server that
+  you run there is not safe from agents, and neither is the token of another session.
+  Use a user of its own for hop on a Mac that has such secrets, or a Linux machine.
+- **macOS can't end every process for sure.** One that hides on purpose can live
+  on after its command, but only inside the sandbox.
+- **Keys of `hop login` are in a file** that only your user can read, not in the
+  keychain, because hop works without anybody at the machine. A command that you
+  approve outside of the sandbox can read it.
+- **No limit on memory and processes yet.** An agent can make the machine slow.
+- **Your shell starts first.** sshd starts the gate with your login shell, so
+  what is in a file like `~/.zshenv` runs with each connection.
+- **Tailscale SSH skips `authorized_keys`.** hop doesn't work with it, and warns.
+- **The log is on the machine.** Who gets out of the sandbox can change it.
+
+## Standards that we follow
+
+| | For |
+|---|---|
+| [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/) | Goals, tools, identity, supply chain and code of agents: least rights, a person approves, instant stop |
+| [MCP security best practices](https://modelcontextprotocol.io/specification/latest/basic/security_best_practices) | The MCP server: local only, checks its input, a session id is no login |
+| [OpenSSF OSPS Baseline](https://baseline.openssf.org/), level 1 | The project |
+| [SLSA](https://slsa.dev/), build level 2 | Releases: built in public, with a signed origin |
+
+## Report a hole
+
+See [SECURITY.md](../SECURITY.md). Please not in a public issue.

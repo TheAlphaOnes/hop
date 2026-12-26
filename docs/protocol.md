@@ -1,11 +1,12 @@
 # Protocol, version 1
 
 Between the hop client and the gate. It runs inside one SSH connection, whose
-key may start the gate and nothing else. Both sides send JSON, one object per
-line, in UTF-8. Bytes of programs are base64.
+key may start the gate and nothing else. Programs speak nearly the same with
+`hop api`, see [below](#for-programs-hop-api).
 
-A reader ignores fields that it does not know. A line longer than 8 MiB is an
-error, and so is a second request in the same connection.
+Both sides send JSON, one object per line, in UTF-8. Bytes of programs are
+base64. A reader ignores fields that it does not know. A line longer than 8 MiB
+is an error. Each connection has one request.
 
 ## Request
 
@@ -16,30 +17,83 @@ The client sends one line and keeps its side open.
 | `op` | Does | Fields |
 |---|---|---|
 | `pair` | Swaps a one-time key for a lasting one. The only `op` for a one-time key | `key`, `client` |
-| `unpair` | Ends the access of this client | |
-| `info` | System, grant, load | |
-| `list`, `read`, `write` | Files in the folders of the grant | `path`, `data` |
-| `start` | Starts a session and attaches to it | `command`, `dir`, `env`, `host`, `keep`, `input`, `timeout`, `id` |
-| `attach` | Goes on with a session | `session`, `from`, `sent` |
-| `sessions` | The sessions of this client | |
-| `stop` | Ends a session | `session` |
+| `unpair` | Ends the access of this client, and its sessions | |
+| `info` | System, rights, limits, load | |
+| `list`, `read`, `write` | Files in the shared folder, up to 4 MiB | `path`, `data` |
+| `start` | Starts a session and attaches to it | see below |
+| `attach` | Goes on with a session | `session`, `from`, `watch` |
+| `sessions` | The sessions of this client, newest first | |
+| `logs` | The output so far. Takes the session from nobody | `session`, `from`, `max` |
+| `stop` | Ends a session, and answers when it is over | `session` |
 
-- `command` is a list of arguments. A shell runs only when the client asks for
-  one: `["/bin/sh","-c","..."]`. So hop itself never puts text into a shell.
-- `id` is a random name that the client gives a new session. The same `start`
-  twice, because the answer was lost, starts one process.
-- `keep` lets it live on without a connection. Without it, it ends with it.
-- A client sees only its own sessions. Another one is `not_found`.
+Fields of `start`:
+
+| Field | Meaning |
+|---|---|
+| `agent` | A task for a coding agent, in place of `command`: see below |
+| `logins` | Logins of the machine that the command can use without seeing the key: `["claude"]` |
+| `command` | List of arguments. A shell runs only when asked for: `["/bin/sh","-c","..."]`. So hop never puts text into a shell |
+| `dir` | Folder in the shared folder. Without it, the shared folder. For `host`, the home folder |
+| `env` | Variables, only in the sandbox. Their names are logged, their values never |
+| `host` | Outside the sandbox. The owner approves each one |
+| `input` | The client will send input. Without it, the input is empty |
+| `keep` | Seconds that it lives on without a connection. 0: it ends with the connection |
+| `timeout` | Seconds until it is stopped. 0, or more than the machine allows: as long as the machine allows |
+| `id` | 16 to 64 hex digits, random, chosen by the client. The same `start` twice, because the answer was lost, starts one process. The same `id` for something else is an error |
+
+Fields of `agent`. The machine knows how to start it, and always uses the sandbox:
+
+| Field | Meaning |
+|---|---|
+| `name` | `claude` or `codex` |
+| `task` | What to do |
+| `model` | |
+| `branch` | true: a git branch `hop/...` and a worktree beside the repository in `dir`. What is not committed at the end is committed then |
+| `continue` | An earlier session of the same agent that ended. Goes on with its talk, its folder and its branch |
+| `budget` | US dollars, only for `claude` |
+| `json` | true: the events of the agent as JSON lines, in place of text |
+
+It uses the login with its name, unless `env` brings a key.
+
+A client sees only its own sessions. For it, those of others are `not_found`.
 
 ## Answer
 
-    {"v":1,"session":"9f2c41d07ab35e18"}       first, for start and attach
-    {"out":"aGkK","pos":31}                     output, and where the next begins
-    {"err":"b2gK","pos":60}
-    {"took":128}                                input taken, in bytes since the start
-    {"end":{"reason":"exit","code":0},"pos":95} last
+`start` and `attach`:
 
-or, at any time, as the last line:
+    {"v":1,"session":"9f2c41d07ab35e18","took":0,"keep":600}   first
+    {"out":"aGkK","pos":8}                       output, and the position after it
+    {"err":"b2gK","pos":16}
+    {"took":128}                                 input taken, in bytes since the start
+    {"end":{"reason":"exit","code":0},"pos":16}  last
+
+A position is only for sending back: `from` must be 0 or a `pos` that came
+before. It is not a count of bytes.
+
+| `reason` | `code` | |
+|---|---|---|
+| `exit` | exit code | |
+| `signal` | 128 + signal | Ended by a signal from elsewhere |
+| `stopped` | | By a client, the owner, or because nobody was connected any more |
+| `timeout`, `output_limit` | | Over a limit |
+| `failed` | -1 | It never started |
+| `lost` | -1 | The machine restarted, or hop was killed there |
+
+`message` in an end is for people, and can be missing.
+
+All others: `logs` first sends output as above. Then one last line.
+
+    {"ok":{...}}
+
+| `op` | In `ok` |
+|---|---|
+| `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits`, `load` |
+| `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
+| `read` | `data` |
+| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
+| `logs` | `session` as above, and `pos` for the next `from` |
+
+An error can come at any time, as the last line:
 
     {"error":{"code":"approval_required","message":"...","approval":"5b8e02c1"}}
 
@@ -48,39 +102,75 @@ Codes are for programs and never change their meaning. Messages are for people.
 | Code | Meaning | Try again |
 |---|---|---|
 | `bad_request` | Not understood | no |
-| `version` | `supported` has the versions of the gate | with another version |
+| `version` | `supported` has the versions of the gate | after an update |
 | `no_access` | Not paired, or revoked | no |
-| `forbidden` | The grant does not allow it | no |
-| `approval_required` | The owner must allow `approval` | after the owner did |
-| `not_found` | No such session or file | no |
+| `forbidden` | The rights don't allow it | no |
+| `approval_required` | The owner must allow `approval` | the same request, after the owner did |
+| `not_found` | No such session, machine or file | no |
 | `limit` | Too many sessions, or too large | later |
 | `unavailable` | Such as no sandbox on this machine | no |
 | `internal` | A bug or a broken machine | perhaps |
-
-`reason` of an end: `exit`, `signal`, `stopped`, `timeout`, `output_limit`,
-`lost`, `failed` (it never started).
+| `unreachable` | Only from the client: no connection | later |
+| `wrong_host_key` | Only from the client: another machine answers | no |
 
 ## While attached
 
     {"in":"eyJ0eXBlIjoi...","at":128}   input, and where it begins
     {"eof":true,"at":512}               no more input
     {"signal":"interrupt"}              or "terminate"
+    {}                                  every 15 seconds, to show life
+
+After 60 seconds without a line, the machine takes the connection for dead.
+
+The client sends at most 1 MiB beyond the last `took`. A program that does not
+read holds `took` back, so it can't fill the memory of the machine.
+
+One client is attached at a time. A new one takes over, because the old one is
+most often a dead connection that nobody noticed yet. With `watch`, a client
+only looks, takes over nothing, and what it sends is ignored.
 
 ## After a lost connection
 
 The client sends `attach` with `from`, the last `pos` that it saw. The first
 answer has `took`, the input that arrived. The client sends its input again from
-there. Input that the keeper has already is dropped by its position, so nothing
-runs twice and nothing is missing. The client therefore keeps input until a
-`took` covers it.
+there, so it keeps input until a `took` covers it. Input that arrived already is
+dropped by its position, so nothing comes twice and nothing is missing.
 
-One client is attached at a time. A new one takes over, because the old one is
-most often a dead connection that nobody noticed yet.
+A session that has ended is replayed from the disk. It stays there for a week,
+or until 50 newer ones of this client have ended. One with `keep` 0 is deleted
+at once.
 
 ## Compatibility
 
 - `v` goes up only when an old reader would do something wrong. New fields and
   new codes do not need it.
-- The gate speaks the current version and the one before.
-- Client and machine are updated at different times. That is the normal case,
-  and the tests run old against new.
+- From version 2 on, the gate also speaks the version before.
+- Client and machine are updated at different times. That is the normal case.
+
+## For programs: `hop api`
+
+Programs and the SDKs start `hop api` on their own computer. Each process has
+one request, and speaks the protocol above through standard input and output.
+hop does the rest: the machine, SSH, connecting again, and the positions of input.
+
+The differences:
+
+- The request has `machine`, the name from `hop list`.
+- More `op`: `version` (`version`, `protocol`), `machines` (`machines`: `name`,
+  `address`, `port`, `user`), `add` (`code`, `name`; gives `name`) and `remove`
+  (`machine`). They need no `machine` except the last. `pair` and `unpair` don't
+  exist here.
+- Input has no `at`, and no `took` comes back. When the program on the machine
+  does not read, hop stops reading, and the pipe is full. One line has at most
+  1 MiB of input.
+- `{"link":"lost"}` and `{"link":"back"}` tell about the connection. Between
+  them nothing is lost, only late.
+- The first answer has `session`, but no `took` and no `keep`.
+- Closing the input of `hop api` means: this program leaves. hop delivers the
+  input that it has already, for at most a second, and ends. The session goes on
+  for its `keep`. So a program keeps the pipe open, also after `eof`.
+- The exit code is 0 whenever the last line was sent. Without a last line, hop
+  itself failed.
+
+There is no `op` that approves a command or changes rights, and there will be
+none. Only the owner does that, at the machine.

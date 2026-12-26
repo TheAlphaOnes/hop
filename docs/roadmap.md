@@ -1,0 +1,61 @@
+# Roadmap
+
+In this order. Each step is useful alone. The first user is a coding harness, so
+what a remote agent needs comes first.
+
+## Done
+
+- Pairing with a code. SSH over Tailscale, an IP or a domain
+- Sandbox on Linux and macOS, approvals, log, rights for each computer
+- Sessions that go on without a connection, and lose no byte
+- Agents as remote processes: `hop exec`
+- MCP server, `hop api`, SDKs for TypeScript, Go and Rust
+- One command on many machines, watching from several places, git over hop
+
+- Headless agents: Claude Code and Codex, each on a branch of its own, with a budget,
+  and going on with an earlier talk
+- Logins that the agent can use and not see
+- Network by name
+
+## Next
+
+1. **One connection for all.** Each request makes a new SSH connection now. A
+   shared one makes small requests several times faster.
+2. **Tell when it is done.** A command of yours that runs when a job ends, for a
+   notice on your phone or in your harness.
+3. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
+   not be able to press the button.
+4. **A way back.** A remote agent uses tools of the harness on your computer,
+   such as its MCP server. One channel in the session, only to what you name.
+5. **Look at what it built.** `hop open box:3000` brings a port of the sandbox to
+   your browser.
+
+## Then: a harder sandbox
+
+6. Limits for memory and processes (cgroups on Linux)
+7. seccomp and Landlock on Linux
+8. A second copy of the log on the client, so that nobody can clean it up
+9. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
+10. More logins that stay outside, first GitHub
+
+## Then: more power
+
+11. **Pick a machine by what it is.** `hop run --on linux/arm64 "npm test"`, or
+    the one with the least load. A test on all systems at once is one command.
+12. **Prepared places.** Save a folder with all that is installed, and start each
+    task from a copy. Take a snapshot before, and undo after.
+13. **Other sandboxes.** The same commands with Docker or a small virtual machine
+    in place of bubblewrap, for work that needs containers or a harder wall.
+14. **Terminals** (PTY), and watching files, for editors
+15. **Move an agent.** Stop it on the laptop, go on with it on the server
+16. Wake a machine that sleeps, and start work at a time
+
+## Later
+
+17. **Windows**, first with WSL2
+18. **Screen control**, through cua-driver, off by default, with a stop key
+
+## Not planned
+
+A cloud service, a relay of ours, own cryptography, a way for agents to change
+their rights.
