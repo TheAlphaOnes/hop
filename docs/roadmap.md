@@ -19,6 +19,8 @@ what a remote agent needs comes first.
 - Without SSH: `hop share --direct`, also after a restart. Settings with `hop config`
 - A built-in sandbox for Linux without bubblewrap
 - Windows for the computer with your agent
+- Full rights for servers and containers, without questions and time limits
+- Android (Termux) as a machine to control
 
 ## Next
 

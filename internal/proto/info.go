@@ -19,7 +19,7 @@ type Info struct {
 	Read     []string `json:"read,omitempty"`
 	Sandbox  string   `json:"sandbox,omitempty"` // why there is none
 	Sessions int      `json:"sessions"`
-	Limits   struct {
+	Limits   struct { // 0 is no limit
 		Sessions int   `json:"sessions"`
 		Seconds  int   `json:"seconds"`
 		Output   int64 `json:"output"`
@@ -29,6 +29,9 @@ type Info struct {
 
 // DescribeRights is how people see rights, on both computers.
 func DescribeRights(mode string, network bool, hosts, logins, read []string) string {
+	if mode == "full" { // the rest is only about the sandbox
+		return "full: everything, without asking"
+	}
 	s := mode
 	if n := DescribeNetwork(network, hosts); n != "off" {
 		s += ", network: " + n
@@ -54,7 +57,10 @@ func DescribeNetwork(all bool, hosts []string) string {
 
 func (i Info) String() string {
 	g := DescribeRights(i.Mode, i.Network, i.Hosts, i.Logins, i.Read)
-	s := fmt.Sprintf("name: %s\nsystem: %s/%s\nhop: %s\nmode: %s\nshared folder: %s\nsessions: %d of %d", i.Name, i.System, i.Arch, i.Hop, g, i.Folder, i.Sessions, i.Limits.Sessions)
+	s := fmt.Sprintf("name: %s\nsystem: %s/%s\nhop: %s\nmode: %s\nshared folder: %s\nsessions: %d", i.Name, i.System, i.Arch, i.Hop, g, i.Folder, i.Sessions)
+	if i.Limits.Sessions > 0 {
+		s += fmt.Sprintf(" of %d", i.Limits.Sessions)
+	}
 	if i.Sandbox != "" {
 		s += "\nno sandbox: " + i.Sandbox
 	}

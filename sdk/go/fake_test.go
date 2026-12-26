@@ -229,7 +229,7 @@ func TestRequest(t *testing.T) {
 		keep, timeout float64
 		input         bool
 	}{
-		{Options{}, 120, 0, false},
+		{Options{}, 7 * 24 * 3600, 0, false},
 		{Options{Keep: 500 * time.Millisecond, Timeout: time.Nanosecond, Stdin: Pipe}, 1, 1, false},
 		{Options{Keep: -1, Timeout: 3 * time.Second, Stdin: strings.NewReader("")}, 0, 3, true},
 		{Options{Keep: 61 * time.Second, Timeout: -time.Millisecond}, 61, -1, false}, // hop refuses it

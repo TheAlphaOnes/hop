@@ -101,12 +101,12 @@ func Autostart(listen string) (when string, err error) {
 	}
 	file := startFileIn(home, runtime.GOOS)
 	if runtime.GOOS == "darwin" {
-		return "when you log in", file.write(launchdText(args, serveLogPath()))
+		return "when you log in", file.write(launchdText(args, os.Getenv("PATH"), serveLogPath()))
 	}
 	if _, err := os.Stat("/run/systemd/system"); err != nil {
 		return "", errors.New("this system has no systemd that could do it")
 	}
-	if err := file.write(systemdText(args)); err != nil {
+	if err := file.write(systemdText(args, os.Getenv("PATH"))); err != nil {
 		return "", err
 	}
 	u, err := user.Current()
@@ -147,8 +147,9 @@ func lingers(name string) bool {
 }
 
 // launchdText starts hop again only after a failure, so that --stop counts. The
-// jobs are not in the group that launchd ends with it.
-func launchdText(args []string, log string) string {
+// jobs are not in the group that launchd ends with it. The PATH is that of the
+// owner, so that agents with full rights find the same programs after a restart.
+func launchdText(args []string, path, log string) string {
 	text := func(s string) string {
 		var b bytes.Buffer
 		xml.EscapeText(&b, []byte(s)) // a buffer never fails
@@ -163,6 +164,7 @@ func launchdText(args []string, log string) string {
 <plist version="1.0"><dict>
 <key>Label</key>` + text(launchdLabel) + `
 <key>ProgramArguments</key><array>` + all.String() + `</array>
+<key>EnvironmentVariables</key><dict><key>PATH</key>` + text(path) + `</dict>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 <key>ThrottleInterval</key><integer>30</integer>
@@ -172,8 +174,9 @@ func launchdText(args []string, log string) string {
 }
 
 // systemdText: KillMode keeps the jobs alive when hop serve ends.
-func systemdText(args []string) string {
+func systemdText(args []string, path string) string {
 	var all []string
+	percent := strings.NewReplacer("%", "%%")
 	for _, a := range args {
 		all = append(all, strings.NewReplacer("%", "%%", "$", "$$").Replace(strconv.Quote(a)))
 	}
@@ -181,6 +184,7 @@ func systemdText(args []string) string {
 Description=hop: lets paired computers in
 
 [Service]
+Environment=%s
 ExecStart=%s
 Restart=on-failure
 RestartSec=5
@@ -188,5 +192,5 @@ KillMode=process
 
 [Install]
 WantedBy=default.target
-`, strings.Join(all, " "))
+`, percent.Replace(strconv.Quote("PATH="+path)), strings.Join(all, " "))
 }

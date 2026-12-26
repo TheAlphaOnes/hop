@@ -115,7 +115,8 @@ A session is a command with its input, its output on disk, limits and an end.
   machine knows the options of each agent, so its log says what was asked.
 - **Remote agent** (`hop exec`): a session whose input and output are the protocol of the
   agent (stream-json, `codex app-server`, ACP). hop does not read it.
-- **Quick command** (`hop run`): a session that ends with its connection.
+- **Quick command** (`hop run`): a session that ends with the command here. When only the
+  connection is lost, it goes on and the client comes back.
 
 So there is one place that starts programs, one that stops them, one that
 limits them and one that logs them.
@@ -131,19 +132,27 @@ position. A client that comes back says the last position that it saw. Input has
 positions too: the keeper says how much it took, and the client sends the rest
 again. So a harness sees one unbroken process. Details: [protocol.md](protocol.md).
 
+### No time limits on work
+
+Only getting in has a time: a code, a handshake, an approval. A paired computer stays
+paired, and what it starts runs until it is done or somebody stops it. The keeper checks the
+free space of the disk while it writes output, and ends a command only before the disk is
+full. What has ended stays for 30 days, big outputs for at least one.
+
 ## Grants
 
-The owner gives each paired computer a grant. A new one gets the default, which
-is the sandbox where it works and otherwise read-only.
+The owner gives each paired computer a grant. A new one gets the default:
+`full` in a container, otherwise the sandbox where it works, and read-only where not. A code
+of `hop share --mode` gives its computer another mode.
 
 | Field | Meaning |
 |---|---|
-| `mode` | `read-only`, `sandbox` or `host` |
+| `mode` | `read-only`, `sandbox`, `host` or `full` |
 | `network` | off or on, only for the sandbox |
 | `hosts` | What the sandbox can reach without network, from `hop network` |
 | `logins` | Agents that can use a key of the owner, from `hop login` |
 | `read` | Folders with programs that the sandbox may start, from `hop allow` |
-| `limits` | Sessions at once, time and output of each |
+| `limits` | Sessions at once, time and output of each. None unless the owner sets them |
 
 A harness and a phone can so have different rights on the same machine. The
 shared folder is one for the machine. More about all this: [security.md](security.md).

@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	maxStrangers = 32  // connections that did not prove who they are yet
-	maxVisits    = 128 // connections of paired computers
+	maxStrangers = 32   // connections that did not prove who they are yet
+	maxVisits    = 1024 // connections of paired computers
 )
 
 func serveKeyPath() string { return filepath.Join(store.Home, "serve.key") }

@@ -20,9 +20,13 @@ import (
 )
 
 const (
-	startTime    = 10 * time.Second
-	keepEnded    = 7 * 24 * time.Hour
-	maxEndedEach = 50
+	startTime = 10 * time.Second
+
+	// What is over stays this long. Only big outputs go earlier.
+	keepEnded    = 30 * 24 * time.Hour
+	maxEndedEach = 500
+	maxKeptBytes = 1 << 30
+	keepBig      = 24 * time.Hour
 )
 
 func outputPath(id string) string { return filepath.Join(store.SessionPath(id), "output") }
@@ -94,7 +98,7 @@ func All(peer string) ([]proto.Record, error) {
 }
 
 // Make reserves the folder of a new session. It says false when the
-// session is there already. The caller holds the state lock.
+// session is there already. A limit of 0 is none. The caller holds the state lock.
 func Make(r proto.Record, limit int) (bool, error) {
 	if old, err := Load(r.ID); err == nil {
 		if old.Peer != r.Peer {
@@ -106,7 +110,7 @@ func Make(r proto.Record, limit int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	living, ended := 0, 0
+	living, ended, kept := 0, 0, int64(0)
 	for _, old := range mine {
 		if old.Lives() {
 			living++
@@ -117,11 +121,19 @@ func Make(r proto.Record, limit int) (bool, error) {
 			old.State = proto.StateEnded
 			saveRecord(old)
 		}
-		if ended++; ended > maxEndedEach || time.Since(old.Started) > keepEnded && (old.Ended == nil || time.Since(*old.Ended) > keepEnded) {
+		over := old.Started
+		if old.Ended != nil {
+			over = *old.Ended
+		}
+		if f, err := os.Stat(outputPath(old.ID)); err == nil {
+			kept += f.Size()
+		}
+		ended++
+		if age := time.Since(over); ended > maxEndedEach || age > keepEnded || kept > maxKeptBytes && age > keepBig {
 			os.RemoveAll(store.SessionPath(old.ID))
 		}
 	}
-	if living >= limit {
+	if limit > 0 && living >= limit {
 		return false, proto.NewProblem(proto.OverLimit, "%d sessions run already, and that is the limit of this machine", living)
 	}
 	if err := os.MkdirAll(store.SessionPath(r.ID), 0o700); err != nil {

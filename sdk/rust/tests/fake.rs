@@ -117,9 +117,9 @@ fn the_request() {
     assert_eq!((&request["keep"], &request["timeout"]), (&1.into(), &2.into()));
     assert_eq!(request["input"], false);
     machine.run(["a"], Options::default()).unwrap();
-    assert!(fake.got().contains("\"keep\":120"));
+    assert!(fake.got().contains("\"keep\":604800"));
     machine.start(["a"], Options::default()).unwrap();
-    assert!(fake.got().contains("\"keep\":600"));
+    assert!(fake.got().contains("\"keep\":604800"));
 }
 
 fn hop_failed(error: &Error, text: &str) {

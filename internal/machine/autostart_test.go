@@ -39,12 +39,15 @@ func TestStartFile(t *testing.T) {
 // A path must stay one word, and can't add settings of its own.
 func TestStartFileQuotes(t *testing.T) {
 	path := "/a b/<\"&%h$HOME\nExecStartPre=x"
-	unit := systemdText([]string{path, "serve"})
+	unit := systemdText([]string{path, "serve"}, "/x:/y%")
 	if !strings.Contains(unit, `ExecStart="/a b/<\"&%%h$$HOME\nExecStartPre=x" "serve"`+"\n") {
 		t.Error(unit)
 	}
+	if !strings.Contains(unit, `Environment="PATH=/x:/y%%"`+"\n") {
+		t.Error(unit)
+	}
 	var found bool
-	d := xml.NewDecoder(strings.NewReader(launchdText([]string{path, "serve"}, "/log")))
+	d := xml.NewDecoder(strings.NewReader(launchdText([]string{path, "serve"}, "/x", "/log")))
 	for {
 		token, err := d.Token()
 		if err == io.EOF {

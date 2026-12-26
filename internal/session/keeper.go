@@ -55,6 +55,10 @@ const (
 	// Beyond this the keeper stops reading, whatever the client does.
 	maxInput    = 4 * proto.InputWindow
 	maxWatchers = 16
+
+	// Output has no limit of its own, but it must not fill the disk.
+	checkDiskEvery = 16 << 20
+	leaveFree      = 256 << 20
 )
 
 func RunKeeper(id string, in io.Reader) error {
@@ -94,10 +98,12 @@ func RunKeeper(id string, in io.Reader) error {
 	go func() { <-quit; k.stop(proto.EndStopped, "the machine is shutting down") }()
 
 	k.leave(nil)
-	timeout := time.AfterFunc(k.spec.Timeout, func() {
-		k.stop(proto.EndTimeout, fmt.Sprintf("it took longer than %s", k.spec.Timeout))
-	})
-	defer timeout.Stop()
+	if k.spec.Timeout > 0 {
+		timeout := time.AfterFunc(k.spec.Timeout, func() {
+			k.stop(proto.EndTimeout, fmt.Sprintf("it took longer than %s", k.spec.Timeout))
+		})
+		defer timeout.Stop()
+	}
 	if err := k.start(); err != nil {
 		k.finish(proto.End{Reason: proto.EndFailed, Code: -1, Message: err.Error()})
 	}
@@ -291,7 +297,7 @@ func (k *keeper) collect(r *os.File, kind byte) {
 func (k *keeper) save(kind byte, data []byte) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if k.size+int64(len(data)) > k.spec.MaxOutput {
+	if k.spec.MaxOutput > 0 && k.size+int64(len(data)) > k.spec.MaxOutput {
 		go k.stop(proto.EndOutput, fmt.Sprintf("it wrote more than %d MB", k.spec.MaxOutput>>20))
 		return
 	}
@@ -300,8 +306,17 @@ func (k *keeper) save(kind byte, data []byte) {
 		go k.stop(proto.EndFailed, "can't save the output: "+err.Error())
 		return
 	}
+	if pos/checkDiskEvery > k.size/checkDiskEvery && diskIsFull() {
+		go k.stop(proto.EndOutput, fmt.Sprintf("the disk of the machine is almost full, and this wrote %d MB", pos>>20))
+	}
 	k.size = pos
 	k.cond.Broadcast()
+}
+
+// diskIsFull is about the disk with the output: the keeper is in its folder.
+func diskIsFull() bool {
+	var disk syscall.Statfs_t
+	return syscall.Statfs(".", &disk) == nil && uint64(disk.Bavail)*uint64(disk.Bsize) < leaveFree
 }
 
 func (k *keeper) feed(w *os.File) {

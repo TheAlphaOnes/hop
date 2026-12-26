@@ -43,7 +43,15 @@ func Main() {
 }
 
 func rootCommand() *cobra.Command {
-	root := &cobra.Command{Use: "hop", Short: "Let your agents work on your other computers", Version: proto.Hop,
+	root := &cobra.Command{Use: "hop", Short: "Let your agents work on your other computers",
+		Long: `hop lets your coding agents work on your other computers.
+
+Get started:
+  hop share --direct        on the server or container; prints a code
+  hop add <code>            on the computer with your agent, once
+  hop run <machine> "ls"    that's it
+
+A server that is all for agents: hop share --direct --mode full`, Version: proto.Hop,
 		SilenceUsage: true, SilenceErrors: true,
 		PersistentPreRunE: func(*cobra.Command, []string) error {
 			if store.Home == "" {
@@ -69,8 +77,10 @@ func rootCommand() *cobra.Command {
 	ctx, _ := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	root.SetContext(ctx)
 	root.PersistentFlags().StringVar(&store.Home, "home", "", "folder for hop's own files (default $HOP_HOME or ~/.hop)")
-	root.AddGroup(&cobra.Group{ID: "agent", Title: "On the computer with your agent:"},
-		&cobra.Group{ID: "machine", Title: "On the machine to control:"})
+	root.AddGroup(&cobra.Group{ID: "work", Title: "Work on your machines:"},
+		&cobra.Group{ID: "agent", Title: "Manage your machines:"},
+		&cobra.Group{ID: "machine", Title: "On the machine that is controlled:"},
+		&cobra.Group{ID: "program", Title: "For agents and programs:"})
 	add := func(group string, all ...*cobra.Command) {
 		for _, c := range all {
 			c.GroupID = group
@@ -78,12 +88,13 @@ func rootCommand() *cobra.Command {
 		}
 	}
 	add("machine", machineCommands()...)
-	add("agent", addCommand(), listCommand(), addressCommand(), infoCommand(), removeCommand(), agentCommand(), gitCommand())
-	add("agent", jobCommands()...)
+	add("agent", addCommand(), listCommand(), addressCommand(), infoCommand(), removeCommand())
+	add("work", jobCommands()...)
+	add("work", agentCommand(), gitCommand())
 
-	add("agent", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
+	add("program", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return mcpserver.Serve(cmd.Context()) }})
-	add("agent", &cobra.Command{Use: "api", Short: "Serve one request to a program (the SDKs start this)", Args: cobra.NoArgs,
+	add("program", &cobra.Command{Use: "api", Short: "Serve one request to a program (the SDKs start this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			api.Serve(cmd.Context(), os.Stdin, os.Stdout)
 			return nil
@@ -92,5 +103,27 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(otherMachineCommands()...)
 	root.AddCommand(&cobra.Command{Use: "git-remote", Hidden: true, Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error { return serveGit(args[1]) }})
+	explainArguments(root)
 	return root
+}
+
+// explainArguments shows how a command is used when its arguments are wrong,
+// because "requires at least 2 arg(s)" helps nobody.
+func explainArguments(c *cobra.Command) {
+	if check := c.Args; check != nil && !c.Hidden {
+		c.Args = func(c *cobra.Command, args []string) error {
+			err := check(c, args)
+			if err == nil {
+				return nil
+			}
+			help := "usage: " + c.UseLine()
+			if c.Example != "" {
+				help += "\n\nfor example:\n" + c.Example
+			}
+			return errors.New(help)
+		}
+	}
+	for _, sub := range c.Commands() {
+		explainArguments(sub)
+	}
 }

@@ -66,7 +66,7 @@ func serveGit(address string) error {
 			return fmt.Errorf("git asked for %q, which hop does not know", line)
 		}
 		fmt.Print("\n")
-		return follow(t, proto.Request{Op: "start", Command: command, Input: true, Keep: 120}, runOptions{raw: true}, in)
+		return follow(t, proto.Request{Op: "start", Command: command, Input: true, Keep: int(client.KeepLost.Seconds())}, runOptions{raw: true}, in)
 	}
 }
 

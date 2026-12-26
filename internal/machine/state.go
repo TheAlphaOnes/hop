@@ -28,10 +28,12 @@ type Approval struct {
 // State belongs to the controlled machine.
 type State struct {
 	Grant
+	ModeChosen     bool                 `json:"mode_chosen,omitempty"` // by the owner, so that hop share leaves it
 	Workspace      string               `json:"workspace"`
 	AuthorizedKeys string               `json:"authorized_keys"`
 	Pairs          map[string]time.Time `json:"pairs,omitempty"`
-	PairKeys       map[string]string    `json:"pair_keys,omitempty"` // of codes for direct connections
+	PairKeys       map[string]string    `json:"pair_keys,omitempty"`  // of codes for direct connections
+	PairModes      map[string]string    `json:"pair_modes,omitempty"` // of codes that give a mode of their own
 	Peers          map[string]Peer      `json:"peers,omitempty"`
 	Approvals      map[string]Approval  `json:"approvals,omitempty"`
 }
@@ -55,6 +57,9 @@ func LoadState() (*State, error) {
 	}
 	if s.Pairs == nil {
 		s.Pairs = map[string]time.Time{}
+	}
+	if s.PairModes == nil {
+		s.PairModes = map[string]string{}
 	}
 	if s.PairKeys == nil {
 		s.PairKeys = map[string]string{}

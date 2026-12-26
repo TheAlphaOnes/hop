@@ -33,7 +33,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Files only through `os.Root`, also when an agent swaps a link | A | `machine`: `files` |
 | The sandbox must prove that it holds, once for each version of the system | A | `sandbox`: `Prove` |
 | Taking rights away stops what runs | A | `machine`: `Revoke`, `hop mode` |
-| Everything has a limit: lines, input, output, sessions, time, approvals | A, B | |
+| Lines, waiting input, connections and approvals have a limit. Time, output and sessions have one when the owner sets it, and output never fills the disk | A, B | `hop mode`, `session`: `diskIsFull` |
 | The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
 | Text from a machine can't control the terminal | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
@@ -73,6 +73,15 @@ programs outside of the sandbox.
 
 Please read this before you give an agent rights.
 
+- **Full mode has no walls.** Agents, and whoever tricks them, can do all that your user can:
+  read every key and file, change hop's log and rules, and stay after you revoke them.
+  Give it only on a machine or in a container that you could throw away, with no
+  secrets but those that the agents need. As root it is the whole machine.
+- **A container is only a wall if you leave it one.** hop gives full rights in a container by
+  default. With the Docker socket, `--privileged` or folders of the host in it, that
+  reaches the host. Use `hop share --mode sandbox` or `read-only` then.
+- **A computer that is paired stays paired.** Access has no end by itself. Look at
+  `hop peers` now and then, and `hop revoke` what you don't use.
 - **Host mode is trust.** One approved command has all rights of your user. It
   could change hop's rules, its log and your `authorized_keys`.
 - **An approval is for the command, not for the files that it uses.** hop warns

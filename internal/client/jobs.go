@@ -9,9 +9,12 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
-const DefaultTimeout = 10 * time.Minute
+// Forever is how long a job lives on without a connection, in seconds.
+const Forever = 365 * 24 * 3600
 
-const Forever = 365 * 24 * 3600 // the machine shortens it to what it allows
+// KeepLost is the same for a command that somebody waits for, so that it is still
+// there when a computer comes back that slept over a holiday.
+const KeepLost = 7 * 24 * time.Hour
 
 // StartJob returns when the machine has started the command.
 func StartJob(ctx context.Context, machine string, req proto.Request) (string, error) {

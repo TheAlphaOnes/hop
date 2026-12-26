@@ -13,7 +13,11 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
-const longestWait = 30 * time.Minute
+const (
+	longestWait = 30 * time.Minute
+	usualWait   = 5 * time.Minute
+	mostJobs    = 50 // in a list
+)
 
 const maxOutput = 60_000
 
@@ -27,8 +31,8 @@ type runArgs struct {
 	Machine        string `json:"machine" jsonschema:"name from list_machines"`
 	Command        string `json:"command" jsonschema:"shell command"`
 	Folder         string `json:"folder,omitempty" jsonschema:"folder in the shared folder to start in; the shared folder itself by default"`
-	OutsideSandbox bool   `json:"outside_sandbox,omitempty" jsonschema:"run on the real system, in the home folder; the owner must approve each command on that machine"`
-	TimeoutSeconds int    `json:"timeout_seconds,omitempty" jsonschema:"600 by default"`
+	OutsideSandbox bool   `json:"outside_sandbox,omitempty" jsonschema:"run on the real system, in the home folder; the owner must approve each command on that machine. Not needed when machine_info says full"`
+	TimeoutSeconds int    `json:"timeout_seconds,omitempty" jsonschema:"stop the command after this time; never by default"`
 }
 
 type jobArgs struct {
@@ -36,7 +40,7 @@ type jobArgs struct {
 	Command        string `json:"command" jsonschema:"shell command"`
 	Folder         string `json:"folder,omitempty" jsonschema:"folder in the shared folder to start in"`
 	OutsideSandbox bool   `json:"outside_sandbox,omitempty" jsonschema:"run on the real system; the owner must approve it"`
-	TimeoutSeconds int    `json:"timeout_seconds,omitempty" jsonschema:"as long as the machine allows by default"`
+	TimeoutSeconds int    `json:"timeout_seconds,omitempty" jsonschema:"stop it after this time; never by default"`
 }
 
 type agentArgs struct {
@@ -48,7 +52,7 @@ type agentArgs struct {
 	ContinueJob    string  `json:"continue_job,omitempty" jsonschema:"id of an earlier job of the same agent, to go on with its talk and its folder"`
 	Model          string  `json:"model,omitempty"`
 	BudgetUSD      float64 `json:"budget_usd,omitempty" jsonschema:"most that it may spend; only for claude"`
-	TimeoutSeconds int     `json:"timeout_seconds,omitempty" jsonschema:"as long as the machine allows by default"`
+	TimeoutSeconds int     `json:"timeout_seconds,omitempty" jsonschema:"stop it after this time; never by default"`
 }
 
 type waitArgs struct {
@@ -114,28 +118,26 @@ func Serve(ctx context.Context) error {
 		err := client.AskMachine(ctx, a.Machine, proto.Request{Op: "info"}, &i)
 		return i.String(), err
 	})
-	tool(s, "run_command", "Runs a shell command on a machine and waits for it. It runs in a sandbox that can only change the shared folder.", func(ctx context.Context, a runArgs) (string, error) {
+	tool(s, "run_command", "Runs a shell command on a machine and waits for it. When it takes longer than 5 minutes, it goes on as a job and you get its id. It runs in a sandbox that can only change the shared folder, unless machine_info says full.", func(ctx context.Context, a runArgs) (string, error) {
 		t, err := client.FindMachine(a.Machine)
 		if err != nil {
 			return "", err
 		}
-		if a.TimeoutSeconds <= 0 {
-			a.TimeoutSeconds = int(client.DefaultTimeout.Seconds())
-		}
+		short, cancel := context.WithTimeout(ctx, usualWait)
+		defer cancel()
 		out := &clipped{}
-		// A short time to keep it, so that a hiccup of the network costs nothing.
-		req := proto.Request{Op: "start", Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds, Keep: 120}
+		req := proto.Request{Op: "start", Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds, Keep: client.Forever}
 		r := client.NewRemote(t, req, out.show)
-		end, err := r.Run(ctx)
-		if err != nil {
-			if ctx.Err() != nil && r.Session != "" {
-				stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-				defer cancel()
-				client.Ask(stop, t, proto.Request{Op: "stop", Session: r.Session}, nil)
-			}
-			return "", err
+		end, err := r.Run(short)
+		switch {
+		case err == nil:
+			return end.String() + "\n" + out.String(), nil
+		case ctx.Err() != nil: // the agent does not want it any more
+			r.Stop()
+		case short.Err() != nil && r.Session != "":
+			return fmt.Sprintf("still running as job %s; go on with wait_for_job from position %d, or end it with stop_job\n%s", r.Session, r.Pos, out), nil
 		}
-		return end.String() + "\n" + out.String(), nil
+		return "", err
 	})
 	tool(s, "start_job", "Starts a shell command on a machine and returns at once with its id. It goes on when the connection is lost.", func(ctx context.Context, a jobArgs) (string, error) {
 		id, err := client.StartJob(ctx, a.Machine, proto.Request{Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds})
@@ -160,7 +162,7 @@ func Serve(ctx context.Context) error {
 		}
 		wait := time.Duration(a.Seconds) * time.Second
 		if wait <= 0 {
-			wait = 5 * time.Minute
+			wait = usualWait
 		}
 		short, cancel := context.WithTimeout(ctx, min(wait, longestWait))
 		defer cancel()
@@ -175,11 +177,13 @@ func Serve(ctx context.Context) error {
 		}
 		return "", err
 	})
-	tool(s, "list_jobs", "Lists the jobs and commands of the last days on a machine, and how they ended.", func(ctx context.Context, a machineArgs) (string, error) {
+	tool(s, "list_jobs", "Lists the last jobs and commands on a machine and all that still run, and how they ended.", func(ctx context.Context, a machineArgs) (string, error) {
 		all, err := client.ListSessions(ctx, a.Machine)
-		text := make([]string, len(all))
+		var text []string
 		for i, r := range all {
-			text[i] = r.String()
+			if i < mostJobs || r.Lives() {
+				text = append(text, r.String())
+			}
 		}
 		if len(all) == 0 {
 			text = []string{"no jobs"}

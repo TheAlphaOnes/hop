@@ -49,6 +49,9 @@ func (c *visit) files(req proto.Request) error {
 	if err != nil {
 		return err
 	}
+	if c.grant.Mode == ModeFull && filepath.IsAbs(req.Path) {
+		folder = "/"
+	}
 	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return err

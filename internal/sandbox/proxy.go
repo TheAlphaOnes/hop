@@ -46,13 +46,13 @@ const (
 )
 
 func StartProxy(s *Spec) (*proxy, error) {
-	if s.Host || len(s.Logins) == 0 && (s.Network || len(s.Hosts) == 0) {
+	if len(s.Logins) == 0 && (s.Host || s.Network || len(s.Hosts) == 0) {
 		return nil, nil
 	}
 	p := &proxy{spec: s, token: "hop-" + proto.RandomHex(24), seen: map[string]bool{}, many: map[bool]int{}}
 	var l net.Listener
 	var err error
-	if runtime.GOOS == "linux" { // the sandbox has a network of its own
+	if runtime.GOOS == "linux" && !s.Host { // the sandbox has a network of its own
 		p.addr = ProxyLater
 		l, err = net.Listen("unix", "proxy")
 	} else if l, err = net.Listen("tcp", "127.0.0.1:0"); err == nil {
@@ -109,7 +109,7 @@ func (p *proxy) Close() {
 // env tells the programs in the sandbox where the way out is.
 func (p *proxy) env() map[string]string {
 	env := map[string]string{}
-	if !p.spec.Network && len(p.spec.Hosts) > 0 {
+	if !p.spec.Host && !p.spec.Network && len(p.spec.Hosts) > 0 {
 		for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
 			env[name] = "http://hop:" + p.token + "@" + p.addr
 		}

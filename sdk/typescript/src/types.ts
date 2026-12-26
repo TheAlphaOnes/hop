@@ -37,13 +37,13 @@ export interface CommandOptions extends RequestOptions {
   dir?: string | undefined
   /** Variables, only in the sandbox. */
   env?: Record<string, string> | undefined
-  /** Outside of the sandbox. The owner of the machine approves each command. */
+  /** Outside of the sandbox. The owner of the machine approves each command, unless you have full rights. */
   host?: boolean | undefined
   /** Logins of the machine that the command can use without seeing the key, such as `claude`. */
   logins?: readonly string[] | undefined
-  /** How long it lives on without a connection. Default: 600, and 120 for `run`. */
+  /** How long it lives on without a connection. Default: a week. */
   keepSeconds?: number | undefined
-  /** Stops it after this time. Default: as long as the machine allows. */
+  /** Stops it after this time. Default: never. */
   timeoutSeconds?: number | undefined
 }
 
@@ -114,6 +114,7 @@ export interface MachineInfo {
   /** Why there is no sandbox. */
   sandbox?: string
   sessions: number
+  /** 0 is no limit. */
   limits: { sessions: number; seconds: number; output: number }
   load: string
 }

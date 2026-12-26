@@ -17,7 +17,8 @@ func agentCommand() *cobra.Command {
 	var a proto.Agent
 	var detach bool
 	c := &cobra.Command{Use: "agent <machine> <claude|codex> <task>", Short: "Give a task to a coding agent on a machine", Args: cobra.MinimumNArgs(3),
-		Long: "Give a task to a coding agent that runs on a machine, in the sandbox, without questions.\nThe owner prepares it there once with `hop login claude`.",
+		Example: "  hop agent --dir myapp --branch box claude \"fix the failing tests\"\n  hop agent -d box codex \"update the docs\"     in the background",
+		Long:    "Give a task to a coding agent that runs on a machine, without questions.\nIn the sandbox, the owner prepares it there once with `hop login claude`.\nWith full rights, it can also use the login that the agent has there already.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t, err := client.FindMachine(args[0])
 			if err != nil {
@@ -53,7 +54,7 @@ func agentCommand() *cobra.Command {
 	c.Flags().StringVar(&a.Model, "model", "", "model for the agent")
 	c.Flags().Float64Var(&a.Budget, "budget", 0, "most that it may spend, in US dollars (only claude)")
 	c.Flags().BoolVar(&a.JSON, "json", false, "show the events of the agent as JSON lines, for programs")
-	c.Flags().DurationVar(&o.timeout, "timeout", 0, "stop after this long (0: as long as the machine allows)")
+	c.Flags().DurationVar(&o.timeout, "timeout", 0, "stop after this long (0: never)")
 	c.Flags().StringArrayVar(&o.env, "env", nil, "variable for the agent: NAME, NAME=value or a pattern such as 'APP_*'")
 	c.Flags().BoolVar(&o.raw, "raw", false, "let the output control this terminal, such as colors")
 	return c

@@ -148,6 +148,18 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	}
 }
 
+// Stop ends the session after Run, when nobody wants it any more. Without it, the
+// machine would keep the session for a client that comes back.
+func (r *remoteSession) Stop() error {
+	if r.Session == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_, err := Ask(ctx, r.target, proto.Request{Op: "stop", Session: r.Session}, nil)
+	return err
+}
+
 // talk uses one connection until it is lost or the session is over.
 func (r *remoteSession) talk(l *link, again bool) (met bool, end *proto.End, err error) {
 	gone := make(chan struct{})

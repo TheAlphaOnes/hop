@@ -91,6 +91,25 @@ jobs:
           HOP_TEST_SANDBOX: built-in
           HOP_TEST_VIA: direct
 
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: scripts/test-container.sh
+      - name: The install script
+        run: |
+          mkdir -p "$RUNNER_TEMP/dl"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/dl/hop-linux-amd64" .
+          (cd "$RUNNER_TEMP/dl" && sha256sum hop-* > SHA256SUMS)
+          HOP_DOWNLOAD="file://$RUNNER_TEMP/dl" HOP_INSTALL="$RUNNER_TEMP/bin" sh install.sh
+          "$RUNNER_TEMP/bin/hop" --version
+
   vulnerabilities:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -74,8 +74,8 @@ without questions, in the sandbox, and never sees the key. Its branch is in
 
 ## Go on after a restart
 
-When your program ends or drops the session, the agent goes on for its `keep`, 10
-minutes by default. Save `session.id()` and `session.position()` while you read.
+When your program ends or drops the session, the agent goes on for its `keep`, a
+week by default. Save `session.id()` and `session.position()` while you read.
 
 ```rust,no_run
 # let (id, position) = ("9f2c41d07ab35e18", 128);

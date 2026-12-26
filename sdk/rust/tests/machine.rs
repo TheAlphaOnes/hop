@@ -306,7 +306,7 @@ fn machines_and_pairing() {
     assert!(!version.version.is_empty() && version.protocol.contains(&1));
     let info = hop.machine("box").info().unwrap();
     assert_eq!(fs::canonicalize(info.folder).unwrap(), Path::new(&env::var("HOP_FOLDER").unwrap()));
-    assert!(info.sandbox.is_empty() && info.limits.sessions > 0 && !info.limits.time.is_zero());
+    assert!(info.sandbox.is_empty() && info.limits.sessions == 0 && info.limits.time.is_zero());
 
     let unknown = hop.machine("nowhere").run(["true"], Options::default()).unwrap_err();
     assert_eq!((unknown.code(), unknown.approval()), (&ErrorCode::NotFound, None));

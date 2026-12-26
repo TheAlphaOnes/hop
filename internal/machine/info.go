@@ -29,7 +29,7 @@ func (c *visit) info(proto.Request) error {
 			i.Sessions++
 		}
 	}
-	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.MaxSessions(), int(c.grant.Limits.MaxTime().Seconds()), c.grant.Limits.MaxOutput()
+	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.Sessions, int(c.grant.Limits.MaxTime().Seconds()), c.grant.Limits.MaxOutput()
 	// Names of programs only. Their arguments can hold secrets.
 	top := "ps -Ao pid,pcpu,pmem,comm -r | head -11"
 	if runtime.GOOS == "linux" {

@@ -307,7 +307,7 @@ func TestReviewFindings(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	r.ok(r.target, "revoke", id)
 	starts.Wait()
-	if out := r.ok(r.target, "running"); out != "" {
+	if out := r.ok(r.target, "running"); out != "Nothing runs.\n" {
 		t.Fatal(out)
 	}
 }

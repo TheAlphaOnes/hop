@@ -41,10 +41,10 @@ type Options struct {
 	// Agent works in place of a command, which is nil then.
 	Agent *Agent
 	// Keep is how long the command lives on without a connection. 0 is the
-	// default: 10 minutes, for Run 2. Below 0, it ends with the connection.
+	// default: a week. Below 0, it ends with the connection.
 	Keep time.Duration
-	// Timeout ends the command. 0 is as long as the machine allows. Like Keep, it
-	// is rounded up to seconds.
+	// Timeout ends the command. 0 is never. Like Keep, it is
+	// rounded up to seconds.
 	Timeout time.Duration
 	// ID can be chosen: 16 to 64 random hex digits. Starting the same again with
 	// it, after an error, never runs the command twice.
@@ -65,6 +65,9 @@ type Agent struct {
 	JSON     bool    `json:"json,omitempty"`     // its events as JSON lines, in place of text
 }
 
+// keepLost is long enough for a computer that sleeps over a holiday.
+const keepLost = 7 * 24 * time.Hour
+
 // Pipe connects Stdin, Stdout or Stderr of the options with the session.
 var Pipe io.ReadWriter = pipe{}
 
@@ -78,7 +81,7 @@ func Shell(text string) []string { return []string{"/bin/sh", "-c", text} }
 func (m *Machine) Start(ctx context.Context, command []string, o Options) (*Session, error) {
 	return m.open(ctx, request{"op": "start", "command": command, "dir": o.Dir, "env": o.Env, "host": o.Host,
 		"agent": o.Agent, "logins": o.Logins,
-		"input": o.Stdin != nil, "keep": seconds(max(cmp.Or(o.Keep, 10*time.Minute), 0)),
+		"input": o.Stdin != nil, "keep": seconds(max(cmp.Or(o.Keep, keepLost), 0)),
 		"timeout": seconds(o.Timeout), "id": o.ID}, o)
 }
 
@@ -117,7 +120,6 @@ func (m *Machine) Run(ctx context.Context, command []string, o Options) (Result,
 	if o.Stderr == nil || o.Stderr == Pipe {
 		o.Stderr = &stderr
 	}
-	o.Keep = cmp.Or(o.Keep, 2*time.Minute)
 	s, err := m.Start(ctx, command, o)
 	if err != nil {
 		return Result{}, err
@@ -176,7 +178,7 @@ func (m *Machine) Stop(ctx context.Context, id string) error {
 type Info struct {
 	Name, System, Arch string
 	Hop                string   // version
-	Mode               string   // read-only, sandbox, host
+	Mode               string   // read-only, sandbox, host, full
 	Network            bool     // in the sandbox
 	Hosts              []string // that it can reach without Network
 	Logins             []string // agents that are ready to work
@@ -188,8 +190,8 @@ type Info struct {
 	Load               string // for people
 }
 
-// Limits are how many sessions this computer can have, and the time and bytes of
-// output for each.
+// Limits are how many sessions this computer can have at once, and the time and
+// bytes of output for each. 0 is no limit.
 type Limits struct {
 	Sessions int
 	Time     time.Duration

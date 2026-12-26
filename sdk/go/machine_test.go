@@ -90,7 +90,7 @@ func TestMachineDeafCommand(t *testing.T) {
 	m := box(t)
 	s := begin(t, m, Shell("sleep 1; exit 4"), Options{Stdin: Pipe})
 	wrote := make(chan error, 1)
-	go func() { _, err := s.Stdin.Write(make([]byte, 5<<20)); wrote <- err }()
+	go func() { _, err := s.Stdin.Write(make([]byte, 32<<20)); wrote <- err }()
 	soon(t, "Wait", func() {
 		if end, err := s.Wait(t.Context()); err != nil || end.Code != 4 {
 			t.Error(end, err)
@@ -334,7 +334,7 @@ func TestMachineApproval(t *testing.T) {
 func TestMachineInfo(t *testing.T) {
 	m := box(t)
 	i, err := m.Info(t.Context())
-	if err != nil || i.Name == "" || i.Folder != os.Getenv("HOP_FOLDER") || i.Limits.Sessions < 1 || i.Limits.Time < time.Minute || i.Limits.Output < 1 {
+	if err != nil || i.Name == "" || i.Folder != os.Getenv("HOP_FOLDER") || i.Limits != (Limits{}) {
 		t.Fatalf("%+v %v", i, err)
 	}
 	v, err := m.hop.Version(t.Context())

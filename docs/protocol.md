@@ -33,15 +33,15 @@ Fields of `start`:
 | `agent` | A task for a coding agent, in place of `command`: see below |
 | `logins` | Logins of the machine that the command can use without seeing the key: `["claude"]` |
 | `command` | List of arguments. A shell runs only when asked for: `["/bin/sh","-c","..."]`. So hop never puts text into a shell |
-| `dir` | Folder in the shared folder. Without it, the shared folder. For `host`, the home folder |
-| `env` | Variables, only in the sandbox. Their names are logged, their values never |
-| `host` | Outside the sandbox. The owner approves each one |
+| `dir` | Folder in the shared folder. Without it, the shared folder. For `host`, the home folder. With full rights, it can be any absolute path |
+| `env` | Variables, in the sandbox or with full rights. Their names are logged, their values never |
+| `host` | Outside the sandbox. The owner approves each one, except with full rights, where all runs there |
 | `input` | The client will send input. Without it, the input is empty |
 | `keep` | Seconds that it lives on without a connection. 0: it ends with the connection |
-| `timeout` | Seconds until it is stopped. 0, or more than the machine allows: as long as the machine allows |
+| `timeout` | Seconds until it is stopped. 0: never. The owner can set a limit that is shorter |
 | `id` | 16 to 64 hex digits, random, chosen by the client. The same `start` twice, because the answer was lost, starts one process. The same `id` for something else is an error |
 
-Fields of `agent`. The machine knows how to start it, and always uses the sandbox:
+Fields of `agent`. The machine knows how to start it, and uses the sandbox, except with full rights:
 
 | Field | Meaning |
 |---|---|
@@ -53,7 +53,8 @@ Fields of `agent`. The machine knows how to start it, and always uses the sandbo
 | `budget` | US dollars, only for `claude` |
 | `json` | true: the events of the agent as JSON lines, in place of text |
 
-It uses the login with its name, unless `env` brings a key.
+It uses the login with its name, unless `env` brings a key. With full rights and without such a
+login, it uses the one that the agent has on the machine.
 
 A client sees only its own sessions. For it, those of others are `not_found`.
 
@@ -61,7 +62,7 @@ A client sees only its own sessions. For it, those of others are `not_found`.
 
 `start` and `attach`:
 
-    {"v":1,"session":"9f2c41d07ab35e18","took":0,"keep":600}   first
+    {"v":1,"session":"9f2c41d07ab35e18","took":0,"keep":604800}   first
     {"out":"aGkK","pos":8}                       output, and the position after it
     {"err":"b2gK","pos":16}
     {"took":128}                                 input taken, in bytes since the start
@@ -75,7 +76,7 @@ before. It is not a count of bytes.
 | `exit` | exit code | |
 | `signal` | 128 + signal | Ended by a signal from elsewhere |
 | `stopped` | | By a client, the owner, or because nobody was connected any more |
-| `timeout`, `output_limit` | | Over a limit |
+| `timeout`, `output_limit` | | Over a limit of the owner, or its output almost filled the disk |
 | `failed` | -1 | It never started |
 | `lost` | -1 | The machine restarted, or hop was killed there |
 
@@ -87,7 +88,7 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits`, `load` |
+| `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |

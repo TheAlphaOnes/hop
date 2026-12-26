@@ -31,6 +31,7 @@ func approve(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
+		waiting := 0
 		for id, a := range s.Approvals {
 			if !a.Approved && time.Now().Before(a.Expires) {
 				typing := ""
@@ -38,7 +39,11 @@ func approve(args []string) error {
 					typing = ", and to type into it"
 				}
 				fmt.Printf("%s  %s wants to run: %s in %q%s\n", id, s.Peers[a.Peer].Name, proto.QuoteCommand(a.Command), a.Dir, typing)
+				waiting++
 			}
+		}
+		if waiting == 0 {
+			fmt.Fprintln(os.Stderr, "Nothing is waiting. To never be asked on a server that is all for agents: hop mode full")
 		}
 		return nil
 	}
@@ -98,7 +103,13 @@ func ownerCommands() []*cobra.Command {
 		{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
 			RunE: func(*cobra.Command, []string) error { return showPeers() }},
 		{Use: "revoke <id>", Short: "Take access away from a computer", Args: cobra.ExactArgs(1),
-			RunE: func(_ *cobra.Command, args []string) error { return machine.Revoke(args[0]) }},
+			RunE: func(_ *cobra.Command, args []string) error {
+				err := machine.Revoke(args[0])
+				if err == nil {
+					fmt.Println("It has no access any more, and what it ran is stopped.")
+				}
+				return err
+			}},
 		{Use: "kill [id]", Short: "Stop what agents run here now: everything, or one job", Args: cobra.MaximumNArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error {
 				if len(args) == 1 {
@@ -120,6 +131,9 @@ func showPeers() error {
 	if err != nil {
 		return err
 	}
+	if len(s.Peers) == 0 {
+		fmt.Fprintln(os.Stderr, "Nobody has access yet. `hop share` makes a code for another computer.")
+	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for id, p := range s.Peers {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.GrantOf(id))
@@ -129,10 +143,15 @@ func showPeers() error {
 
 func showRunning() error {
 	all, err := session.All("")
+	running := 0
 	for _, r := range all {
 		if r.Lives() {
+			running++
 			fmt.Println(proto.Printable(r.String()))
 		}
+	}
+	if err == nil && running == 0 {
+		fmt.Fprintln(os.Stderr, "Nothing runs.")
 	}
 	return err
 }

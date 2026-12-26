@@ -23,6 +23,7 @@ import (
 
 type ShareOptions struct {
 	Address, Name, Dir, AuthorizedKeys string
+	Mode                               string // of the computer that uses the code; empty for that of all
 	Port                               int
 	Direct                             bool
 	Listen                             string // for a direct connection
@@ -84,6 +85,11 @@ func hostKey(port int) (string, error) {
 
 func Share(o ShareOptions) (keys.Code, error) {
 	var c keys.Code
+	if o.Mode != "" {
+		if err := checkMode(o.Mode); err != nil {
+			return c, err
+		}
+	}
 	tsName, tsIPs := tailscaleSelf()
 	if o.Address == "" {
 		if o.Address = tsName; o.Address == "" {
@@ -161,7 +167,11 @@ func Share(o ShareOptions) (keys.Code, error) {
 			return err
 		}
 		s.Workspace = ws
-		if first && sandbox.Prove() == nil {
+		switch {
+		case !first || s.ModeChosen:
+		case sandbox.InContainer(): // it is the wall already, and mostly allows no other
+			s.Mode = ModeFull
+		case sandbox.Prove() == nil:
 			s.Mode = ModeSandbox
 		}
 		if o.Direct {
@@ -179,9 +189,13 @@ func Share(o ShareOptions) (keys.Code, error) {
 				old = append(old, "hop-pair-"+id)
 				delete(s.Pairs, id)
 				delete(s.PairKeys, id)
+				delete(s.PairModes, id)
 			}
 		}
 		s.Pairs[c.ID] = expires.UTC()
+		if o.Mode != "" {
+			s.PairModes[c.ID] = o.Mode
+		}
 		if o.Direct {
 			return nil
 		}

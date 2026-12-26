@@ -88,6 +88,9 @@ func follow(t client.Target, req proto.Request, o runOptions, stdin io.Reader) e
 	}
 	end, err := r.Run(ctx)
 	if errors.Is(err, context.Canceled) {
+		if req.Op == "start" && req.Agent == nil { // an agent is a job, which goes on
+			stopLeft(t, r)
+		}
 		return exitCode(130)
 	}
 	if err != nil {
@@ -101,6 +104,13 @@ func follow(t client.Target, req proto.Request, o runOptions, stdin io.Reader) e
 		return nil
 	}
 	return errors.New(end.String())
+}
+
+// stopLeft ends a command on its machine when somebody ends hop here.
+func stopLeft(t client.Target, r interface{ Stop() error }) {
+	if err := r.Stop(); err != nil {
+		fmt.Fprintf(os.Stderr, "hop: the command may still run on %s; see `hop jobs %s`: %s\n", t.Name, t.Name, proto.Printable(err.Error()))
+	}
 }
 
 // chosenMachines reads "pi,mac" and "all".
@@ -129,6 +139,8 @@ func chosenMachines(names string) ([]client.Target, error) {
 
 // runOnMany runs one command on several machines at the same time.
 func runOnMany(ctx context.Context, targets []client.Target, req proto.Request, raw bool) error {
+	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer cancel()
 	var mu sync.Mutex
 	var all sync.WaitGroup
 	out, errOut := screen(os.Stdout, raw), screen(os.Stderr, raw)
@@ -140,11 +152,15 @@ func runOnMany(ctx context.Context, targets []client.Target, req proto.Request, 
 			defer all.Done()
 			o := &prefixWriter{mu: &mu, w: out, prefix: t.Name + " | "}
 			e := &prefixWriter{mu: &mu, w: errOut, prefix: t.Name + " | "}
-			end, err := client.NewRemote(t, req, func(f proto.Frame) error {
+			r := client.NewRemote(t, req, func(f proto.Frame) error {
 				o.Write(f.Out)
 				e.Write(f.Err)
 				return nil
-			}).Run(ctx)
+			})
+			end, err := r.Run(ctx)
+			if ctx.Err() != nil {
+				stopLeft(t, r)
+			}
 			o.flush()
 			e.flush()
 			if err != nil {
@@ -170,10 +186,10 @@ func runOnMany(ctx context.Context, targets []client.Target, req proto.Request, 
 }
 
 func jobCommands() []*cobra.Command {
-	flags := func(o *runOptions, timeout time.Duration, c *cobra.Command) *cobra.Command {
+	flags := func(o *runOptions, c *cobra.Command) *cobra.Command {
 		c.Flags().SetInterspersed(false)
-		c.Flags().BoolVar(&o.host, "host", false, "run outside the sandbox (needs approval on that machine)")
-		c.Flags().DurationVar(&o.timeout, "timeout", timeout, "stop after this long (0: as long as the machine allows)")
+		c.Flags().BoolVar(&o.host, "host", false, "run outside the sandbox (needs approval on that machine, unless you have full rights there)")
+		c.Flags().DurationVar(&o.timeout, "timeout", 0, "stop after this long (0: never)")
 		c.Flags().StringVar(&o.dir, "dir", "", "folder in the shared folder to start in")
 		c.Flags().StringArrayVar(&o.env, "env", nil, "variable for the command: NAME, NAME=value or a pattern such as 'APP_*'")
 		c.Flags().StringSliceVar(&o.logins, "login", nil, "let the command use a login of the machine, without seeing the key: claude or codex")
@@ -188,7 +204,8 @@ func jobCommands() []*cobra.Command {
 
 	// Each command has options of its own, because they have other defaults.
 	var ro, eo, so, lo runOptions
-	run := flags(&ro, client.DefaultTimeout, &cobra.Command{Use: "run <machine>[,<machine>...]|all <command>", Short: "Run a shell command and wait for it", Args: cobra.MinimumNArgs(2),
+	run := flags(&ro, &cobra.Command{Use: "run <machine>[,<machine>...]|all <command>", Short: "Run a shell command and wait for it",
+		Example: "  hop run box \"npm test\"\n  hop run --dir myapp box \"make\"\n  hop run pi,mac \"uname -a\"     on several at once, or on \"all\"", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := request(ro, proto.Shell(strings.Join(args[1:], " ")))
 			if err != nil {
@@ -204,7 +221,8 @@ func jobCommands() []*cobra.Command {
 			return follow(targets[0], req, ro, nil)
 		}})
 
-	execute := flags(&eo, 0, &cobra.Command{Use: "exec <machine> -- <program> [arguments]", Short: "Run a program as if it were here, also through a lost connection", Args: cobra.MinimumNArgs(2),
+	execute := flags(&eo, &cobra.Command{Use: "exec <machine> -- <program> [arguments]", Short: "Run a program as if it were here, also through a lost connection",
+		Example: "  hop exec box -- python3 -i\n  hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t, err := client.FindMachine(args[0])
 			if err != nil {
@@ -221,10 +239,15 @@ func jobCommands() []*cobra.Command {
 			req.Input = true
 			return follow(t, req, eo, os.Stdin)
 		}})
-	execute.Flags().DurationVar(&eo.keep, "keep", 10*time.Minute, "how long it lives on without a connection")
+	run.Flags().DurationVar(&ro.keep, "keep", client.KeepLost, "how long it lives on when the connection is lost")
+	execute.Flags().DurationVar(&eo.keep, "keep", client.KeepLost, "how long it lives on when the connection is lost")
+	for _, c := range []*cobra.Command{run, execute} {
+		c.Flags().Lookup("keep").DefValue = "a week"
+	}
 	execute.Flags().BoolVar(&eo.verbose, "verbose", false, "tell when the connection is lost")
 
-	start := flags(&so, 0, &cobra.Command{Use: "start <machine> <command>", Short: "Start a job that goes on by itself", Args: cobra.MinimumNArgs(2),
+	start := flags(&so, &cobra.Command{Use: "start <machine> <command>", Short: "Start a job that goes on by itself",
+		Example: "  hop start box \"make release\"\n  hop logs -f box <job>", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := request(so, proto.Shell(strings.Join(args[1:], " ")))
 			if err != nil {
@@ -249,6 +272,9 @@ func jobCommands() []*cobra.Command {
 				each.Go(func() { found[i], problems[i] = client.ListSessions(cmd.Context(), t.Name) })
 			}
 			each.Wait()
+			if len(targets) == 0 {
+				sayNoMachines()
+			}
 			for i, t := range targets {
 				for _, r := range found[i] {
 					line := r.String()

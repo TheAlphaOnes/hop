@@ -28,6 +28,7 @@ type Spec struct {
 	Dir       string
 	Env       map[string]string
 	Host      bool
+	Full      bool // on the host, and not because somebody approved this command
 	Input     bool
 	Network   bool
 	Read      []string

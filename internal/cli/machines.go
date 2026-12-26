@@ -55,13 +55,14 @@ func addressCommand() *cobra.Command {
 
 func addCommand() *cobra.Command {
 	var name string
-	c := &cobra.Command{Use: "add <code>", Short: "Add a machine with its code", Args: cobra.MinimumNArgs(1),
+	c := &cobra.Command{Use: "add <code>", Short: "Add a machine with its code",
+		Example: "  hop add hop_...     the code is from `hop share` on the machine", Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			n, err := client.AddMachine(cmd.Context(), strings.Join(args, ""), name)
 			if err != nil {
 				return err
 			}
-			fmt.Printf("Connected to %s\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp\nAdd to Codex:        codex mcp add hop -- hop mcp\n", n, n)
+			fmt.Printf("Connected to %s. It stays connected; you never need this code again.\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp\nAdd to Codex:        codex mcp add hop -- hop mcp\n", n, n)
 			return nil
 		}}
 	c.Flags().StringVar(&name, "name", "", "another name for the machine")
@@ -75,6 +76,9 @@ func listCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if len(list) == 0 {
+				sayNoMachines()
+			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 			for _, m := range list {
 				fmt.Fprintf(w, "%s\t%s@%s:%d\n", m.Name, m.User, m.Address, m.Port)
@@ -83,8 +87,14 @@ func listCommand() *cobra.Command {
 		}}
 }
 
+// sayNoMachines goes to the error output, so that scripts still see an empty list.
+func sayNoMachines() {
+	fmt.Fprintln(os.Stderr, "No machines yet. Run `hop share` on one, and paste here what it prints.")
+}
+
 func infoCommand() *cobra.Command {
-	return &cobra.Command{Use: "info <machine>", Short: "Show how a machine is doing", Args: cobra.ExactArgs(1),
+	return &cobra.Command{Use: "info <machine>", Short: "Show how a machine is doing",
+		Example: "  hop info box", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var i proto.Info
 			if err := client.AskMachine(cmd.Context(), args[0], proto.Request{Op: "info"}, &i); err != nil {
@@ -99,7 +109,11 @@ func removeCommand() *cobra.Command {
 	var force bool
 	c := &cobra.Command{Use: "remove <machine>", Short: "Remove a machine and its access", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return client.RemoveMachine(cmd.Context(), args[0], force)
+			err := client.RemoveMachine(cmd.Context(), args[0], force)
+			if err == nil {
+				fmt.Println("Removed", args[0])
+			}
+			return err
 		}}
 	c.Flags().BoolVar(&force, "force", false, "remove it here even if the machine doesn't answer")
 	return c

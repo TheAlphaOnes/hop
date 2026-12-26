@@ -10,6 +10,9 @@ use crate::{
     process::{Frame, Process},
 };
 
+/// Long enough for a computer that sleeps over a holiday.
+const KEEP_LOST: Duration = Duration::from_secs(7 * 24 * 3600);
+
 /// The `hop` program on this computer. The default takes it from the `PATH`. An
 /// app that was not started from a terminal often has a short one, so give it
 /// the full path.
@@ -175,10 +178,9 @@ pub struct Options {
     /// The input.
     pub stdin: Input,
     /// How long the program lives on without a connection. Zero: it ends with
-    /// the connection. `None`: 2 minutes for `run`, 10 for `start`.
+    /// the connection. `None`: a week.
     pub keep: Option<Duration>,
-    /// Stops the program after this time. Zero, or more than the machine allows:
-    /// as long as the machine allows.
+    /// Stops the program after this time. Zero: never.
     pub timeout: Duration,
     /// Your own id for the session: 16 to 64 random hex digits. Starting the
     /// same twice, because you don't know if it worked, starts one program.
@@ -209,7 +211,7 @@ impl Machine {
     /// Runs a command and waits for its end. An exit code that is not 0 is no
     /// error. All output is kept in memory. [`Input::Open`] is empty here.
     pub fn run(&self, command: impl Into<Command>, options: Options) -> Result<Finished, Error> {
-        let session = self.open(command.into(), options, Duration::from_secs(120))?;
+        let session = self.open(command.into(), options)?;
         drop(session.take_stdin());
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
         for event in session.take_output().into_iter().flatten() {
@@ -224,7 +226,7 @@ impl Machine {
 
     /// Starts a command, and answers when the machine has started it.
     pub fn start(&self, command: impl Into<Command>, options: Options) -> Result<Session, Error> {
-        self.open(command.into(), options, Duration::from_secs(600))
+        self.open(command.into(), options)
     }
 
     /// Goes on with a session, with the output after a [`Session::position`], or
@@ -288,7 +290,7 @@ impl Machine {
         self.hop.ask(op, fields, part)
     }
 
-    fn open(&self, command: Command, options: Options, keep: Duration) -> Result<Session, Error> {
+    fn open(&self, command: Command, options: Options) -> Result<Session, Error> {
         let has_stdin = !matches!(options.stdin, Input::Empty);
         let (what, value) = match command.0 {
             What::Arguments(arguments) => ("command", json!(arguments)),
@@ -296,7 +298,7 @@ impl Machine {
         };
         let fields = json!({
             what: value, "logins": options.logins, "dir": options.dir, "env": options.env, "host": options.host,
-            "input": has_stdin, "keep": seconds(options.keep.unwrap_or(keep)),
+            "input": has_stdin, "keep": seconds(options.keep.unwrap_or(KEEP_LOST)),
             "timeout": seconds(options.timeout), "id": options.id,
         });
         let session = self.connect("start", fields, 0, has_stdin)?;
@@ -422,7 +424,7 @@ pub struct Info {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Limits {
-    /// How many sessions can run at once.
+    /// How many sessions can run at once. 0 is no limit, here and below.
     pub sessions: u32,
     /// How long one can run.
     #[serde(rename = "seconds", deserialize_with = "from_seconds")]

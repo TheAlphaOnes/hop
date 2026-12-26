@@ -46,9 +46,17 @@ func afterChange(peer string, less, stay bool) error {
 	return machine.StopAll(peer)
 }
 
-// tellBuiltin says that there is a better sandbox to have.
-func tellBuiltin() {
-	if sandbox.Kind() == sandbox.Builtin && sandbox.Ready() == nil {
+// tellSandbox says what the sandbox of this machine means for a mode.
+func tellSandbox(mode string) {
+	why := sandbox.Ready()
+	switch {
+	case mode == machine.ModeFull:
+		fmt.Println("Agents run everything here as your user, without a sandbox and without asking. Good for a server or a container that is theirs.")
+	case mode == machine.ModeHost && why != nil:
+		fmt.Println("There is no sandbox here, so only what you approve runs. To stop asking: hop mode full")
+	case why != nil:
+		fmt.Printf("There is no sandbox here: %v\nSo agents can only look. On a server or in a container that is theirs, give them everything with: hop mode full\n", why)
+	case sandbox.Kind() == sandbox.Builtin:
 		fmt.Println("sandbox: the built-in one. Install bubblewrap for the better one; some programs need it")
 	}
 }
@@ -57,7 +65,8 @@ func modeCommand() *cobra.Command {
 	var network, stay bool
 	var peer string
 	var limits machine.Limits
-	c := &cobra.Command{Use: "mode [read-only|sandbox|host]", Short: "Show or change what agents can do here", Args: cobra.MaximumNArgs(1),
+	c := &cobra.Command{Use: "mode [read-only|sandbox|host|full]", Short: "Show or change what agents can do here", Args: cobra.MaximumNArgs(1),
+		Long: "  read-only   look, and read the shared folder\n  sandbox     run commands that can change only the shared folder\n  host        also ask for commands outside of the sandbox; you approve each one\n  full        everything that your user can do, without a sandbox and without asking.\n              For servers and containers. `hop share --mode full` gives it to one computer",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var change machine.Change
 			if len(args) == 1 {
@@ -83,17 +92,16 @@ func modeCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Printf("mode: %s\nshared folder: %s\nlimits: %d sessions, %s and %d MB of output for each\n", g, s.Workspace,
-				g.Limits.MaxSessions(), g.Limits.MaxTime(), g.Limits.MaxOutput()>>20)
-			tellBuiltin()
+			fmt.Printf("mode: %s\nshared folder: %s\nlimits: %s\n", g, s.Workspace, g.Limits)
+			tellSandbox(g.Mode)
 			return afterChange(peer, less, stay)
 		}}
 	forPeer(c, &peer)
 	stayFlag(c, &stay)
 	c.Flags().BoolVar(&network, "network", false, "let sandboxed commands use the whole network, also that of your home and of this machine (see `hop network` for less)")
-	c.Flags().IntVar(&limits.Sessions, "max-sessions", 0, "how many sessions a computer can have at once")
-	c.Flags().IntVar(&limits.Hours, "max-hours", 0, "how long a session can run")
-	c.Flags().IntVar(&limits.OutputMB, "max-output-mb", 0, "how much a session can write to its output")
+	c.Flags().IntVar(&limits.Sessions, "max-sessions", 0, "how many sessions a computer can have at once (0: no limit)")
+	c.Flags().IntVar(&limits.Hours, "max-hours", 0, "how long a session can run (0: no limit)")
+	c.Flags().IntVar(&limits.OutputMB, "max-output-mb", 0, "how much a session can write to its output (0: no limit)")
 	return c
 }
 

@@ -25,7 +25,7 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 		return proto.NewProblem(proto.BadRequest, "bad model %q", a.Model)
 	case a.Budget < 0 || a.Budget > 0 && a.Name != "claude":
 		return proto.NewProblem(proto.BadRequest, "only claude can keep to a budget")
-	case req.Host:
+	case req.Host && c.grant.Mode != ModeFull:
 		return proto.NewProblem(proto.Forbidden, "agents only work in the sandbox")
 	case len(req.Command) > 0:
 		return proto.NewProblem(proto.BadRequest, "an agent or a command, not both")
@@ -43,6 +43,9 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 		}
 		rec.Thread, rec.Branch, req.Dir = old.Thread, old.Branch, old.Dir
 		if old.Branch != "" { // the copy of the repository, if git made it
+			if c.grant.Mode == ModeFull {
+				folder = "/"
+			}
 			if top, prefix, ok := repositoryOf(old.Dir, folder); ok {
 				copied := filepath.Join(top+"."+strings.ReplaceAll(old.Branch, "/", "-"), prefix)
 				if st, err := os.Stat(copied); err == nil && st.IsDir() {
@@ -57,7 +60,9 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 		rec.Branch = proto.BranchOf(req.ID)
 	}
 	base := ""
-	if !slices.ContainsFunc(h.Keys, func(k string) bool { _, own := req.Env[k]; return own }) {
+	brought := slices.ContainsFunc(h.Keys, func(k string) bool { _, own := req.Env[k]; return own })
+	// With full rights, it can also use what the user of the machine is logged in with.
+	if !brought && (c.grant.Mode != ModeFull || c.checkLogins([]string{a.Name}) == nil) {
 		if !slices.Contains(req.Logins, a.Name) {
 			req.Logins = append(req.Logins, a.Name)
 		}

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -171,14 +172,23 @@ func (r *rig) waitFile(name string) {
 func TestWorkStopsWithTheClient(t *testing.T) {
 	r := paired(t)
 	r.fails("took longer than", r.agent, "run", "--timeout", "1s", "box", "sleep 30")
-	cmd := exec.Command(r.bin, "--home", r.agent, "run", "box", ticker)
-	cmd.Start()
-	r.waitFile("tick")
-	r.ticks(true)
-	cmd.Process.Kill()
-	cmd.Wait()
-	time.Sleep(time.Second)
-	r.ticks(false)
+	for _, way := range []struct {
+		signal syscall.Signal
+		args   []string
+	}{
+		{syscall.SIGTERM, nil},
+		{syscall.SIGHUP, nil}, // its terminal was closed
+		{syscall.SIGKILL, []string{"--keep", "0"}},
+	} {
+		cmd := exec.Command(r.bin, append(append([]string{"--home", r.agent, "run"}, way.args...), "box", ticker)...)
+		cmd.Start()
+		r.waitFile("tick")
+		r.ticks(true)
+		cmd.Process.Signal(way.signal)
+		cmd.Wait()
+		time.Sleep(time.Second)
+		r.ticks(false)
+	}
 }
 
 // What a command leaves in another process group must end with it.
@@ -233,6 +243,9 @@ func TestTakingRightsAway(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	r := paired(t)
+	if out := r.ok(r.target, "mode"); !strings.Contains(out, "limits: none") {
+		t.Fatal(out)
+	}
 	r.ok(r.target, "mode", "--max-sessions", "1", "--max-output-mb", "1")
 	job := strings.TrimSpace(r.ok(r.agent, "start", "box", "sleep 30"))
 	r.fails("that is the limit", r.agent, "start", "box", "sleep 30")

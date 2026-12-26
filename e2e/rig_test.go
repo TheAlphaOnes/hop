@@ -90,12 +90,12 @@ func (r *rig) fails(want, home string, args ...string) {
 	}
 }
 
-func (r *rig) share() string {
+func (r *rig) share(more ...string) string {
 	r.t.Helper()
 	if r.direct {
-		return regexp.MustCompile(`hop_[\w-]+`).FindString(r.ok(r.target, "share", "--direct", "--address", "127.0.0.1", "--name", "box", "--dir", r.ws))
+		return regexp.MustCompile(`hop_[\w-]+`).FindString(r.ok(r.target, append([]string{"share", "--direct", "--address", "127.0.0.1", "--name", "box", "--dir", r.ws}, more...)...))
 	}
-	out := r.ok(r.target, "share", "--address", "127.0.0.1", "--port", r.port, "--name", "box", "--dir", r.ws, "--authorized-keys", r.authorized)
+	out := r.ok(r.target, append([]string{"share", "--address", "127.0.0.1", "--port", r.port, "--name", "box", "--dir", r.ws, "--authorized-keys", r.authorized}, more...)...)
 	return regexp.MustCompile(`hop_[\w-]+`).FindString(out)
 }
 

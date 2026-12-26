@@ -59,8 +59,8 @@ class Machine {
   }
 
   /** Waits for the end. An exit code that is not 0 is no error. An abort also stops the command on the machine. */
-  async run(command: Command, { input, signal, keepSeconds = 120, ...options }: RunOptions = {}): Promise<RunResult> {
-    const session = await this.start(command, { ...options, keepSeconds, signal, input: input !== undefined })
+  async run(command: Command, { input, signal, ...options }: RunOptions = {}): Promise<RunResult> {
+    const session = await this.start(command, { ...options, signal, input: input !== undefined })
     const output: Record<"stdout" | "stderr", Buffer[]> = { stdout: [], stderr: [] }
     let stopping: Promise<void> | undefined
     // Nobody else knows this session, so nobody else would stop it.
@@ -84,7 +84,7 @@ class Machine {
 
   /** Gives a session when the machine has started it. From then on, `signal` does nothing any more. */
   async start(command: Command, options: StartOptions = {}): Promise<Session> {
-    const { dir, env, host, logins, input = false, keepSeconds = 600, timeoutSeconds, signal } = options
+    const { dir, env, host, logins, input = false, keepSeconds = 7 * 24 * 3600, timeoutSeconds, signal } = options
     const id = options.id ?? randomBytes(16).toString("hex")
     signal?.throwIfAborted()
     const request = {

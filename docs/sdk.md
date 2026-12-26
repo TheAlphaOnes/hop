@@ -51,8 +51,7 @@ The names follow the language: `readFile`, `ReadFile`, `read_file`.
 
 A `command` is a list of arguments, or a text for the shell, which the SDK turns
 into `["/bin/sh","-c",text]`, or a task for an agent. Options are those of `start` in the protocol.
-`run` keeps the session for 120 seconds without a connection by default, `start`
-for 600. Times are seconds in the protocol, and what is usual in the language.
+A session lives on for a week without a connection by default, and has no timeout. Times are seconds in the protocol, and what is usual in the language.
 
 `session.position` is the position after the last output that the program
 **got** from the SDK, not that the SDK has read. So nothing is lost when the

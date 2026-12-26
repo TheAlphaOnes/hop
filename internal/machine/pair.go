@@ -29,6 +29,10 @@ func pair(id string, req proto.Request) error {
 			return proto.NewProblem(proto.NoAccess, "this code has expired; run `hop share` again")
 		}
 		p := Peer{Name: name, Added: time.Now().UTC()}
+		if mode, own := s.PairModes[id]; own {
+			g := s.Grant
+			g.Mode, p.Grant = mode, &g
+		}
 		if _, direct := s.PairKeys[id]; direct {
 			p.Key = strings.Fields(pub)[1]
 			for _, other := range s.Peers {
@@ -47,6 +51,7 @@ func pair(id string, req proto.Request) error {
 		}
 		delete(s.Pairs, id)
 		delete(s.PairKeys, id)
+		delete(s.PairModes, id)
 		s.Peers[peerID] = p
 		return nil
 	})

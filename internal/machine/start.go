@@ -2,7 +2,9 @@ package machine
 
 import (
 	"errors"
+	"math"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,6 +15,9 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/session"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
+
+// seconds of a request, but not more than a time can hold.
+func seconds(n int) time.Duration { return time.Duration(min(n, math.MaxInt32)) * time.Second }
 
 var errRights = errors.New("the rights changed")
 
@@ -41,9 +46,11 @@ func (c *visit) startOnce(req proto.Request) error {
 	} else if !proto.SessionRe.MatchString(req.ID) {
 		return proto.NewProblem(proto.BadRequest, "an id has 16 to 64 hex digits")
 	}
-	if c.grant.Mode != ModeSandbox && c.grant.Mode != ModeHost {
-		return proto.NewProblem(proto.Forbidden, "this machine is read-only; its owner can run `hop mode sandbox` on it")
+	if c.grant.Mode == ModeRead {
+		return proto.NewProblem(proto.Forbidden, "this machine is read-only; its owner can run `hop mode sandbox` on it, or `hop mode full` on a server that is all for agents")
 	}
+	full := c.grant.Mode == ModeFull
+	home := req.Host && req.Dir == ""
 	folder, err := c.folder()
 	if err != nil {
 		return err
@@ -72,7 +79,7 @@ func (c *visit) startOnce(req proto.Request) error {
 		return proto.NewProblem(proto.BadRequest, "a command can't begin with a dash")
 	case req.Keep < 0 || req.Timeout < 0:
 		return proto.NewProblem(proto.BadRequest, "a time can't be negative")
-	case req.Host && len(req.Logins) > 0:
+	case req.Host && !full && len(req.Logins) > 0:
 		return proto.NewProblem(proto.Forbidden, "a login is only for the sandbox")
 	}
 	if err := c.checkLogins(req.Logins); err != nil {
@@ -82,22 +89,26 @@ func (c *visit) startOnce(req proto.Request) error {
 		return err
 	}
 	dir := folder
-	if req.Host && req.Dir == "" {
+	if home {
 		if dir, err = os.UserHomeDir(); err != nil { // agents can't change files there
 			return err
 		}
 	} else if req.Dir != "" {
-		if dir, err = subfolder(folder, req.Dir); err != nil {
+		within := folder
+		if full && filepath.IsAbs(req.Dir) {
+			within = "/"
+		}
+		if dir, err = subfolder(within, req.Dir); err != nil {
 			return err
 		}
 	}
-	limit := c.grant.Limits.MaxTime()
-	timeout := time.Duration(req.Timeout) * time.Second
-	if timeout == 0 || timeout > limit {
+	req.Host = req.Host || full
+	timeout, keep := seconds(req.Timeout), seconds(req.Keep)
+	if limit := c.grant.Limits.MaxTime(); limit > 0 && (timeout == 0 || timeout > limit) {
 		timeout = limit
 	}
 	spec := sandbox.Spec{ID: req.ID, Peer: c.peer, Who: c.who, Command: req.Command, Folder: folder, Dir: dir, Env: req.Env,
-		Host: req.Host, Input: req.Input, Network: c.grant.Network, Keep: min(time.Duration(req.Keep)*time.Second, timeout),
+		Host: req.Host, Full: full, Input: req.Input, Network: c.grant.Network, Keep: keep,
 		Timeout: timeout, MaxOutput: c.grant.Limits.MaxOutput(), Hosts: c.grant.Hosts, Logins: req.Logins}
 	for _, p := range c.grant.Read {
 		if r, err := store.RealPath(p); err == nil && checkShared(r, false) == nil {
@@ -113,12 +124,16 @@ func (c *visit) startOnce(req proto.Request) error {
 		}
 		return session.Attach(req.ID, 0, false, c.in, c.out.W)
 	}
-	if req.Host {
+	switch {
+	case full:
+	case req.Host:
 		if err := c.mayUseHost(req, dir); err != nil {
 			return err
 		}
-	} else if err := sandbox.Prove(); err != nil {
-		return proto.NewProblem(proto.Unavailable, "%v", err)
+	default:
+		if err := sandbox.Prove(); err != nil {
+			return proto.NewProblem(proto.Unavailable, "%v. Its owner can also run `hop mode full` there, to let agents work without a sandbox", err)
+		}
 	}
 	fresh := false
 	err = updateState(func(s *State) error {
@@ -128,7 +143,7 @@ func (c *visit) startOnce(req proto.Request) error {
 		if !reflect.DeepEqual(s.GrantOf(c.peer), c.grant) {
 			return errRights
 		}
-		fresh, err = session.Make(rec, c.grant.Limits.MaxSessions())
+		fresh, err = session.Make(rec, c.grant.Limits.Sessions)
 		return err
 	})
 	if err != nil {

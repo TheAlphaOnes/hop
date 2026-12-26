@@ -53,7 +53,9 @@ func (g *Grant) setNetwork(n Network) (less bool) {
 }
 
 // strength orders the modes.
-func strength(mode string) int { return slices.Index([]string{ModeRead, ModeSandbox, ModeHost}, mode) }
+func strength(mode string) int {
+	return slices.Index([]string{ModeRead, ModeSandbox, ModeHost, ModeFull}, mode)
+}
 
 // ChangeRights changes the rights of one computer, or those of all if peer is
 // empty. It says whether rights were taken away: then what runs has to stop.
@@ -64,19 +66,15 @@ func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
 		return g, false, err
 	}
 	if c.Mode != nil {
-		switch *c.Mode {
-		case ModeRead:
-			less = true // also when it was so: something may still run from before
-		case ModeSandbox:
-			if err := sandbox.Prove(); err != nil {
+		if err := checkMode(*c.Mode); err != nil {
+			return g, false, err
+		}
+		if peer == "" {
+			if err := updateState(func(s *State) error { s.ModeChosen = true; return nil }); err != nil {
 				return g, false, err
 			}
-		case ModeHost:
-			// Also without a sandbox, such as on a phone. Then nothing runs but
-			// what the owner approves, because start refuses the rest.
-		default:
-			return g, false, fmt.Errorf("unknown mode %q", *c.Mode)
 		}
+		less = *c.Mode == ModeRead // also when it was so: something may still run from before
 	}
 	g, err = changeGrant(peer, func(g *Grant) error {
 		if c.Mode != nil {
@@ -101,6 +99,18 @@ func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
 		}
 	})
 	return g, less, err
+}
+
+// checkMode says why this machine can't have a mode. Host and full work without a
+// sandbox: with host, start then refuses all that nobody approved.
+func checkMode(mode string) error {
+	if strength(mode) < 0 {
+		return fmt.Errorf("there is no mode %q; use read-only, sandbox, host or full", mode)
+	}
+	if mode == ModeSandbox {
+		return sandbox.Prove()
+	}
+	return nil
 }
 
 func rightsOf(peer string) (Grant, error) {
