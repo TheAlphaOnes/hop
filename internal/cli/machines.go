@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"cmp"
 	"errors"
 	"fmt"
@@ -12,7 +11,6 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	"github.com/TheAlphaOnes/hop/internal/client"
 	"github.com/TheAlphaOnes/hop/internal/keys"
@@ -71,19 +69,17 @@ func renameCommand() *cobra.Command {
 
 // askName lets the user choose the name of a new machine. Enter takes the one
 // that the machine has.
-func askName(code string) (string, error) {
+func askName(l *lines, code string) (string, error) {
 	c, err := keys.ParseCode(code)
 	if err != nil {
 		return "", err
 	}
-	in := bufio.NewReader(os.Stdin)
 	for {
-		fmt.Printf("Name for this machine [%s]: ", c.Name)
-		line, err := in.ReadString('\n')
+		name, err := l.ask(fmt.Sprintf("Name for this machine [%s]: ", c.Name))
 		if err != nil {
-			return "", errors.New("no name was given")
+			return "", err
 		}
-		name := cmp.Or(strings.TrimSpace(line), c.Name)
+		name = cmp.Or(name, c.Name)
 		if err := client.CheckNewName(name); err != nil {
 			fmt.Println(proto.Printable(err.Error()))
 			continue
@@ -94,14 +90,20 @@ func askName(code string) (string, error) {
 
 func addCommand() *cobra.Command {
 	var name string
-	c := &cobra.Command{Use: "add <code>", Short: "Add a machine with its code",
-		Example: "  hop add hop_...     the code is from `hop share` on the machine", Args: cobra.MinimumNArgs(1),
+	c := &cobra.Command{Use: "add [code]", Short: "Add a machine with its code",
+		Example: "  hop add hop_...     the code is from `hop share` on the machine", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 && inTerminal() {
+				return leaving(guidedAdd(cmd.Context(), newLines()))
+			}
+			if len(args) == 0 {
+				return errors.New("give the code that `hop share` prints: hop add hop_...")
+			}
 			code := strings.Join(args, "")
-			if name == "" && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
+			if name == "" && inTerminal() {
 				var err error
-				if name, err = askName(code); err != nil {
-					return err
+				if name, err = askName(newLines(), code); err != nil {
+					return leaving(err)
 				}
 			}
 			n, err := client.AddMachine(cmd.Context(), code, name)

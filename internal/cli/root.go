@@ -46,12 +46,18 @@ func rootCommand() *cobra.Command {
 	root := &cobra.Command{Use: "hop", Short: "Let your agents work on your other computers",
 		Long: `hop lets your coding agents work on your other computers.
 
-Get started:
+Alone, hop asks what you want to do. Or get started with:
   hop share --direct        on the server or container; prints a code
   hop add <code>            on the computer with your agent, once
   hop run <machine> "ls"    that's it
 
 A server that is all for agents: hop share --direct --mode full`, Version: proto.Hop,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if inTerminal() {
+				return menu(cmd.Context())
+			}
+			return cmd.Help()
+		},
 		SilenceUsage: true, SilenceErrors: true,
 		PersistentPreRunE: func(*cobra.Command, []string) error {
 			if store.Home == "" {
@@ -90,7 +96,7 @@ A server that is all for agents: hop share --direct --mode full`, Version: proto
 	add("machine", machineCommands()...)
 	add("agent", addCommand(), listCommand(), renameCommand(), addressCommand(), infoCommand(), removeCommand())
 	add("work", jobCommands()...)
-	add("work", agentCommand(), gitCommand())
+	add("work", shellCommand(), agentCommand(), gitCommand())
 
 	add("program", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return mcpserver.Serve(cmd.Context()) }})

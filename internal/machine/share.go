@@ -1,6 +1,7 @@
 package machine
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -45,6 +46,13 @@ func (o *ShareOptions) Fill(directSaid bool) error {
 	if o.Address == "" {
 		o.Address = set.Get("address")
 	}
+	if o.Name == "" {
+		o.Name, _ = os.Hostname()
+		o.Name, _, _ = strings.Cut(o.Name, ".")
+		if runtime.GOOS == "android" && o.Name == "localhost" { // they all say that
+			o.Name = "phone"
+		}
+	}
 	o.Life = set.minutes("code-minutes")
 	if !o.Direct {
 		if o.Port == 0 {
@@ -67,6 +75,38 @@ func (o *ShareOptions) Fill(directSaid bool) error {
 	}
 	o.Listen = net.JoinHostPort(host, strconv.Itoa(o.Port))
 	return CheckListen(o.Listen)
+}
+
+// OwnAddress is where others probably reach this machine, or empty.
+func OwnAddress() string {
+	if name, _ := tailscaleSelf(); name != "" {
+		return name
+	}
+	return localIP()
+}
+
+// WaitForPairing waits until somebody uses a code, and gives the name of that
+// computer. The name is empty when the code was not used in time.
+func WaitForPairing(ctx context.Context, code string) (string, error) {
+	for {
+		s, err := LoadState()
+		if err != nil {
+			return "", err
+		}
+		for _, p := range s.Peers {
+			if p.Code == code {
+				return p.Name, nil
+			}
+		}
+		if expires, waits := s.Pairs[code]; !waits || time.Now().After(expires) {
+			return "", nil
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
 }
 
 func hostKey(port int) (string, error) {
@@ -92,10 +132,7 @@ func Share(o ShareOptions) (keys.Code, error) {
 	}
 	tsName, tsIPs := tailscaleSelf()
 	if o.Address == "" {
-		if o.Address = tsName; o.Address == "" {
-			o.Address = localIP()
-		}
-		if o.Address == "" {
+		if o.Address = OwnAddress(); o.Address == "" {
 			return c, errors.New("can't find this machine's address; give one with --address")
 		}
 	}
@@ -127,10 +164,6 @@ func Share(o ShareOptions) (keys.Code, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return c, err
-	}
-	if o.Name == "" {
-		o.Name, _ = os.Hostname()
-		o.Name, _, _ = strings.Cut(o.Name, ".")
 	}
 	_, once, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

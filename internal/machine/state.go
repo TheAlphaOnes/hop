@@ -13,6 +13,7 @@ type Peer struct {
 	Name  string    `json:"name"`
 	Added time.Time `json:"added"`
 	Grant *Grant    `json:"grant,omitempty"` // instead of the one of the machine
+	Code  string    `json:"code,omitempty"`  // id of the code that it used
 	Key   string    `json:"key,omitempty"`   // for direct connections. With SSH, it is in authorized_keys
 }
 

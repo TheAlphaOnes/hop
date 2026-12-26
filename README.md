@@ -54,6 +54,9 @@ The script checks the checksum of the download. You can also take a binary from 
 
 ## Quick start
 
+Run `hop` on both computers and answer its questions. It connects them, and offers to add
+itself to Claude Code and Codex. Or do the same with commands:
+
 **1. On the server,** print a one-time code:
 
 ```sh
@@ -99,6 +102,36 @@ volume keeps the pairing when you make the container again. Don't mount the Dock
 or folders of the host that agents must not change.
 
 ## Use
+
+### Interactive
+
+Run `hop` alone, choose a machine, and type:
+
+```console
+$ hop
+hop 0.4.0
+
+  1   box     root@10.0.0.4
+  2   phone   u0_a1@100.64.0.7
+
+  jobs     what runs on them
+  agents   let Claude Code or Codex use them
+  add      connect a machine
+  share    let another computer work on this one
+  help     all commands
+  quit
+
+> 1
+
+box, linux/amd64, full. Type a command, :help or :back.
+
+box hop-workspace $ cd myapp
+box myapp $ npm test
+box myapp $ :agent claude fix the failing tests
+```
+
+`hop shell box` goes there directly. On a machine that others control, `this` shows who has
+access and what runs, and lets you change or stop it.
 
 ### Commands and jobs
 
@@ -182,7 +215,7 @@ to fill the disk.
 
 ## Connect
 
-| | `hop share --direct` | `hop share` |
+| | `hop share --direct` | `hop share --direct=false` |
 |---|---|---|
 | Needs | only hop | an SSH server |
 | Listens | hop, on port 4670 | your SSH server, as before |

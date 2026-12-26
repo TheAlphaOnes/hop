@@ -22,38 +22,47 @@ func tellAutostart(when string, err error) {
 	fmt.Printf("It starts again by itself %s.\n", when)
 }
 
+// share makes a code, and says all that one has to know about it.
+func share(o machine.ShareOptions) (keys.Code, error) {
+	code, err := machine.Share(o)
+	if err != nil {
+		return code, err
+	}
+	s, err := machine.LoadState()
+	if err != nil {
+		return code, err
+	}
+	way := "SSH"
+	if code.Via == keys.Direct {
+		way = "direct, without SSH"
+	}
+	mode := s.Mode
+	if o.Mode != "" {
+		mode = o.Mode + " (only for who uses this code)"
+	}
+	fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n", code.Address, code.Port, way, mode, s.Workspace)
+	tellSandbox(cmp.Or(o.Mode, s.Mode))
+	if code.Via == keys.Direct {
+		fmt.Println("hop listens in the background now, until `hop serve --stop`.")
+		tellAutostart(machine.Autostart(o.Listen))
+	}
+	fmt.Printf("\nPaste this on your agent's computer. The code works once, within %d minutes, so keep it\nprivate. The connection that it makes never expires:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
+	return code, nil
+}
+
 func shareCommand() *cobra.Command {
 	var o machine.ShareOptions
 	c := &cobra.Command{Use: "share", Short: "Let another computer in, with a one-time code",
-		Example: "  hop share --direct                 without SSH, for home, Tailscale and containers\n  hop share                          over the SSH server of this machine\n  hop share --direct --mode full     a server that is all for agents: no sandbox, no questions", Args: cobra.NoArgs,
+		Example: "  hop share --direct                 without SSH, for home, Tailscale and containers\n  hop share --direct=false           over the SSH server of this machine\n  hop share                          asks for all of this\n  hop share --direct --mode full     a server that is all for agents: no sandbox, no questions", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().NFlag() == 0 && inTerminal() {
+				return guidedShare(cmd.Context(), newLines())
+			}
 			if err := o.Fill(cmd.Flags().Changed("direct")); err != nil {
 				return err
 			}
-			code, err := machine.Share(o)
-			if err != nil {
-				return err
-			}
-			s, err := machine.LoadState()
-			if err != nil {
-				return err
-			}
-			way := "SSH"
-			if code.Via == keys.Direct {
-				way = "direct, without SSH"
-			}
-			mode := s.Mode
-			if o.Mode != "" {
-				mode = o.Mode + " (only for who uses this code)"
-			}
-			fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n", code.Address, code.Port, way, mode, s.Workspace)
-			tellSandbox(cmp.Or(o.Mode, s.Mode))
-			fmt.Printf("\nPaste this on your agent's computer. The code works once, within %d minutes, so keep it\nprivate. The connection that it makes never expires:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
-			if code.Via == keys.Direct {
-				fmt.Println("hop listens in the background now, until `hop serve --stop`.")
-				tellAutostart(machine.Autostart(o.Listen))
-			}
-			return nil
+			_, err := share(o)
+			return err
 		}}
 	c.Flags().StringVar(&o.Address, "address", "", "IP, domain or Tailscale name (found by itself)")
 	c.Flags().IntVar(&o.Port, "port", 0, "port of SSH, or of hop with --direct (default from hop config)")

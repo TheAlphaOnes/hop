@@ -28,7 +28,7 @@ func pair(id string, req proto.Request) error {
 		if time.Now().After(expires) {
 			return proto.NewProblem(proto.NoAccess, "this code has expired; run `hop share` again")
 		}
-		p := Peer{Name: name, Added: time.Now().UTC()}
+		p := Peer{Name: name, Added: time.Now().UTC(), Code: id}
 		if mode, own := s.PairModes[id]; own {
 			g := s.Grant
 			g.Mode, p.Grant = mode, &g
