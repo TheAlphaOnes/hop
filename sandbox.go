@@ -295,6 +295,12 @@ func seatbelt(s Spec, tmp string) string {
 			fmt.Fprintf(&b, "(allow file-read-metadata (literal %s))\n", sbString(p))
 		}
 	}
+	// Xcode can have another name, such as Xcode-beta. Only root can choose it.
+	if tools, err := realPath("/var/db/xcode_select_link"); err == nil {
+		if app, found := strings.CutSuffix(tools, ".app/Contents/Developer"); found && filepath.Dir(app) == "/Applications" {
+			fmt.Fprintf(&b, "(allow file-read* (subpath %s))\n", sbString(app+".app"))
+		}
+	}
 	for _, dir := range s.Read {
 		fmt.Fprintf(&b, "(allow file-read* (subpath %s))\n", sbString(dir))
 	}
