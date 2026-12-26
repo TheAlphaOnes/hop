@@ -1,0 +1,157 @@
+export interface HopOptions {
+  /** The hop program. Default: `hop` from the PATH. */
+  program?: string | undefined
+  /** Folder for hop's own files. Default: what hop chooses. */
+  home?: string | undefined
+}
+
+export interface RequestOptions {
+  /** Gives up the request. It then rejects with the reason of the signal. */
+  signal?: AbortSignal | undefined
+}
+
+/** A list of arguments, a text for `/bin/sh`, or a task for a coding agent. */
+export type Command = string | readonly string[] | AgentTask
+
+/**
+ * A coding agent that works on the machine by itself, in the sandbox. The owner
+ * prepares it there with `hop login`. Its output is its answer, as text.
+ */
+export interface AgentTask {
+  agent: "claude" | "codex" | (string & {})
+  /** All that it needs to know. It can't ask. */
+  task: string
+  model?: string | undefined
+  /** Work on a git branch and a copy of its own. Needs `dir`. The name is in `sessions()`. */
+  branch?: boolean | undefined
+  /** Id of an earlier session of this agent, to go on with its talk in its folder. */
+  continue?: string | undefined
+  /** Most that it may spend, in US dollars. Only for claude. */
+  budget?: number | undefined
+  /** Its own events as JSON lines, in place of text. */
+  json?: boolean | undefined
+}
+
+export interface CommandOptions extends RequestOptions {
+  /** Folder in the shared folder. */
+  dir?: string | undefined
+  /** Variables, only in the sandbox. */
+  env?: Record<string, string> | undefined
+  /** Outside of the sandbox. The owner of the machine approves each command. */
+  host?: boolean | undefined
+  /** Logins of the machine that the command can use without seeing the key, such as `claude`. */
+  logins?: readonly string[] | undefined
+  /** How long it lives on without a connection. Default: 600, and 120 for `run`. */
+  keepSeconds?: number | undefined
+  /** Stops it after this time. Default: as long as the machine allows. */
+  timeoutSeconds?: number | undefined
+}
+
+export interface RunOptions extends CommandOptions {
+  /** What the command gets as input. Default: nothing. */
+  input?: string | Uint8Array | undefined
+}
+
+export interface StartOptions extends CommandOptions {
+  /** You will write to `session.stdin`. Without it, the input is empty. */
+  input?: boolean | undefined
+  /** 16 to 64 random hex digits. The same start again, with the same id, never starts a second process. */
+  id?: string | undefined
+}
+
+export interface AttachOptions extends RequestOptions {
+  /** A `position` from before. Default: 0, the beginning. */
+  from?: number | undefined
+  /** Only look: takes the session from nobody, and can't write or send signals. */
+  watch?: boolean | undefined
+}
+
+export interface End {
+  reason: "exit" | "signal" | "stopped" | "timeout" | "output_limit" | "failed" | "lost" | (string & {})
+  /** Only 0 together with the reason `exit` means success. */
+  code: number
+  message?: string
+}
+
+export type SessionEvent =
+  | { type: "stdout" | "stderr"; data: Buffer }
+  | { type: "link"; state: "lost" | "back" }
+
+export interface RunResult {
+  end: End
+  stdout: Buffer
+  stderr: Buffer
+}
+
+export interface Logs {
+  session: SessionInfo
+  /** The `from` to go on with. */
+  position: number
+  stdout: Buffer
+  stderr: Buffer
+}
+
+export interface MachineEntry {
+  name: string
+  address: string
+  port: number
+  user: string
+}
+
+export interface MachineInfo {
+  name: string
+  system: string
+  arch: string
+  hop: string
+  mode: string
+  network: boolean
+  /** What the sandbox can reach without network. */
+  hosts?: string[]
+  /** Agents that are ready to work. */
+  logins?: string[]
+  folder: string
+  read?: string[]
+  /** Why there is no sandbox. */
+  sandbox?: string
+  sessions: number
+  limits: { sessions: number; seconds: number; output: number }
+  load: string
+}
+
+export interface SessionInfo {
+  id: string
+  command: string[]
+  dir: string
+  host: boolean
+  state: "starting" | "running" | "ended" | "lost" | (string & {})
+  end: End | undefined
+  started: Date
+  ended: Date | undefined
+  agent: string | undefined
+  task: string | undefined
+  branch: string | undefined
+}
+
+export interface FileInfo {
+  name: string
+  kind: "file" | "folder" | "link" | "other" | (string & {})
+  size: number
+  modified: Date
+}
+
+/**
+ * Everything that goes wrong with hop. `code` is one of the protocol, or
+ * `hop_failed` (hop is missing or broke) or `detached` (you left the session).
+ */
+export class HopError extends Error {
+  override readonly name = "HopError"
+  readonly code: string
+  /** With the code `approval_required`: what the owner has to approve. */
+  readonly approval: string | undefined
+
+  constructor(code: string, message: string, approval?: string) {
+    super(message)
+    this.code = code
+    this.approval = approval
+  }
+}

@@ -1,0 +1,163 @@
+import { randomBytes } from "node:crypto"
+import { ask, withCall, type Frame } from "./call.ts"
+import { Session } from "./session.ts"
+import type {
+  AttachOptions, Command, FileInfo, HopOptions, Logs, MachineEntry, MachineInfo, RequestOptions, RunOptions, RunResult, SessionInfo, StartOptions,
+} from "./types.ts"
+
+export * from "./types.ts"
+export type { Machine, Session }
+
+/** Your side of hop. It has no connection of its own: each request starts the hop program once. */
+export class Hop {
+  #options: HopOptions
+
+  constructor(options: HopOptions = {}) {
+    this.#options = { ...options }
+  }
+
+  async version({ signal }: RequestOptions = {}): Promise<{ version: string; protocol: number[] }> {
+    const { version, protocol } = await ask(this.#options, { op: "version" }, signal)
+    return { version, protocol }
+  }
+
+  async machines({ signal }: RequestOptions = {}): Promise<MachineEntry[]> {
+    return (await ask(this.#options, { op: "machines" }, signal)).machines
+  }
+
+  /** Pairs with a machine, with the code from `hop share`. Gives its name. */
+  async add(code: string, { name, signal }: RequestOptions & { name?: string | undefined } = {}): Promise<string> {
+    return (await ask(this.#options, { op: "add", code, name }, signal)).name
+  }
+
+  async remove(name: string, { signal }: RequestOptions = {}): Promise<void> {
+    await ask(this.#options, { op: "remove", machine: name }, signal)
+  }
+
+  /** Does not connect, and does not check the name. */
+  machine(name: string): Machine {
+    return new Machine(this.#options, name)
+  }
+}
+
+class Machine {
+  readonly name: string
+  #hop: HopOptions
+
+  /** @internal */
+  constructor(hop: HopOptions, name: string) {
+    this.#hop = hop
+    this.name = name
+  }
+
+  #ask(request: object, signal?: AbortSignal, each?: (frame: Frame) => void): Promise<any> {
+    return ask(this.#hop, { machine: this.name, ...request }, signal, each)
+  }
+
+  info({ signal }: RequestOptions = {}): Promise<MachineInfo> {
+    return this.#ask({ op: "info" }, signal)
+  }
+
+  /** Waits for the end. An exit code that is not 0 is no error. An abort also stops the command on the machine. */
+  async run(command: Command, { input, signal, keepSeconds = 120, ...options }: RunOptions = {}): Promise<RunResult> {
+    const session = await this.start(command, { ...options, keepSeconds, signal, input: input !== undefined })
+    const output: Record<"stdout" | "stderr", Buffer[]> = { stdout: [], stderr: [] }
+    let stopping: Promise<void> | undefined
+    // Nobody else knows this session, so nobody else would stop it.
+    const abort = () => (stopping = session.stop().catch(() => {}).then(() => session.detach()))
+    signal?.addEventListener("abort", abort)
+    if (signal?.aborted) abort()
+    try {
+      if (input !== undefined) session.stdin.end(input)
+      for await (const event of session) if (event.type !== "link") output[event.type].push(event.data)
+      const end = await session.wait()
+      signal?.throwIfAborted()
+      return { end, stdout: Buffer.concat(output.stdout), stderr: Buffer.concat(output.stderr) }
+    } catch (error) {
+      await stopping
+      signal?.throwIfAborted()
+      throw error
+    } finally {
+      signal?.removeEventListener("abort", abort)
+    }
+  }
+
+  /** Gives a session when the machine has started it. From then on, `signal` does nothing any more. */
+  async start(command: Command, options: StartOptions = {}): Promise<Session> {
+    const { dir, env, host, logins, input = false, keepSeconds = 600, timeoutSeconds, signal } = options
+    const id = options.id ?? randomBytes(16).toString("hex")
+    signal?.throwIfAborted()
+    const request = {
+      op: "start", id, dir, env, host, logins, input, keep: keepSeconds, timeout: timeoutSeconds,
+      ...what(command),
+    }
+    try {
+      return await this.#session(request, 0, signal, input ? undefined : "start the session with `input: true` to write to it")
+    } catch (error) {
+      // The machine may have started it, although the answer never came here.
+      if (signal?.aborted) await this.stop(id).catch(() => {})
+      throw error
+    }
+  }
+
+  /** Goes on with a session, and takes it from whoever has it now, unless you only `watch`. */
+  attach(id: string, { from = 0, watch = false, signal }: AttachOptions = {}): Promise<Session> {
+    return this.#session({ op: "attach", session: id, from, watch }, from, signal, watch ? "a session with `watch` has no input" : undefined)
+  }
+
+  #session(request: object, from: number, signal: AbortSignal | undefined, noInput: string | undefined): Promise<Session> {
+    return withCall(this.#hop, { machine: this.name, ...request }, signal, async call => {
+      for (;;) {
+        const { session } = await call.next()
+        if (session) return new Session(call, session, from, noInput, options => this.stop(session, options))
+      }
+    })
+  }
+
+  /** The sessions of this computer, newest first. */
+  async sessions({ signal }: RequestOptions = {}): Promise<SessionInfo[]> {
+    return (await this.#ask({ op: "sessions" }, signal)).sessions.map(sessionInfo)
+  }
+
+  /** The output so far, or about `max` bytes of it. Takes the session from nobody. `position` is the next `from`. */
+  async logs(id: string, { from = 0, max, signal }: RequestOptions & { from?: number | undefined; max?: number | undefined } = {}): Promise<Logs> {
+    const stdout: Buffer[] = []
+    const stderr: Buffer[] = []
+    const { session, pos } = await this.#ask({ op: "logs", session: id, from, max }, signal, ({ out, err }) => {
+      if (out) stdout.push(Buffer.from(out, "base64"))
+      if (err) stderr.push(Buffer.from(err, "base64"))
+    })
+    return { session: sessionInfo(session), position: pos, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) }
+  }
+
+  /** Ends a session, and resolves when it is over. */
+  async stop(id: string, { signal }: RequestOptions = {}): Promise<void> {
+    await this.#ask({ op: "stop", session: id }, signal)
+  }
+
+  /** A folder in the shared folder. `more` says that some files are left out. */
+  async list(path = "", { signal }: RequestOptions = {}): Promise<{ files: FileInfo[]; more: boolean }> {
+    const { files, more } = await this.#ask({ op: "list", path }, signal)
+    return { files: files.map((f: any) => ({ name: f.name, kind: f.kind, size: f.size, modified: new Date(f.modified) })), more: more ?? false }
+  }
+
+  async readFile(path: string, { signal }: RequestOptions = {}): Promise<Buffer> {
+    return Buffer.from((await this.#ask({ op: "read", path }, signal)).data, "base64")
+  }
+
+  /** Up to 4 MiB. Replaces the file at once, and makes missing folders. */
+  async writeFile(path: string, data: string | Uint8Array, { signal }: RequestOptions = {}): Promise<void> {
+    await this.#ask({ op: "write", path, data: Buffer.from(data as Uint8Array).toString("base64") }, signal)
+  }
+}
+
+function what(command: Command): object {
+  if (typeof command === "string") return { command: ["/bin/sh", "-c", command] }
+  if (!("agent" in command)) return { command }
+  const { agent: name, ...rest } = command
+  return { agent: { name, ...rest } }
+}
+
+function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch }: any): SessionInfo {
+  return { id, command, dir, host, agent, task, branch, state, end, started: new Date(started), ended: ended && new Date(ended) }
+}
