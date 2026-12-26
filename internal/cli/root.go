@@ -88,7 +88,7 @@ A server that is all for agents: hop share --direct --mode full`, Version: proto
 		}
 	}
 	add("machine", machineCommands()...)
-	add("agent", addCommand(), listCommand(), addressCommand(), infoCommand(), removeCommand())
+	add("agent", addCommand(), listCommand(), renameCommand(), addressCommand(), infoCommand(), removeCommand())
 	add("work", jobCommands()...)
 	add("work", agentCommand(), gitCommand())
 

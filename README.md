@@ -64,7 +64,7 @@ hop share --direct                # any other: agents stay in a sandbox
 **2. On your computer,** paste the line that it prints:
 
 ```sh
-hop add hop_...
+hop add hop_...              # asks how to call the machine
 hop run box "uname -a"
 ```
 
@@ -200,6 +200,7 @@ container starts it.
 hop config                           # all settings, with what they do
 hop config connect direct            # make --direct the default
 hop config listen 192.168.1.5:4670   # only one network, or another port
+hop rename box build-server          # call it something else
 hop address box 192.168.1.9          # the machine has a new address
 ```
 

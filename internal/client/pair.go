@@ -22,15 +22,8 @@ func AddMachine(ctx context.Context, text, name string) (string, error) {
 	if name == "" {
 		name = code.Name
 	}
-	if !keys.NameRe.MatchString(name) {
-		return "", fmt.Errorf("bad machine name %q", name)
-	}
-	machines, err := loadMachines()
-	if err != nil {
+	if err := CheckNewName(name); err != nil {
 		return "", err
-	}
-	if _, ok := machines[name]; ok {
-		return "", fmt.Errorf("you already have a machine called %s; use --name for another name", name)
 	}
 	if err := os.MkdirAll(filepath.Join(store.Home, "keys"), 0o700); err != nil {
 		return "", err
@@ -58,8 +51,7 @@ func AddMachine(ctx context.Context, text, name string) (string, error) {
 	if err := keys.WritePrivateKey(keyPath(name), key); err != nil {
 		return "", err
 	}
-	hostLine := "hop-" + name + " ssh-ed25519 " + code.HostKey + "\n"
-	if err := store.WriteAtomic(knownHostPath(name), []byte(hostLine), 0o600); err != nil {
+	if err := writeKnownHost(name, "ssh-ed25519 "+code.HostKey); err != nil {
 		return "", err
 	}
 	client, _ := os.Hostname()
@@ -80,6 +72,69 @@ func AddMachine(ctx context.Context, text, name string) (string, error) {
 		return "", fmt.Errorf("paired, but the first check failed: %w", err)
 	}
 	return name, nil
+}
+
+// writeKnownHost keeps the key of a machine under the name that ssh looks for.
+func writeKnownHost(name, key string) error {
+	return store.WriteAtomic(knownHostPath(name), []byte("hop-"+name+" "+strings.TrimSpace(key)+"\n"), 0o600)
+}
+
+// CheckNewName says why a machine can't get this name.
+func CheckNewName(name string) error {
+	all, err := loadMachines()
+	if err != nil {
+		return err
+	}
+	return checkNewName(all, name, "")
+}
+
+// checkNewName ignores one machine, which has the name now. Two names that differ
+// only in their case would share their files on a Mac.
+func checkNewName(all map[string]Machine, name, except string) error {
+	if !keys.NameRe.MatchString(name) || name == "all" {
+		return fmt.Errorf("%q can't be the name of a machine; use letters, digits, dots and dashes, such as my-phone", name)
+	}
+	for old := range all {
+		if old != except && strings.EqualFold(old, name) {
+			return fmt.Errorf("you already have a machine called %s; choose another name", old)
+		}
+	}
+	return nil
+}
+
+// RenameMachine changes the name only here. The machine does not know it.
+func RenameMachine(old, name string) error {
+	if old == name {
+		return nil
+	}
+	err := UpdateMachines(func(all map[string]Machine) error {
+		m, ok := all[old]
+		if !ok {
+			return proto.NewProblem(proto.NotFound, "there is no machine %q; see `hop list`", old)
+		}
+		if err := checkNewName(all, name, old); err != nil {
+			return err
+		}
+		line, err := os.ReadFile(knownHostPath(old))
+		if err != nil {
+			return err
+		}
+		_, key, _ := strings.Cut(string(line), " ")
+		if err := os.Rename(keyPath(old), keyPath(name)); err != nil {
+			return err
+		}
+		if err := writeKnownHost(name, key); err != nil {
+			os.Rename(keyPath(name), keyPath(old))
+			return err
+		}
+		delete(all, old)
+		all[name] = m
+		return nil
+	})
+	if err == nil && !strings.EqualFold(old, name) {
+		os.Remove(knownHostPath(old))
+	}
+	return err
 }
 
 func RemoveMachine(ctx context.Context, name string, force bool) error {

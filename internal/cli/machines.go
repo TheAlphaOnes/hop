@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"bufio"
+	"cmp"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -9,6 +12,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/TheAlphaOnes/hop/internal/client"
 	"github.com/TheAlphaOnes/hop/internal/keys"
@@ -53,19 +57,61 @@ func addressCommand() *cobra.Command {
 		}}
 }
 
+func renameCommand() *cobra.Command {
+	return &cobra.Command{Use: "rename <machine> <new name>", Short: "Give a machine another name", Args: cobra.ExactArgs(2),
+		Example: "  hop rename localhost phone",
+		RunE: func(_ *cobra.Command, args []string) error {
+			err := client.RenameMachine(args[0], args[1])
+			if err == nil {
+				fmt.Printf("%s is called %s now\n", args[0], args[1])
+			}
+			return err
+		}}
+}
+
+// askName lets the user choose the name of a new machine. Enter takes the one
+// that the machine has.
+func askName(code string) (string, error) {
+	c, err := keys.ParseCode(code)
+	if err != nil {
+		return "", err
+	}
+	in := bufio.NewReader(os.Stdin)
+	for {
+		fmt.Printf("Name for this machine [%s]: ", c.Name)
+		line, err := in.ReadString('\n')
+		if err != nil {
+			return "", errors.New("no name was given")
+		}
+		name := cmp.Or(strings.TrimSpace(line), c.Name)
+		if err := client.CheckNewName(name); err != nil {
+			fmt.Println(proto.Printable(err.Error()))
+			continue
+		}
+		return name, nil
+	}
+}
+
 func addCommand() *cobra.Command {
 	var name string
 	c := &cobra.Command{Use: "add <code>", Short: "Add a machine with its code",
 		Example: "  hop add hop_...     the code is from `hop share` on the machine", Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			n, err := client.AddMachine(cmd.Context(), strings.Join(args, ""), name)
+			code := strings.Join(args, "")
+			if name == "" && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
+				var err error
+				if name, err = askName(code); err != nil {
+					return err
+				}
+			}
+			n, err := client.AddMachine(cmd.Context(), code, name)
 			if err != nil {
 				return err
 			}
 			fmt.Printf("Connected to %s. It stays connected; you never need this code again.\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp\nAdd to Codex:        codex mcp add hop -- hop mcp\n", n, n)
 			return nil
 		}}
-	c.Flags().StringVar(&name, "name", "", "another name for the machine")
+	c.Flags().StringVar(&name, "name", "", "name for the machine here (default: asks, or takes that of the machine)")
 	return c
 }
 
