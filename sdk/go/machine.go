@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"math"
@@ -12,7 +14,7 @@ import (
 
 // Machine is a paired machine.
 type Machine struct {
-	Name string
+	Name string // its name on this computer
 	hop  *Hop
 }
 
@@ -35,7 +37,7 @@ type Options struct {
 
 	Dir  string            // in the shared folder, which is also the default
 	Env  map[string]string // only in the sandbox
-	Host bool              // outside the sandbox; the owner approves each command
+	Host bool              // outside the sandbox; the owner approves each command, unless full
 	// Logins of the machine that the command can use without seeing the key.
 	Logins []string
 	// Agent works in place of a command, which is nil then.
@@ -54,9 +56,9 @@ type Options struct {
 // Agent is a task for a coding agent that works on the machine by itself, in the
 // sandbox. The owner prepares it there with `hop login`. Its output is its answer.
 type Agent struct {
-	Name  string `json:"name"` // claude or codex
-	Task  string `json:"task"` // all that it needs to know; it can't ask
-	Model string `json:"model,omitempty"`
+	Name  string `json:"name"`            // claude or codex
+	Task  string `json:"task"`            // all that it needs to know; it can't ask
+	Model string `json:"model,omitempty"` // what the agent chooses if empty
 	// Branch gives it a git branch and a copy of its own. It needs Options.Dir.
 	// SessionInfo has the name.
 	Branch   bool    `json:"branch,omitempty"`
@@ -68,6 +70,10 @@ type Agent struct {
 // keepLost is long enough for a computer that sleeps over a holiday.
 const keepLost = 7 * 24 * time.Hour
 
+// stopTime is how long a best-effort stop may take when the caller is already
+// on its way out.
+const stopTime = 2 * time.Second
+
 // Pipe connects Stdin, Stdout or Stderr of the options with the session.
 var Pipe io.ReadWriter = pipe{}
 
@@ -78,11 +84,32 @@ func Shell(text string) []string { return []string{"/bin/sh", "-c", text} }
 
 // Start gives a session when the machine has started the command. Like with
 // net.Dialer, the context is only for that and does not end the session later.
+// If it ends before, a command that has started anyway is stopped, unless you
+// chose the ID and so can find it.
 func (m *Machine) Start(ctx context.Context, command []string, o Options) (*Session, error) {
-	return m.open(ctx, request{"op": "start", "command": command, "dir": o.Dir, "env": o.Env, "host": o.Host,
+	chosen := o.ID != ""
+	if !chosen {
+		b := make([]byte, 16)
+		rand.Read(b)
+		o.ID = hex.EncodeToString(b)
+	}
+	begun := ctx.Err() == nil
+	s, err := m.open(ctx, request{"op": "start", "command": command, "dir": o.Dir, "env": o.Env, "host": o.Host,
 		"agent": o.Agent, "logins": o.Logins,
 		"input": o.Stdin != nil, "keep": seconds(max(cmp.Or(o.Keep, keepLost), 0)),
 		"timeout": seconds(o.Timeout), "id": o.ID}, o)
+	if err != nil && begun && err == ctx.Err() && !chosen {
+		m.giveUp(o.ID)
+	}
+	return s, err
+}
+
+// giveUp stops a command that nobody waits for any more. It is best-effort and
+// does not wait long: the caller is already on its way out.
+func (m *Machine) giveUp(id string) {
+	ctx, cancel := context.WithTimeout(context.Background(), stopTime)
+	defer cancel()
+	m.Stop(ctx, id)
 }
 
 // Attach goes on with a session, also one that has ended, from 0 or a Position.
@@ -108,7 +135,8 @@ type Result struct {
 
 // Run waits for the end of a command. Another exit code than 0 is no error. With
 // an error, the result has the output until then. When the context ends, Run
-// leaves, and the command goes on for Options.Keep.
+// stops the command and returns the context's error. For one that goes on, use
+// Start.
 func (m *Machine) Run(ctx context.Context, command []string, o Options) (Result, error) {
 	var stdout, stderr bytes.Buffer
 	if o.Stdin == Pipe { // there is no session to use it with
@@ -125,13 +153,18 @@ func (m *Machine) Run(ctx context.Context, command []string, o Options) (Result,
 		return Result{}, err
 	}
 	end, err := s.Wait(ctx)
-	s.Detach()
+	if ctx.Err() != nil && err == ctx.Err() {
+		m.giveUp(s.ID)
+		s.abandon()
+	} else {
+		s.Detach()
+	}
 	return Result{end, stdout.Bytes(), stderr.Bytes()}, err
 }
 
 // SessionInfo is a session in a list.
 type SessionInfo struct {
-	ID             string
+	ID             string // for Attach, Logs and Stop
 	Command        []string
 	Dir            string
 	Host           bool
@@ -151,8 +184,8 @@ func (m *Machine) Sessions(ctx context.Context) ([]SessionInfo, error) {
 // Logs is output of a session, and the position for the next one.
 type Logs struct {
 	Stdout, Stderr []byte
-	Position       int64
-	Session        SessionInfo
+	Position       int64       // for the next Logs or Attach
+	Session        SessionInfo // its state
 }
 
 // Logs reads the output so far without attaching: from 0 or a position, and
@@ -183,21 +216,22 @@ type Info struct {
 	Hosts              []string // that it can reach without Network
 	Logins             []string // agents that are ready to work
 	Folder             string   // the shared one
-	Read               []string
-	Sandbox            string // why there is none
-	Sessions           int    // that run now
-	Limits             Limits
-	Load               string // for people
+	Read               []string // folders the sandbox can read
+	Sandbox            string   // why there is none
+	Sessions           int      // that run now
+	Limits             Limits   // 0 is no limit
+	Load               string   // for people
 }
 
 // Limits are how many sessions this computer can have at once, and the time and
 // bytes of output for each. 0 is no limit.
 type Limits struct {
-	Sessions int
-	Time     time.Duration
-	Output   int64
+	Sessions int           // at the same time
+	Time     time.Duration // for one session
+	Output   int64         // bytes for one session
 }
 
+// UnmarshalJSON reads the seconds that hop sends as a Duration.
 func (l *Limits) UnmarshalJSON(b []byte) error {
 	var raw struct{ Sessions, Seconds, Output int64 }
 	err := json.Unmarshal(b, &raw)
@@ -205,6 +239,7 @@ func (l *Limits) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// Info gives the state of the machine, and what this computer may do there.
 func (m *Machine) Info(ctx context.Context) (Info, error) {
 	return ask[Info](ctx, m.hop, request{"op": "info", "machine": m.Name}, nil)
 }
@@ -213,7 +248,7 @@ func (m *Machine) Info(ctx context.Context) (Info, error) {
 type File struct {
 	Name     string
 	Kind     string // file, folder, link, other
-	Size     int64
+	Size     int64  // in bytes
 	Modified time.Time
 }
 

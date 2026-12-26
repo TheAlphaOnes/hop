@@ -68,8 +68,10 @@ export interface AttachOptions extends RequestOptions {
 
 export interface End {
   reason: "exit" | "signal" | "stopped" | "timeout" | "output_limit" | "failed" | "lost" | (string & {})
-  /** Only 0 together with the reason `exit` means success. */
+  /** The exit code, or 128 + signal. 0 is only success with the reason `exit`, so look at `ok`. */
   code: number
+  /** It ended by itself with exit code 0. */
+  ok: boolean
   message?: string
 }
 

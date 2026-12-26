@@ -10,10 +10,11 @@ import (
 	"errors"
 )
 
-// Hop says where the hop program is. The zero value takes hop from the PATH.
+// Hop says where the hop program is. The zero value takes hop from the PATH and
+// uses its default home.
 type Hop struct {
-	Program string
-	Home    string // folder for hop's own files, if not ~/.hop
+	Program string // the hop program; "" takes hop from the PATH
+	Home    string // folder for hop's own files; "" uses hop's default
 }
 
 // Error is what hop or a machine answers when it can't do something.
@@ -23,8 +24,10 @@ type Error struct {
 	Approval string // what the owner must allow, with CodeApprovalRequired
 }
 
+// Error gives the message, with a "hop: " prefix.
 func (e *Error) Error() string { return "hop: " + e.Message }
 
+// Codes of Error.Code.
 const (
 	CodeBadRequest       = "bad_request"
 	CodeVersion          = "version"
@@ -45,21 +48,25 @@ var ErrDetached = errors.New("hop: the session was left")
 
 // Version is that of hop, with the versions of the protocol that it speaks.
 type Version struct {
-	Version  string
-	Protocol []int
+	Version  string // of hop
+	Protocol []int  // that it speaks
 }
 
+// Version asks the hop program for its version and the protocol versions it
+// speaks.
 func (h *Hop) Version(ctx context.Context) (Version, error) {
 	return ask[Version](ctx, h, request{"op": "version"}, nil)
 }
 
 // MachineEntry is a paired machine in a list.
 type MachineEntry struct {
-	Name, Address string
-	Port          int
-	User          string
+	Name    string
+	Address string // host or IP
+	Port    int    // SSH port
+	User    string // SSH user
 }
 
+// Machines lists the machines paired on this computer.
 func (h *Hop) Machines(ctx context.Context) ([]MachineEntry, error) {
 	a, err := ask[struct{ Machines []MachineEntry }](ctx, h, request{"op": "machines"}, nil)
 	return a.Machines, err
@@ -69,7 +76,10 @@ func (h *Hop) Machines(ctx context.Context) ([]MachineEntry, error) {
 // it takes the one in the code.
 func (h *Hop) Add(ctx context.Context, code, name string) (*Machine, error) {
 	a, err := ask[struct{ Name string }](ctx, h, request{"op": "add", "code": code, "name": name}, nil)
-	return h.Machine(a.Name), err
+	if err != nil {
+		return nil, err
+	}
+	return h.Machine(a.Name), nil
 }
 
 // Remove ends the access to a machine, and the sessions there.

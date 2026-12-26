@@ -1,10 +1,14 @@
 import { Writable } from "node:stream"
 import { ReadableStream } from "node:stream/web"
-import type { Call } from "./call.ts"
+import type { Call, RawEnd } from "./call.ts"
 import { HopError, type End, type RequestOptions, type SessionEvent } from "./types.ts"
 
 const taken = "this output has another reader, or was thrown away because nobody asked for it in time"
 const inputPiece = 64 << 10 // of bytes in one line
+
+export function readEnd(end: RawEnd): End {
+  return { ...end, ok: end.reason === "exit" && end.code === 0 }
+}
 
 /**
  * A command on a machine. It has one reader: either `for await (const event of
@@ -116,7 +120,7 @@ export class Session implements AsyncIterable<SessionEvent>, AsyncDisposable {
       while (!this.#over) {
         const { out, err, link, pos = this.#position, end } = await this.#call.next()
         if (this.#over) return
-        if (end) return this.#finish(undefined, end)
+        if (end) return this.#finish(undefined, readEnd(end))
         if (out) this.#queue.push({ event: { type: "stdout", data: Buffer.from(out, "base64") }, position: pos })
         if (err) this.#queue.push({ event: { type: "stderr", data: Buffer.from(err, "base64") }, position: pos })
         if (link) this.#queue.push({ event: { type: "link", state: link }, position: 0 })

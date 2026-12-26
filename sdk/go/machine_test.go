@@ -262,19 +262,10 @@ func TestMachineRunContext(t *testing.T) {
 	if err != context.DeadlineExceeded || string(r.Stdout) != "hi\n" || r.Success() {
 		t.Fatalf("%+v %v", r, err)
 	}
-	// It goes on, and the same start finds it again.
-	s, err := m.Start(t.Context(), Shell("echo hi; sleep 60"), Options{ID: id})
-	if err != nil || s.ID != id {
-		t.Fatal(err)
-	}
-	defer s.Detach()
 	all, err := m.Sessions(t.Context())
 	i := slices.IndexFunc(all, func(i SessionInfo) bool { return i.ID == id })
-	if err != nil || i < 0 || all[i].State != "running" || all[i].End != nil || !all[i].Ended.IsZero() || all[i].Command[2] != "echo hi; sleep 60" {
+	if err != nil || i < 0 || all[i].State != "ended" || all[i].End == nil || all[i].End.Reason != "stopped" || all[i].Command[2] != "echo hi; sleep 60" {
 		t.Fatalf("%+v %v", all, err)
-	}
-	if err := m.Stop(t.Context(), id); err != nil {
-		t.Fatal(err)
 	}
 }
 

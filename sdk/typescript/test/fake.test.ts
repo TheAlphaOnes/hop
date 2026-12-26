@@ -24,7 +24,7 @@ const text = async (stream: AsyncIterable<Uint8Array>) => {
 after(() => assert.equal(spawnSync("pgrep", ["-P", String(process.pid)]).stdout.toString(), "", "processes are left"))
 
 test("hop is missing", async () => {
-  await assert.rejects(new Hop({ program: "/no/such/hop" }).version(), failed("hop_failed", /can't start \/no\/such\/hop/))
+  await assert.rejects(new Hop({ program: "/no/such/hop" }).version(), failed("hop_failed", /can't start \/no\/such\/hop.*#install/))
   await assert.rejects(new Hop({ program: "/no/such/hop" }).machine("box").run("true"), failed("hop_failed", /ENOENT/))
 })
 
@@ -94,7 +94,7 @@ test("approval", async () => {
 
 test("requests have the fields of the protocol", async () => {
   const hop = new Hop({ program, home: "echo" })
-  assert.deepEqual(JSON.parse(await hop.add("hop_code", { name: "pi" })), { v: 1, op: "add", code: "hop_code", name: "pi" })
+  assert.deepEqual(JSON.parse((await hop.add("hop_code", { name: "pi" })).name), { v: 1, op: "add", code: "hop_code", name: "pi" })
 })
 
 test("one stream alone, and both", async () => {

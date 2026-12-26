@@ -19,6 +19,8 @@ import (
 const (
 	maxLine = 8 << 20
 	grace   = 3 * time.Second // for a hop that should end by itself, before it is killed
+	// cancelGrace is shorter: a cancelled request has nothing left to drain.
+	cancelGrace = 500 * time.Millisecond
 )
 
 // request is a line for hop. The first one has an op.
@@ -73,13 +75,13 @@ func (h *Hop) start(ctx context.Context, r request, enough func(frame) bool) (*p
 		err = p.cmd.Start()
 	}
 	if err != nil {
-		return nil, frame{}, failed("can't start hop: %v", err)
+		return nil, frame{}, failed("can't start hop: %v. To install it: https://github.com/TheAlphaOnes/hop#install", err)
 	}
 	p.lines = bufio.NewScanner(p.out)
 	p.lines.Buffer(nil, maxLine+1)
 	p.release = context.AfterFunc(ctx, func() {
 		p.cmd.Process.Signal(syscall.SIGTERM) // hop then also ends its ssh
-		time.AfterFunc(grace, p.kill)
+		time.AfterFunc(cancelGrace, p.kill)
 	})
 	r["v"] = 1
 	p.send(r) // a failure shows when reading

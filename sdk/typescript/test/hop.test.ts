@@ -38,7 +38,7 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     const args = ["a b", `'"`, "$HOME `id` \\", "", "grüße 世界 🙂", "*", "a\nb"]
     const { end, stdout, stderr } = await box.run(
       ["/bin/sh", "-c", `printf '%s|' "$@"; printf '\\377\\000' >&2; exit 3`, "sh", ...args])
-    assert.deepEqual(end, { reason: "exit", code: 3 })
+    assert.deepEqual(end, { reason: "exit", code: 3, ok: false })
     assert.equal(stdout.toString(), args.join("|") + "|")
     assert.deepEqual([...stderr], [255, 0])
 
@@ -94,7 +94,7 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     assert.equal((await lines.read()).value, "got zwei ü\n")
     session.stdin.end()
     assert.equal((await lines.read()).done, true)
-    assert.deepEqual(await session.wait(), { reason: "exit", code: 0 })
+    assert.deepEqual(await session.wait(), { reason: "exit", code: 0, ok: true })
   })
 
   test("leave a session, and go on with another Hop", async () => {
@@ -145,7 +145,7 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
       const session = await box.start(trap)
       const all = await read(session, (all, event) => all === "ready\n" && event.type === "stdout" && session.sendSignal(name))
       assert.ok(all.includes(`${said}\n`), all) // the shell may complain before or after
-      assert.deepEqual(await session.wait(), { reason: "exit", code: exit })
+      assert.deepEqual(await session.wait(), { reason: "exit", code: exit, ok: false })
     }
     const session = await box.start(["sleep", "60"])
     await session.stop()

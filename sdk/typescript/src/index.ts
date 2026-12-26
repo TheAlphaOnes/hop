@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto"
 import { ask, withCall, type Frame } from "./call.ts"
-import { Session } from "./session.ts"
+import { readEnd, Session } from "./session.ts"
 import type {
   AttachOptions, Command, FileInfo, HopOptions, Logs, MachineEntry, MachineInfo, RequestOptions, RunOptions, RunResult, SessionInfo, StartOptions,
 } from "./types.ts"
 
 export * from "./types.ts"
 export type { Machine, Session }
+
+const stopTime = 5000 // without a connection, giving up must not take for ever
 
 /** Your side of hop. It has no connection of its own: each request starts the hop program once. */
 export class Hop {
@@ -25,9 +27,9 @@ export class Hop {
     return (await ask(this.#options, { op: "machines" }, signal)).machines
   }
 
-  /** Pairs with a machine, with the code from `hop share`. Gives its name. */
-  async add(code: string, { name, signal }: RequestOptions & { name?: string | undefined } = {}): Promise<string> {
-    return (await ask(this.#options, { op: "add", code, name }, signal)).name
+  /** Pairs with a machine, with the code from `hop share`. The machine chooses its name if you don't. */
+  async add(code: string, { name, signal }: RequestOptions & { name?: string | undefined } = {}): Promise<Machine> {
+    return this.machine((await ask(this.#options, { op: "add", code, name }, signal)).name)
   }
 
   async remove(name: string, { signal }: RequestOptions = {}): Promise<void> {
@@ -64,7 +66,7 @@ class Machine {
     const output: Record<"stdout" | "stderr", Buffer[]> = { stdout: [], stderr: [] }
     let stopping: Promise<void> | undefined
     // Nobody else knows this session, so nobody else would stop it.
-    const abort = () => (stopping = session.stop().catch(() => {}).then(() => session.detach()))
+    const abort = () => (stopping = session.stop({ signal: AbortSignal.timeout(stopTime) }).catch(() => {}).then(() => session.detach()))
     signal?.addEventListener("abort", abort)
     if (signal?.aborted) abort()
     try {
@@ -95,7 +97,8 @@ class Machine {
       return await this.#session(request, 0, signal, input ? undefined : "start the session with `input: true` to write to it")
     } catch (error) {
       // The machine may have started it, although the answer never came here.
-      if (signal?.aborted) await this.stop(id).catch(() => {})
+      // With an `id` of your own, you can find it and decide.
+      if (signal?.aborted && !options.id) await this.stop(id, { signal: AbortSignal.timeout(stopTime) }).catch(() => {})
       throw error
     }
   }
@@ -159,5 +162,5 @@ function what(command: Command): object {
 }
 
 function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch }: any): SessionInfo {
-  return { id, command, dir, host, agent, task, branch, state, end, started: new Date(started), ended: ended && new Date(ended) }
+  return { id, command, dir, host, agent, task, branch, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
 }

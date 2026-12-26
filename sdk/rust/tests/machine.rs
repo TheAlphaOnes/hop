@@ -317,7 +317,7 @@ fn machines_and_pairing() {
     let shared =
         owner(&[&share[..], &[&folder, "--authorized-keys", keys.to_str().unwrap()]].concat());
     let code = shared.split_whitespace().find(|word| word.starts_with("hop_")).unwrap();
-    assert_eq!(hop.add(code, Some("second")).unwrap(), "second");
+    assert_eq!(hop.add(code, Some("second")).unwrap().name(), "second");
     let names = || hop.machines().unwrap().into_iter().map(|m| m.name).collect::<Vec<_>>();
     assert_eq!(names(), ["box", "second"]);
     hop.remove("second").unwrap();

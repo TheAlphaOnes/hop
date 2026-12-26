@@ -216,7 +216,7 @@ func TestHopMissing(t *testing.T) {
 	t.Parallel()
 	h := &Hop{Program: "/nonsense/hop"}
 	_, err := h.Version(t.Context())
-	wantCode(t, err, CodeHopFailed, "/nonsense/hop")
+	wantCode(t, err, CodeHopFailed, "/nonsense/hop", "#install")
 	_, err = h.Machine("box").Run(t.Context(), Shell("true"), Options{})
 	wantCode(t, err, CodeHopFailed)
 }
@@ -491,4 +491,9 @@ func TestNothingStays(t *testing.T) {
 	defer cancel()
 	fakeMachine(t, "deaf").Info(ctx)
 	check("the end of a context")
+
+	ctx, cancel = context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	fakeMachine(t, "deaf").Run(ctx, nil, Options{})
+	check("Run with the end of a context")
 }

@@ -22,7 +22,7 @@ type Session struct {
 	// Stdin waits while the command does not read. It gives io.ErrClosedPipe
 	// when the session is over or has no Pipe for it. Close ends the input.
 	Stdin          io.WriteCloser
-	Stdout, Stderr io.Reader
+	Stdout, Stderr io.Reader // with Pipe in Options
 
 	machine  *Machine
 	hop      *process
@@ -40,8 +40,8 @@ type Session struct {
 // Output is a piece of output, and the position after it.
 type Output struct {
 	Data     []byte
-	Stderr   bool
-	Position int64
+	Stderr   bool  // true for stderr
+	Position int64 // after this piece
 }
 
 // End tells how a session ended.
@@ -107,7 +107,7 @@ func (s *Session) show(f frame) bool {
 	}
 	if w != nil && w != Pipe {
 		if _, err := w.Write(o.Data); err != nil {
-			s.leave(err)
+			s.leave(err, grace)
 			return false
 		}
 	}
@@ -217,6 +217,7 @@ func (s *Session) Wait(ctx context.Context) (End, error) {
 // Signal is what a session can be sent.
 type Signal string
 
+// Signals that Signal can send.
 const (
 	Interrupt Signal = "interrupt"
 	Terminate Signal = "terminate"
@@ -234,16 +235,22 @@ func (s *Session) Stop(ctx context.Context) error { return s.machine.Stop(ctx, s
 // Input that was written just before can be lost, because hop does not tell what
 // has arrived. Wait for an answer of the command first.
 func (s *Session) Detach() {
-	s.leave(ErrDetached)
+	s.leave(ErrDetached, grace)
 	s.Wait(context.Background())
 }
 
-func (s *Session) leave(why error) {
+// abandon leaves the session at once, without waiting for hop to end its ssh.
+func (s *Session) abandon() {
+	s.leave(ErrDetached, cancelGrace)
+	s.Wait(context.Background())
+}
+
+func (s *Session) leave(why error, after time.Duration) {
 	s.change(func() {
 		if !s.over && s.left == nil {
 			s.left = why
 			s.hop.in.Close()
-			time.AfterFunc(grace, s.hop.kill)
+			time.AfterFunc(after, s.hop.kill)
 		}
 	})
 }
@@ -255,7 +262,7 @@ func (s *Session) feed() {
 		s.Stdin.Close()
 	case errNoInput: // Wait says why
 	default:
-		s.leave(fmt.Errorf("hop: can't read the input: %w", err))
+		s.leave(fmt.Errorf("hop: can't read the input: %w", err), grace)
 	}
 }
 

@@ -1,64 +1,119 @@
 # hop-client
 
-Run commands on your other computers from Node 22 or newer, through the
-[hop](../../README.md) program. No dependencies. It is not on npm yet: run
-`pnpm install && pnpm build` here, and `pnpm add <this folder>` in your project.
+Run commands, coding agents, and long-lived processes on your other computers
+from Node.js 22 or newer, through the [hop](../../README.md) program. Zero
+dependencies.
+
+## Install
+
+```sh
+npm install hop-client
+```
+
+Until it is published, or to work on it, build from this folder:
+
+```sh
+pnpm install
+pnpm build
+```
+
+Then add it to your project with `pnpm add <path to sdk/typescript>` or
+`npm install <path to sdk/typescript>`.
+
+`hop` must be installed on both computers and this computer must be paired with
+the machine. See [Install](../../README.md#install) and
+[Quick start](../../README.md#quick-start) in the main README. `hop` must be on
+`PATH`, or pass its full path as `program`. Desktop apps often have a short
+`PATH`.
+
+## Quick start
 
 ```ts
-import { Hop, HopError } from "hop-client"
+import { Hop } from "hop-client"
 
 const hop = new Hop() // or { program: "/opt/homebrew/bin/hop", home: "..." }
 const box = hop.machine("box")
 
-const { end, stdout } = await box.run(["git", "log", "-1"], { dir: "app", timeoutSeconds: 60 })
-if (end.reason === "exit" && end.code === 0) console.log(stdout.toString())
+const { end, stdout, stderr } = await box.run(["git", "log", "-1"], { dir: "app", timeoutSeconds: 60 })
+if (end.ok) console.log(stdout.toString())
+else console.error(`failed: ${end.reason} (code ${end.code})`, stderr.toString())
 ```
 
-Desktop apps often have a short `PATH`, so give them the full path of hop. A text
-instead of a list goes to `/bin/sh`. Look at `reason` too: a command that ran out
-of time can have the code 0. Each request takes an AbortSignal as `signal`; for
-`run`, an abort also stops the command.
+- A list of arguments runs directly. A string runs through `/bin/sh -c`.
+- `dir` is a folder in the machine's shared folder.
+- `run()` waits for the end. A non-zero exit code is not an error: check
+  `end.ok`, which is true only when `end.reason === "exit"` and `end.code === 0`.
+  A timeout can have `code: 0`, so check `end.reason` too.
+- Request methods take an `AbortSignal` as `signal`. For `run()`, an abort also
+  stops the command on the machine.
+- `box.info()`, `box.list()`, `box.readFile()`, `box.writeFile()`,
+  `box.sessions()`, `box.logs()`, and `box.stop()` are also available.
+  `hop.machines()`, `hop.add(code)`, and `hop.remove(name)` manage machines.
+  `hop.add(code)` returns the paired `Machine`.
 
-## Talk to a remote agent as JSON lines
+## Stream output and talk to a child process
 
 ```ts
 import { createInterface } from "node:readline"
 import { Readable } from "node:stream"
 
-await using agent = await box.start(["my-agent", "--json"], { input: true })
-agent.stdin.write(JSON.stringify({ type: "hello" }) + "\n")
-
-for await (const line of createInterface({ input: Readable.fromWeb(agent.stdout) })) {
-  const message = JSON.parse(line)
-  if (message.type === "done") agent.stdin.end()
+const agent = await box.start(["my-agent", "--json"], { input: true })
+try {
+  agent.stdin.write(JSON.stringify({ type: "hello" }) + "\n")
+  for await (const line of createInterface({ input: Readable.fromWeb(agent.stdout) })) {
+    const message = JSON.parse(line)
+    if (message.type === "done") agent.stdin.end()
+  }
+  console.log(await agent.wait())
+} finally {
+  await agent.detach()
 }
-console.log(await agent.wait())
 ```
 
-A session has one reader: `stdout` and `stderr`, or the events below. A stream that
-you never ask for, such as `stderr` here, is thrown away. If you ask for both, read
-both at the same time, because an unread one holds up the other, and `wait()` too.
-`wait()` without any reader throws all output away.
+A session has one reader: either `for await (const event of session)` (stdout,
+stderr, and connection events in order), or `session.stdout` and
+`session.stderr` as web streams. A stream that you never ask for, such as
+`stderr` here, is thrown away. If you ask for both, read both at the same time:
+an unread one holds up the other and `wait()`. `wait()` without any reader
+throws all output away.
 
-## Hand over a whole task
+`session.stdin` is writable only when the session was started with
+`{ input: true }`. Use `session.sendSignal("interrupt" | "terminate")` to signal
+the command, `session.stop()` to end it, and `session.detach()` to leave it
+running for `keepSeconds` (one week by default). `Session` also implements
+`Symbol.asyncDispose`, so `await using` works on Node 24 and newer.
+
+## Hand over a task to a coding agent
 
 ```ts
-const job = await box.start({ agent: "claude", task: "Fix the failing tests", branch: true }, { dir: "app", keepSeconds: 86400 })
-for await (const event of job) if (event.type === "stdout") process.stdout.write(event.data)
+const job = await box.start(
+  { agent: "claude", task: "Fix the failing tests", branch: true },
+  { dir: "app", keepSeconds: 86400 },
+)
+for await (const event of job) {
+  if (event.type === "stdout") process.stdout.write(event.data)
+}
 const { branch } = (await box.sessions()).find(s => s.id === job.id)!
 console.log(`git fetch hop://box/app ${branch}`)
 ```
 
-The owner prepares the agent once, with `hop login claude` on the machine. It runs
-without questions, in the sandbox, and never sees the key. `continue: job.id` goes on
-with the same talk.
+The owner prepares the agent once with `hop login claude` on the machine. It
+runs without questions, in the sandbox, and never sees the key.
 
-## Go on after a restart
+- `branch: true` needs `dir`. The work lands on a `hop/...` branch in a worktree
+  beside the repository, and the branch name is in `sessions()`.
+- `continue: job.id` continues the same conversation in its folder and branch.
+- Other `AgentTask` fields: `model`, `budget` (US dollars, Claude only), and
+  `json` (the agent's events as JSON lines instead of text). `agent` can be
+  `"claude"`, `"codex"`, or another name the machine knows.
+- `box.run(task)` works too when you only need the final output.
+
+## Continue after a restart
 
 ```ts
 const session = await box.start("make all", { keepSeconds: 3600 })
 for await (const event of session) {
-  if (event.type === "link") console.log("connection", event.state) // lost, back
+  if (event.type === "link") console.log("connection", event.state) // "lost" or "back"
   else process.stdout.write(event.data)
   await save({ id: session.id, position: session.position })
 }
@@ -66,16 +121,28 @@ for await (const event of session) {
 // Later, in a new process:
 const { id, position } = await load()
 const again = await box.attach(id, { from: position })
+for await (const event of again) {
+  if (event.type !== "link") process.stdout.write(event.data)
+}
+console.log(await again.wait())
 ```
 
-`position` counts only what you got, so no output is lost or comes twice. `detach()`
-and `await using` leave a session, `stop()` ends it. Input from just before leaving
-can be lost, so wait for an answer of the command first.
+`position` counts only what you received, so nothing is lost or delivered twice
+when you attach with `from`. `detach()` leaves the session running for
+`keepSeconds`; `stop()` ends it. Input that was still on its way when you left
+can be lost, so wait for the command to answer before leaving.
 
-## Handle an approval
+`box.attach(id, { watch: true })` only observes and takes the session from
+nobody. `box.logs(id, { from, max })` reads output without attaching.
 
-Only the owner can approve a command outside of the sandbox, at the machine.
+## Approvals
+
+Only the owner can approve a command outside the sandbox, at the machine.
+`host: true` runs outside the sandbox; with `mode full` it runs without asking.
+
 ```ts
+import { HopError } from "hop-client"
+
 async function runOnHost(command: string[]) {
   for (;;) {
     try {
@@ -89,5 +156,35 @@ async function runOnHost(command: string[]) {
 }
 ```
 
-A `HopError` has a `code` of the [protocol](../../docs/protocol.md), or `hop_failed`
-(hop is missing or broke) or `detached` (you left). Tests: `../testing/machine.sh pnpm test`.
+Each approval is for one run. Send the same request again after the owner
+approves it.
+
+## Errors
+
+- A command that runs and exits non-zero is not an error. `run()` resolves with
+  `end.ok === false`, `end.reason`, and `end.code`. `end.ok` is true only when
+  `end.reason === "exit"` and `end.code === 0`.
+- `HopError` is thrown for everything else:
+  - `error.code` is a protocol code such as `not_found`, `forbidden`, `limit`,
+    `bad_request`, `unavailable`, `internal`, `approval_required`, `no_access`,
+    `version`, `unreachable`, or `wrong_host_key`. See
+    [the protocol](../../docs/protocol.md#answer).
+  - `error.code === "hop_failed"` means `hop` is missing, crashed, or sent
+    something the SDK could not read.
+  - `error.code === "detached"` means this program left the session, for example
+    through `detach()`.
+  - `error.approval` is set when `error.code === "approval_required"`.
+- Passing `signal` rejects with the signal's reason (`AbortError`, or
+  `TimeoutError` for `AbortSignal.timeout`) when aborted.
+
+## Tests
+
+```sh
+pnpm test
+```
+
+With a real machine (needs `sshd` on this computer):
+
+```sh
+../testing/machine.sh pnpm test
+```

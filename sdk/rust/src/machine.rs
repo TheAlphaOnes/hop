@@ -41,10 +41,11 @@ impl Hop {
         self.ask("machines", json!({}), "/machines")
     }
 
-    /// Pairs with a machine, with the code from `hop share`. Gives its name,
-    /// which the machine chooses if you don't.
-    pub fn add(&self, code: &str, name: Option<&str>) -> Result<String, Error> {
-        self.ask("add", json!({"code": code, "name": name.unwrap_or_default()}), "/name")
+    /// Pairs with a machine, with the code from `hop share`. The machine
+    /// chooses its name if you don't.
+    pub fn add(&self, code: &str, name: Option<&str>) -> Result<Machine, Error> {
+        let fields = json!({"code": code, "name": name.unwrap_or_default()});
+        self.ask::<String>("add", fields, "/name").map(|name| self.machine(name))
     }
 
     /// Gives up the access to a machine, and ends its sessions of this computer.
@@ -203,6 +204,11 @@ pub struct Machine {
 }
 
 impl Machine {
+    /// Its name on this computer.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// Its system, your rights, its limits and its load.
     pub fn info(&self) -> Result<Info, Error> {
         self.ask("info", json!({}), "")

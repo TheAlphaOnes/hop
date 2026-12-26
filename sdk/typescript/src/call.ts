@@ -1,6 +1,13 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
 import { once } from "node:events"
-import { HopError, type End, type HopOptions } from "./types.ts"
+import { HopError, type HopOptions } from "./types.ts"
+
+/** How a session ended, as hop says it. */
+export interface RawEnd {
+  reason: string
+  code: number
+  message?: string
+}
 
 /** One line from hop. */
 export interface Frame {
@@ -9,7 +16,7 @@ export interface Frame {
   err?: string
   pos?: number
   link?: "lost" | "back"
-  end?: End
+  end?: RawEnd
   ok?: any
   error?: { code: string; message: string; approval?: string }
 }
@@ -51,7 +58,7 @@ export class Call {
       await once(child, "spawn")
       return new Call(child, request)
     } catch (error) {
-      throw new HopError("hop_failed", `can't start ${program}: ${(error as Error).message}`)
+      throw new HopError("hop_failed", `can't start ${program}: ${(error as Error).message}. To install it: https://github.com/TheAlphaOnes/hop#install`)
     }
   }
 

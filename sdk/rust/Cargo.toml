@@ -5,7 +5,12 @@ license = "Apache-2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Run commands and agents on your other computers with hop"
-publish = false
+repository = "https://github.com/TheAlphaOnes/hop"
+documentation = "https://docs.rs/hop-client"
+readme = "README.md"
+keywords = ["remote", "ssh", "agent", "process", "sandbox"]
+categories = ["api-bindings", "network-programming"]
+exclude = ["tests"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

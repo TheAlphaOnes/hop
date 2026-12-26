@@ -90,7 +90,7 @@ impl Process {
             let _guard = lock(&ONE_BY_ONE);
             command.spawn().map_err(|error| {
                 let program = hop.program.display();
-                Error::new(ErrorCode::HopFailed, format!("can't start {program}: {error}"))
+                Error::new(ErrorCode::HopFailed, format!("can't start {program}: {error}. To install it: https://github.com/TheAlphaOnes/hop#install"))
             })?
         };
         let (stdin, stdout, stderr) =
