@@ -58,6 +58,12 @@ TLS stream, each piece has its length (2 bytes). Length 0 is a sign of life, so 
 both sides notice within 45 seconds that the other is gone, and 65535 is the end of
 one direction.
 
+After a restart, launchd (macOS) or systemd (Linux) starts `hop serve` for your user,
+because of a file that `hop share --direct` leaves there and `hop serve --stop` takes
+away. A Mac does that when you log in. Linux does it at the start, if systemd lets your
+user linger; hop asks for that, and tells you when it is not allowed. Without systemd, or
+with another `--home`, you start `hop serve` yourself.
+
 ### Why there is no daemon
 
 The first plan had a service, `hopd`. A keeper per session is better:

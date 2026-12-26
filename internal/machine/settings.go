@@ -40,6 +40,12 @@ var SettingList = []setting{
 		return nil
 	}},
 	{"listen", ":4670", "where hop listens for direct connections, such as :4670 or 192.168.1.5:4670", CheckListen},
+	{"autostart", "on", "whether hop listens again after a restart, once you used `hop share --direct`: on or off", func(v string) error {
+		if v != "on" && v != "off" {
+			return errors.New("use on or off")
+		}
+		return nil
+	}},
 	{"ssh-port", "22", "port of the SSH server of this machine", Between(1, 65535)},
 	{"code-minutes", "10", "how long a pairing code works", Between(1, 60)},
 	{"approval-minutes", "10", "how long an agent's question for host rights waits, and your yes counts", Between(1, 60)},

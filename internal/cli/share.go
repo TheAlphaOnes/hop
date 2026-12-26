@@ -9,6 +9,16 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/machine"
 )
 
+// tellAutostart says what happens after a restart. That hop can't start by itself
+// is no reason to fail: it listens now.
+func tellAutostart(when string, err error) {
+	if err != nil {
+		fmt.Printf("After a restart of this machine, run `hop serve`: %v.\n", err)
+		return
+	}
+	fmt.Printf("It starts again by itself %s.\n", when)
+}
+
 func shareCommand() *cobra.Command {
 	var o machine.ShareOptions
 	c := &cobra.Command{Use: "share", Short: "Make a one-time code for this machine", Args: cobra.NoArgs,
@@ -31,7 +41,8 @@ func shareCommand() *cobra.Command {
 			fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n\n", code.Address, code.Port, way, s.Mode, s.Workspace)
 			fmt.Printf("Paste this on your agent's computer. It works once, for %d minutes, so keep it private:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
 			if code.Via == keys.Direct {
-				fmt.Printf("hop listens in the background now. After a restart of this machine, run: hop serve\n")
+				fmt.Println("hop listens in the background now, until `hop serve --stop`.")
+				tellAutostart(machine.Autostart(o.Listen))
 			}
 			return nil
 		}}

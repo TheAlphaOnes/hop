@@ -45,6 +45,10 @@ jobs:
         env:
           HOP_TEST_SANDBOX: 1
           HOP_TEST_VIA: direct
+      - name: It starts by itself after a restart
+        run: go test -count=1 -v -run TestAutostart ./e2e
+        env:
+          HOP_TEST_AUTOSTART: 1
 
   vulnerabilities:
     runs-on: ubuntu-latest

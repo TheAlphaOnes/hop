@@ -32,7 +32,7 @@ needs bubblewrap (`sudo apt install bubblewrap`). hop tells you what is missing.
 |---|---|---|
 | Needs | SSH on, on both computers | only hop |
 | Listens | your SSH server, as before | hop, on port 4670 |
-| After a restart | works by itself | run `hop serve` on the machine |
+| After a restart | works by itself | works by itself; on a Mac once you log in |
 | Take it for | servers, and the internet | your home network, Tailscale |
 
 Rights, sandbox, approvals and log are the same. Both encrypt, and both check the
@@ -110,6 +110,7 @@ Only the owner sets them, on the machine itself.
     hop config connect direct           `hop share` is then always without SSH
     hop config listen 192.168.1.5:4670  only this network, or another port
     hop config code-minutes 5
+    hop config autostart off            don't listen again after a restart
     hop config <setting> --reset
     hop mode --max-hours 4 --max-sessions 2     limits, also --for one computer
     hop address box 192.168.1.9         a machine moved; its key stays the same

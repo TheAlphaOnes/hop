@@ -46,6 +46,6 @@ func serveCommand() *cobra.Command {
 			})
 		}}
 	c.Flags().StringVar(&listen, "listen", "", "address and port (default from `hop config listen`)")
-	c.Flags().BoolVar(&stop, "stop", false, "end the hop serve that runs. Jobs go on")
+	c.Flags().BoolVar(&stop, "stop", false, "end the hop serve that runs, and don't start it after a restart. Jobs go on")
 	return c
 }

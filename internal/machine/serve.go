@@ -268,13 +268,21 @@ func startServing(listen string) (string, error) {
 	return "", fmt.Errorf("hop does not answer at %s (%v); if `hop serve` runs with another address, end it with `hop serve --stop`", ownAddress(listen), err)
 }
 
+// StopServing ends hop serve, also for the time after a restart.
 func StopServing() error {
+	removed, err := removeAutostart()
+	if err != nil {
+		return err
+	}
 	free, err := Serving()
 	if err != nil {
 		return err
 	}
 	if free != nil {
 		free.Close()
+		if removed {
+			return nil
+		}
 		return errors.New("hop serve does not run")
 	}
 	b, err := os.ReadFile(ServePidPath())

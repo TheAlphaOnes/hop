@@ -11,6 +11,26 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/machine"
 )
 
+// followAutostart makes a changed setting count at once.
+func followAutostart() error {
+	set, err := machine.LoadSettings()
+	if err != nil {
+		return err
+	}
+	if set.Get("autostart") == "off" {
+		return machine.NoAutostart()
+	}
+	free, err := machine.Serving()
+	if err != nil {
+		return err
+	}
+	if free != nil {
+		return free.Close() // `hop share --direct` does it
+	}
+	tellAutostart(machine.Autostart(set.Get("listen")))
+	return nil
+}
+
 func configCommand() *cobra.Command {
 	var reset bool
 	c := &cobra.Command{Use: "config [setting] [value]", Short: "Show or change the settings of hop", Args: cobra.MaximumNArgs(2),
@@ -27,6 +47,11 @@ func configCommand() *cobra.Command {
 				}
 				if err != nil {
 					return err
+				}
+				if args[0] == "autostart" {
+					if err := followAutostart(); err != nil {
+						return err
+					}
 				}
 				if args[0] == "listen" {
 					fmt.Fprintln(os.Stderr, "It counts from the next `hop serve`. Computers that are paired already need the new port too: `hop address`.")
