@@ -62,19 +62,7 @@ func CheckEnv(env map[string]string) error {
 
 func Build(s Spec) (*exec.Cmd, error) {
 	if s.Host {
-		cmd := exec.Command(s.Command[0], s.Command[1:]...)
-		cmd.Dir = s.Dir
-		// Not all of this environment: a client could add to it through SSH.
-		cmd.Env = []string{"PATH=" + CleanPath, procs.Variable + "=" + s.ID, "LANG=C.UTF-8"}
-		if runtime.GOOS == "darwin" {
-			cmd.Env[2] = "LANG=en_US.UTF-8"
-		}
-		for _, name := range []string{"HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "XDG_RUNTIME_DIR"} {
-			if v, ok := os.LookupEnv(name); ok {
-				cmd.Env = append(cmd.Env, name+"="+v)
-			}
-		}
-		return cmd, nil
+		return onHost(s), nil
 	}
 	env := map[string]string{"PATH": sandboxPath(s.Read), "HOME": s.Folder, "LANG": "C.UTF-8", "TERM": "dumb"}
 	if runtime.GOOS == "darwin" {

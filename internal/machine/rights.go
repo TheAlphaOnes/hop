@@ -67,10 +67,13 @@ func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
 		switch *c.Mode {
 		case ModeRead:
 			less = true // also when it was so: something may still run from before
-		case ModeSandbox, ModeHost:
+		case ModeSandbox:
 			if err := sandbox.Prove(); err != nil {
 				return g, false, err
 			}
+		case ModeHost:
+			// Also without a sandbox, such as on a phone. Then nothing runs but
+			// what the owner approves, because start refuses the rest.
 		default:
 			return g, false, fmt.Errorf("unknown mode %q", *c.Mode)
 		}
