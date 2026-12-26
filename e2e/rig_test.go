@@ -128,6 +128,11 @@ func (r *rig) serve() {
 	if err := r.server.Start(); err != nil {
 		r.t.Fatal(err)
 	}
+	r.reachable()
+}
+
+func (r *rig) reachable() {
+	r.t.Helper()
 	for range 100 {
 		if c, err := net.Dial("tcp", "127.0.0.1:"+r.port); err == nil {
 			c.Close()

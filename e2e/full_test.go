@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/TheAlphaOnes/hop/internal/sandbox"
 )
 
 // Full rights need no sandbox, so these tests run everywhere.
@@ -62,6 +64,27 @@ func TestFullCanBeTakenAway(t *testing.T) {
 	r.ok(r.target, "mode", "read-only", "--for", id)
 	r.ticks(false)
 	r.fails("read-only", r.agent, "run", "box", "echo hi")
+}
+
+// Not as a job that seems to run.
+func TestMissingAgentIsToldAtOnce(t *testing.T) {
+	r := newRigVia(t, true)
+	r.server.Process.Kill()
+	r.server.Wait()
+	r.server = exec.Command(r.bin, "--home", r.target, "serve") // without the agents of this computer
+	r.server.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + r.dir}
+	if err := r.server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	r.reachable()
+	r.ok(r.agent, "add", r.share("--mode", "full"))
+	if sandbox.HasProgram("codex", nil, false) {
+		t.Skip("codex is a program of this system")
+	}
+	r.fails("codex is not on this machine", r.agent, "agent", "-d", "box", "codex", "do it")
+	if out := r.ok(r.agent, "jobs", "--json"); out != "[]\n" {
+		t.Fatal(out)
+	}
 }
 
 // On a server, an agent is often installed and logged in already.

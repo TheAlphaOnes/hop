@@ -118,7 +118,7 @@ func Build(s Spec) (*exec.Cmd, error) {
 
 // sandboxPath adds the folders with programs that the owner allowed.
 func sandboxPath(read []string) string {
-	p := CleanPath
+	p := SystemPath()
 	for _, r := range read {
 		if st, err := os.Stat(filepath.Join(r, "bin")); err == nil && st.IsDir() {
 			p += ":" + filepath.Join(r, "bin")

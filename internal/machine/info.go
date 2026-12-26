@@ -31,14 +31,17 @@ func (c *visit) info(proto.Request) error {
 	}
 	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.Sessions, int(c.grant.Limits.MaxTime().Seconds()), c.grant.Limits.MaxOutput()
 	// Names of programs only. Their arguments can hold secrets.
-	top := "ps -Ao pid,pcpu,pmem,comm -r | head -11"
-	if runtime.GOOS == "linux" {
+	top, disk := "ps -Ao pid,pcpu,pmem,comm -r | head -11", `df -h / "$1" | awk '!seen[$0]++'`
+	if runtime.GOOS == "android" {
+		disk = `df -h "$1"` // the system has a small one of its own, which is always full
+	}
+	if runtime.GOOS != "darwin" {
 		top = "free -h; echo; ps -eo pid,pcpu,pmem,comm --sort=-pcpu | head -11"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "uptime; echo; df -h /; echo; "+top)
-	cmd.Env = append(os.Environ(), "PATH="+sandbox.CleanPath)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "uptime; echo; "+disk+"; echo; "+top, "sh", c.state.Workspace)
+	cmd.Env = append(os.Environ(), "PATH="+sandbox.SystemPath())
 	cmd.WaitDelay = time.Second
 	load, _ := cmd.CombinedOutput()
 	i.Load = strings.TrimSpace(strings.ToValidUTF8(string(load), "?"))

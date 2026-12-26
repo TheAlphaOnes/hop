@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/TheAlphaOnes/hop/internal/procs"
@@ -14,15 +15,53 @@ import (
 // of them, so it is the same on each phone.
 const termux = "/data/data/com.termux/files/usr"
 
+// SystemPath has the folders with the programs of the system. On Android, those of
+// Termux come first, because the ones of the system can do less.
+func SystemPath() string {
+	if runtime.GOOS == "android" {
+		return termux + "/bin:/system/bin"
+	}
+	return CleanPath
+}
+
+// fullPath has also the programs that only the owner's own terminal finds.
+func fullPath(read []string) string {
+	var all []string
+	for _, dir := range filepath.SplitList(sandboxPath(read) + ":" + os.Getenv("PATH")) {
+		if dir != "" && !slices.Contains(all, dir) {
+			all = append(all, dir)
+		}
+	}
+	return strings.Join(all, ":")
+}
+
+// HasProgram says whether a command could start this program, by its name.
+func HasProgram(name string, read []string, full bool) bool {
+	where := sandboxPath(read)
+	if full {
+		where = fullPath(read)
+	}
+	return programIn(name, where) != ""
+}
+
+func programIn(name, where string) string {
+	for _, dir := range filepath.SplitList(where) {
+		if found, err := exec.LookPath(filepath.Join(dir, name)); err == nil && filepath.IsAbs(found) {
+			return found
+		}
+	}
+	return ""
+}
+
 // onHost starts a command outside of the sandbox: one that the owner approved, or
 // any of a computer with full rights.
 func onHost(s Spec) *exec.Cmd {
-	env := map[string]string{"PATH": CleanPath, "LANG": "C.UTF-8"}
+	env := map[string]string{"PATH": SystemPath(), "LANG": "C.UTF-8"}
 	switch runtime.GOOS {
 	case "darwin":
 		env["LANG"] = "en_US.UTF-8"
 	case "android":
-		env["PATH"], env["PREFIX"], env["TMPDIR"] = termux+"/bin:/system/bin", termux, termux+"/tmp"
+		env["PREFIX"], env["TMPDIR"] = termux, termux+"/tmp"
 		// Android has no /usr/bin/env, with which many scripts begin. This
 		// library of Termux makes them start.
 		if lib := firstFile(termux+"/lib/libtermux-exec-ld-preload.so", termux+"/lib/libtermux-exec.so"); lib != "" {
@@ -38,7 +77,7 @@ func onHost(s Spec) *exec.Cmd {
 	command := s.Command
 	if s.Full {
 		// The programs of the owner too, where nobody checks each command.
-		env["PATH"] = sandboxPath(s.Read) + ":" + env["PATH"] + ":" + os.Getenv("PATH")
+		env["PATH"] = fullPath(s.Read)
 		if os.Getuid() == 0 && InContainer() {
 			env["IS_SANDBOX"] = "1" // or Claude Code refuses to work as root
 		}
@@ -58,11 +97,8 @@ func onHost(s Spec) *exec.Cmd {
 		program = firstFile(termux+"/bin/sh", program)
 	}
 	if !strings.Contains(program, "/") {
-		for _, dir := range filepath.SplitList(env["PATH"]) {
-			if found, err := exec.LookPath(filepath.Join(dir, program)); err == nil && filepath.IsAbs(found) {
-				program = found
-				break
-			}
+		if found := programIn(program, env["PATH"]); found != "" {
+			program = found
 		}
 	}
 	cmd := exec.Command(program, command[1:]...)

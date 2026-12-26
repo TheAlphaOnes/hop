@@ -30,6 +30,10 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 	case len(req.Command) > 0:
 		return proto.NewProblem(proto.BadRequest, "an agent or a command, not both")
 	}
+	// Now, and not in the output of a job that seems to run.
+	if _, own := req.Env["PATH"]; !own && !sandbox.HasProgram(a.Name, c.grant.Read, c.grant.Mode == ModeFull) {
+		return proto.NewProblem(proto.Unavailable, "%s is not on this machine, or hop can't find it; its owner can install it, and then run `hop allow %s` there", a.Name, a.Name)
+	}
 	rec.Agent, rec.Task, rec.Thread = a.Name, a.Task, req.ID
 	if a.Continue != "" {
 		old, err := c.mine(a.Continue)
