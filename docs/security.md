@@ -37,7 +37,9 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
 | Text from a machine can't control the terminal | B | `printable`, `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `pair` |
-| Nothing new listens in the network | C | |
+| With SSH, nothing new listens in the network | C | |
+| With `--direct`, hop listens. TLS 1.3 only, and both sides prove an exact key from the pairing. Who has none gets no answer, and at most 32 of them can try at once, for 10 seconds each | C | `serveDirect` |
+| Each direct connection gets a gate of its own, without the variables of the owner's terminal | A, C | `receive` |
 
 ## The sandbox
 
@@ -85,8 +87,12 @@ Please read this before you give an agent rights.
   keychain, because hop works without anybody at the machine. A command that you
   approve outside of the sandbox can read it.
 - **No limit on memory and processes yet.** An agent can make the machine slow.
-- **Your shell starts first.** sshd starts the gate with your login shell, so
+- **With SSH, your shell starts first.** sshd starts the gate with your login shell, so
   what is in a file like `~/.zshenv` runs with each connection.
+- **`--direct` is new.** The encryption is Go's own TLS, but the code around it has not
+  had the years and the eyes that OpenSSH had. Strangers can also keep it busy, so that
+  you don't get in. Use it at home or in Tailscale, and SSH on the open internet.
+  `hop config listen` binds it to one address.
 - **Tailscale SSH skips `authorized_keys`.** hop doesn't work with it, and warns.
 - **The log is on the machine.** Who gets out of the sandbox can change it.
 

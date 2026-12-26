@@ -5,7 +5,8 @@
 
 The tests start an SSH server of their own on a free port, with keys in a
 temporary folder. They change no settings of your computer. Set
-`HOP_TEST_SANDBOX=1` to make a missing sandbox a failure and not a skip.
+`HOP_TEST_SANDBOX=1` to make a missing sandbox a failure and not a skip, and
+`HOP_TEST_VIA=direct` to run them all without SSH.
 
 SDKs, each in its folder, with a machine to talk to:
 

@@ -27,8 +27,9 @@ type Code struct {
 	User    string `json:"u"`
 	Address string `json:"a"`
 	Port    int    `json:"p"`
-	HostKey string `json:"h"` // ssh-ed25519 key of the machine, base64
-	Seed    []byte `json:"s"` // one-time private key
+	HostKey string `json:"h"`           // ssh-ed25519 key of the machine, base64
+	Seed    []byte `json:"s"`           // one-time private key
+	Via     string `json:"v,omitempty"` // direct, or nothing for SSH
 }
 
 var (
@@ -54,6 +55,8 @@ func (c Code) validate() error {
 		return fmt.Errorf("bad user name %q", c.User)
 	case !addrRe.MatchString(c.Address):
 		return fmt.Errorf("bad address %q", c.Address)
+	case c.Via != "" && c.Via != viaDirect:
+		return errors.New("this code is from a newer hop; update hop on this computer")
 	case c.Port < 1 || c.Port > 65535:
 		return fmt.Errorf("bad port %d", c.Port)
 	}

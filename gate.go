@@ -23,7 +23,6 @@ const (
 	maxCommand     = 128 << 10
 	maxHostCommand = 8 << 10 // a person has to read it
 	defaultTimeout = 10 * time.Minute
-	approvalLife   = 10 * time.Minute
 	maxPending     = 10 // for each computer
 )
 
@@ -155,15 +154,26 @@ func pair(id string, req Request) error {
 		if time.Now().After(expires) {
 			return problem(noAccess, "this code has expired; run `hop share` again")
 		}
-		line, err := gateLine("peer", peerID, pub, time.Time{})
-		if err != nil {
-			return err
-		}
-		if err := editAuthorizedKeys(s.AuthorizedKeys, line, "hop-pair-"+id); err != nil {
-			return err
+		p := Peer{Name: name, Added: time.Now().UTC()}
+		if _, direct := s.PairKeys[id]; direct {
+			p.Key = strings.Fields(pub)[1]
+			for _, other := range s.Peers {
+				if other.Key == p.Key {
+					return problem(badRequest, "this key is in use already")
+				}
+			}
+		} else {
+			line, err := gateLine("peer", peerID, pub, time.Time{})
+			if err != nil {
+				return err
+			}
+			if err := editAuthorizedKeys(s.AuthorizedKeys, line, "hop-pair-"+id); err != nil {
+				return err
+			}
 		}
 		delete(s.Pairs, id)
-		s.Peers[peerID] = Peer{Name: name, Added: time.Now().UTC()}
+		delete(s.PairKeys, id)
+		s.Peers[peerID] = p
 		return nil
 	})
 	if err != nil {
@@ -179,7 +189,9 @@ func revoke(id string) error {
 		if _, ok := s.Peers[id]; !ok {
 			return fmt.Errorf("there is no paired computer %q", id)
 		}
-		keys = s.AuthorizedKeys
+		if s.Peers[id].Key == "" {
+			keys = s.AuthorizedKeys
+		}
 		delete(s.Peers, id)
 		for k, a := range s.Approvals {
 			if a.Peer == id {
@@ -192,6 +204,9 @@ func revoke(id string) error {
 		return err
 	}
 	stopped := stopAll(id)
+	if keys == "" { // it came in directly, so SSH knows nothing about it
+		return stopped
+	}
 	err = updateState(func(*State) error { return editAuthorizedKeys(keys, "", "hop-peer-"+id) })
 	return errors.Join(stopped, err)
 }
@@ -427,8 +442,12 @@ func (a Approval) same(b Approval) bool {
 
 // needApproval returns nil once for a command that the owner approved.
 func needApproval(want Approval) error {
+	set, err := loadSettings()
+	if err != nil {
+		return err
+	}
 	var wait error
-	err := updateState(func(s *State) error {
+	err = updateState(func(s *State) error {
 		pending := 0
 		for id, a := range s.Approvals {
 			if time.Now().After(a.Expires) {
@@ -451,7 +470,7 @@ func needApproval(want Approval) error {
 			return problem(overLimit, "too many commands are waiting for approval")
 		}
 		id := randomID()
-		want.Expires = time.Now().Add(approvalLife)
+		want.Expires = time.Now().Add(set.minutes("approval-minutes"))
 		s.Approvals[id] = want
 		wait = approvalError(id)
 		return nil

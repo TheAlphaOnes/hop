@@ -1,7 +1,8 @@
 # hop
 
 Lets your coding agents work on your other computers: a Linux server, a
-Raspberry Pi, another Mac. Over plain SSH, with a sandbox, approvals and a log.
+Raspberry Pi, another Mac. Over your SSH, or with nothing but hop. With a sandbox,
+approvals and a log.
 
 - **Commands and jobs.** They go on when your laptop sleeps.
 - **Whole agents.** Give Claude Code or Codex a task on another computer. They work
@@ -10,21 +11,34 @@ Raspberry Pi, another Mac. Over plain SSH, with a sandbox, approvals and a log.
   is lost.
 - **For every agent.** MCP server, command line, and SDKs for
   [TypeScript](sdk/typescript), [Go](sdk/go) and [Rust](sdk/rust).
-- **No cloud, no open port, no service to install.** One program, and your SSH
-  over Tailscale, an IP or a domain.
+- **No cloud and no account.** One program, over Tailscale, an IP or a domain.
 
 > Early version. Tested on macOS and Linux. Read
 > [where its security ends](docs/security.md#where-it-ends) before you use it.
 
 ## Start
 
-Put `hop` on both computers. The machine to control needs SSH on, and on Linux
-also bubblewrap (`sudo apt install bubblewrap`). hop tells you what is missing.
+Put `hop` on both computers. On Linux, the sandbox of the machine to control also
+needs bubblewrap (`sudo apt install bubblewrap`). hop tells you what is missing.
 
-    hop share            # on the machine to control; prints a code
+    hop share --direct   # on the machine to control; prints a code
     hop add hop_...      # on the computer with your agent
     hop run box "uname -a"
     claude mcp add --scope user hop -- hop mcp
+
+### Two ways to connect
+
+| | `hop share` | `hop share --direct` |
+|---|---|---|
+| Needs | SSH on, on both computers | only hop |
+| Listens | your SSH server, as before | hop, on port 4670 |
+| After a restart | works by itself | run `hop serve` on the machine |
+| Take it for | servers, and the internet | your home network, Tailscale |
+
+Rights, sandbox, approvals and log are the same. Both encrypt, and both check the
+exact key of the other side. SSH has been attacked for 25 years and hop has not, so
+take SSH where strangers can reach the port. The computers must reach each
+other: `--direct` does not go through a router by itself, but Tailscale does.
 
 ## Use
 
@@ -90,11 +104,22 @@ Only the owner sets them, on the machine itself.
     hop kill                  stop all of it
     hop log                   what they did
 
+## Settings
+
+    hop config                          all of them, with what they do
+    hop config connect direct           `hop share` is then always without SSH
+    hop config listen 192.168.1.5:4670  only this network, or another port
+    hop config code-minutes 5
+    hop config <setting> --reset
+    hop mode --max-hours 4 --max-sessions 2     limits, also --for one computer
+    hop address box 192.168.1.9         a machine moved; its key stays the same
+
 ## Good to know
 
 - Things in the shared folder can come from an agent. Don't run them outside hop.
 - The one-time code is a password until it is used.
-- Don't move the `hop` program after pairing: SSH starts it by its full path.
+- Don't move the `hop` program after pairing over SSH, which starts it by its full path.
+- With `--direct` on a Mac, the firewall may ask whether hop may accept connections.
 - Turn off Tailscale SSH on the machine. It skips the limits of the key.
 - Windows is not supported yet.
 

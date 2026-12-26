@@ -10,8 +10,8 @@ is on another computer of the same owner:
 - it survives a lost connection, a sleeping laptop and a restart of the harness,
 - it can do only what the owner of that computer allowed.
 
-hop is not a new network protocol. SSH carries the bytes, proves who is who and
-encrypts. MCP talks to agents. hop adds the part that both lack: **what an agent
+hop is not a new network protocol. SSH, or TLS where there is no SSH, carries the
+bytes, proves who is who and encrypts. MCP talks to agents. hop adds the part that both lack: **what an agent
 may do on the machine, and work that goes on without a connection.**
 
 ### What it is not
@@ -45,6 +45,19 @@ All are the same program.
 | **sandbox** | Limits what the command can read, write and reach | The kernel |
 | **policy** | Grants, approvals and pairings, in one file with a lock | The user account of the owner. Agents in the sandbox can't reach it |
 
+### Without SSH
+
+`hop share --direct` puts `hop serve` in the place of sshd, and nothing else changes:
+
+    client ── TLS 1.3 ── hop serve ── hop gate ── keeper ── sandbox ── command
+
+`hop serve` only finds out whose key it is and starts a gate, one process for each
+connection. The gate trusts it as it trusts sshd. Certificates are made on the spot
+and only carry a key, so there are no authorities, names or dates to check. In the
+TLS stream, each piece has its length (2 bytes). Length 0 is a sign of life, so that
+both sides notice within 45 seconds that the other is gone, and 65535 is the end of
+one direction.
+
 ### Why there is no daemon
 
 The first plan had a service, `hopd`. A keeper per session is better:
@@ -52,7 +65,8 @@ The first plan had a service, `hopd`. A keeper per session is better:
 - Nothing to install. Two commands stay two commands.
 - A crash ends one session and not all of them.
 - hop can be updated while sessions run.
-- There is no program that listens all the time.
+- There is no program that listens all the time, unless you choose `--direct`. That
+  one holds no sessions, so they survive its end too.
 
 The price: nothing starts work by itself after a restart of the machine. A
 session is then marked as lost. That is honest, because the process is gone too.
@@ -113,8 +127,9 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 
 | Decision | Instead of | Because |
 |---|---|---|
-| Use the `ssh` of the system | An SSH library | Its keys, `ProxyJump`, updates and 25 years of attacks |
-| Forced command per key | A port of our own | Nothing new listens. A stolen key opens only the gate |
+| Use the `ssh` of the system first | An SSH library | Its keys, updates and 25 years of attacks |
+| TLS 1.3 of Go for `--direct` | An SSH library, WireGuard, own cryptography | It is in Go already, small to use, and well tested. Go has it on Windows too |
+| Forced command per key, with SSH | A port of our own | Nothing new listens. A stolen key opens only the gate |
 | JSON lines | gRPC, protobuf | One can read it, and every language has it. Base64 costs a third on data, which text can bear |
 | Keeper per session | A daemon | See above |
 | bubblewrap and Seatbelt | Docker | Starts in milliseconds and needs no root and no daemon. Apple doesn't support own Seatbelt profiles, so hop proves that they hold |

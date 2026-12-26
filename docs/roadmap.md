@@ -16,10 +16,11 @@ what a remote agent needs comes first.
   and going on with an earlier talk
 - Logins that the agent can use and not see
 - Network by name
+- Without SSH: `hop share --direct`. Settings with `hop config`
 
 ## Next
 
-1. **One connection for all.** Each request makes a new SSH connection now. A
+1. **One connection for all.** Each request makes a new connection now. A
    shared one makes small requests several times faster.
 2. **Tell when it is done.** A command of yours that runs when a job ends, for a
    notice on your phone or in your harness.

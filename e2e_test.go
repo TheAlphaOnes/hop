@@ -19,15 +19,22 @@ import (
 func TestPairing(t *testing.T) {
 	r := newRig(t)
 	code := r.share()
-	r.fails("damaged or cut off", r.agent, "add", code[:len(code)-6])
+	r.fails("copy it again", r.agent, "add", code[:len(code)-6])
 	r.ok(r.agent, "add", code)
 	r.fails("doesn't accept", r.agent, "add", "--name", "again", code) // used once already
 	keys, _ := os.ReadFile(r.authorized)
-	if !strings.HasPrefix(string(keys), "# my own line\n") || strings.Contains(string(keys), "hop-pair-") || strings.Count(string(keys), "hop-peer-") != 1 {
+	if r.direct {
+		if string(keys) != "# my own line\n" {
+			t.Fatalf("a direct connection changed the keys of SSH:\n%s", keys)
+		}
+	} else if !strings.HasPrefix(string(keys), "# my own line\n") || strings.Contains(string(keys), "hop-pair-") || strings.Count(string(keys), "hop-peer-") != 1 {
 		t.Fatalf("authorized_keys:\n%s", keys)
 	}
 
 	t.Run("key opens only the gate", func(t *testing.T) {
+		if r.direct {
+			t.Skip("only for SSH")
+		}
 		u, _ := user.Current()
 		cmd := exec.Command("ssh", "-F", "/dev/null", "-i", filepath.Join(r.agent, "keys", "box"), "-p", r.port, "-l", u.Username,
 			"-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "127.0.0.1", "cat "+r.secret)
@@ -114,6 +121,9 @@ func TestSandbox(t *testing.T) {
 
 	// A server that surely answers, so a failure means the sandbox.
 	net := "exec 3<>/dev/tcp/127.0.0.1/" + r.port + " && head -c 4 <&3"
+	if r.direct { // hop says nothing to strangers
+		net = "exec 3<>/dev/tcp/127.0.0.1/" + r.port + " && echo SSH-"
+	}
 	if out, err := r.hop(r.agent, "run", "box", `bash -c "`+net+`"`); err == nil || strings.Contains(out, "SSH-") {
 		t.Errorf("network got through: %s", out)
 	}

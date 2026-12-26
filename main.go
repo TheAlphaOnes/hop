@@ -20,7 +20,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 type exitCode int
 
@@ -81,6 +81,9 @@ func rootCommand() *cobra.Command {
 	var o shareOptions
 	c := add("machine", &cobra.Command{Use: "share", Short: "Make a one-time code for this machine", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := o.fill(cmd.Flags().Changed("direct")); err != nil {
+				return err
+			}
 			code, err := share(o)
 			if err != nil {
 				return err
@@ -89,12 +92,20 @@ func rootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Printf("Reachable at:  %s (port %d)\nMode:          %s\nShared folder: %s\n\n", code.Address, code.Port, s.Mode, s.Workspace)
-			fmt.Printf("Paste this on your agent's computer. It works once, for 10 minutes, so keep it private:\n\n  hop add %s\n\n", code)
+			way := "SSH"
+			if code.Via == viaDirect {
+				way = "direct, without SSH"
+			}
+			fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n\n", code.Address, code.Port, way, s.Mode, s.Workspace)
+			fmt.Printf("Paste this on your agent's computer. It works once, for %d minutes, so keep it private:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
+			if code.Via == viaDirect {
+				fmt.Printf("hop listens in the background now. After a restart of this machine, run: hop serve\n")
+			}
 			return nil
 		}})
 	c.Flags().StringVar(&o.Address, "address", "", "IP, domain or Tailscale name (found by itself)")
-	c.Flags().IntVar(&o.Port, "port", 22, "SSH port")
+	c.Flags().IntVar(&o.Port, "port", 0, "port of SSH, or of hop with --direct (default from hop config)")
+	c.Flags().BoolVar(&o.Direct, "direct", false, "without SSH: hop itself listens, and lets in only paired computers")
 	c.Flags().StringVar(&o.Name, "name", "", "name for this machine")
 	c.Flags().StringVar(&o.Dir, "dir", "", "folder that agents may use (default ~/hop-workspace)")
 	c.Flags().StringVar(&o.AuthorizedKeys, "authorized-keys", "", "SSH's list of allowed keys (default ~/.ssh/authorized_keys)")
@@ -102,6 +113,8 @@ func rootCommand() *cobra.Command {
 	for _, c := range append(grantCommands(), loginCommands()...) {
 		add("machine", c)
 	}
+	add("machine", serveCommand())
+	root.AddCommand(configCommand())
 	add("machine", &cobra.Command{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			s, err := loadState()
@@ -161,6 +174,7 @@ func rootCommand() *cobra.Command {
 			}
 			return w.Flush()
 		}})
+	add("agent", addressCommand())
 	for _, c := range jobCommands() {
 		add("agent", c)
 	}

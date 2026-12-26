@@ -47,6 +47,11 @@ type link struct {
 	out    *bufio.Reader
 	errors tailBuffer
 	met    bool
+
+	// Only for a direct connection:
+	wire   *wire
+	done   func()
+	failed *Problem
 }
 
 // tailBuffer keeps the end of what ssh complains about.
@@ -74,6 +79,9 @@ func (t *tailBuffer) String() string {
 func sshConfigQuote(p string) string { return `"` + strings.ReplaceAll(p, "%", "%%") + `"` }
 
 func dial(ctx context.Context, t target, req Request) (*link, error) {
+	if t.Via == viaDirect {
+		return dialDirect(ctx, t, req)
+	}
 	l := &link{target: t}
 	l.cmd = exec.CommandContext(ctx, "ssh", "-T", "-a", "-x",
 		"-i", t.key, "-p", strconv.Itoa(t.Port), "-l", t.User,
@@ -130,6 +138,17 @@ func (l *link) read() (Frame, error) {
 
 // close ends the connection and says why there was none.
 func (l *link) close() *Problem {
+	if l.failed != nil {
+		return l.failed
+	}
+	if l.wire != nil {
+		l.in.Close()
+		timer := time.AfterFunc(2*time.Second, func() { l.wire.Close() })
+		defer timer.Stop()
+		io.Copy(io.Discard, l.out)
+		l.done()
+		return problem(unreachable, "can't talk to %s: the connection was closed", l.target.name)
+	}
 	l.in.Close()
 	timer := time.AfterFunc(2*time.Second, func() { l.cmd.Process.Kill() })
 	defer timer.Stop()
@@ -243,8 +262,11 @@ func addMachine(ctx context.Context, text, name string) (string, error) {
 	}
 	client, _ := os.Hostname()
 	client, _, _ = strings.Cut(client, ".")
-	m := Machine{Address: code.Address, Port: code.Port, User: code.User}
+	m := Machine{Address: code.Address, Port: code.Port, User: code.User, Via: code.Via}
 	if _, err := ask(ctx, target{name, once, knownHostPath(name), m}, Request{Op: "pair", Key: pub, Client: client}, nil); err != nil {
+		if p := asProblem(err); p.Code == noAccess {
+			return "", problem(noAccess, "%s. A code works once and for a short time; if it has expired or was used, run `hop share` again", p.Message)
+		}
 		return "", err
 	}
 	// The code is used up now, so keep the key even if the next step fails.

@@ -40,6 +40,11 @@ jobs:
       - run: go test ./...
         env:
           HOP_TEST_SANDBOX: 1 # a missing sandbox is a failure here
+      - name: The same tests without SSH
+        run: go test -count=1 ./...
+        env:
+          HOP_TEST_SANDBOX: 1
+          HOP_TEST_VIA: direct
 
   vulnerabilities:
     runs-on: ubuntu-latest

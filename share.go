@@ -18,11 +18,51 @@ import (
 	"time"
 )
 
-const codeLife = 10 * time.Minute
-
 type shareOptions struct {
 	Address, Name, Dir, AuthorizedKeys string
 	Port                               int
+	Direct                             bool
+	Listen                             string // for a direct connection
+	Life                               time.Duration
+}
+
+// fill takes what was not said from the settings.
+func (o *shareOptions) fill(directSaid bool) error {
+	set, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	if !directSaid {
+		o.Direct = set.get("connect") == viaDirect
+	}
+	if o.Name == "" {
+		o.Name = set.get("name")
+	}
+	if o.Address == "" {
+		o.Address = set.get("address")
+	}
+	o.Life = set.minutes("code-minutes")
+	if !o.Direct {
+		if o.Port == 0 {
+			o.Port = set.number("ssh-port")
+		}
+		return nil
+	}
+	if o.AuthorizedKeys != "" {
+		return errors.New("--authorized-keys is only for SSH")
+	}
+	host, port, err := net.SplitHostPort(set.get("listen"))
+	if err != nil {
+		return err
+	}
+	if o.Port == 0 {
+		o.Port, _ = strconv.Atoi(port)
+	}
+	if ip := net.ParseIP(host); o.Address == "" && ip != nil && !ip.IsUnspecified() {
+		o.Address = host
+	}
+	o.Listen = net.JoinHostPort(host, strconv.Itoa(o.Port))
+	return checkListen(o.Listen)
 }
 
 func tailscaleBin() string {
@@ -84,7 +124,7 @@ func hostKey(port int) (string, error) {
 	if runtime.GOOS == "darwin" {
 		hint = "System Settings > General > Sharing > Remote Login"
 	}
-	return "", fmt.Errorf("SSH doesn't answer on port %d; turn it on first: %s", port, hint)
+	return "", fmt.Errorf("SSH doesn't answer on port %d; turn it on first: %s\nOr use hop without SSH: hop share --direct", port, hint)
 }
 
 func share(o shareOptions) (Code, error) {
@@ -102,13 +142,20 @@ func share(o shareOptions) (Code, error) {
 	for _, ip := range tsIPs {
 		overTailscale = overTailscale || ip == o.Address
 	}
-	if overTailscale && o.Port == 22 {
+	if overTailscale && o.Port == 22 && !o.Direct {
 		var prefs struct{ RunSSH bool }
 		if tailscaleJSON(&prefs, "debug", "prefs") == nil && prefs.RunSSH {
 			return c, errors.New("Tailscale SSH is on, and it would skip hop's limits; turn it off with `tailscale set --ssh=false`, or use another --address")
 		}
 	}
-	key, err := hostKey(o.Port)
+	var key, via string
+	var err error
+	if o.Direct {
+		via = viaDirect
+		key, err = startServing(o.Listen)
+	} else {
+		key, err = hostKey(o.Port)
+	}
 	if err != nil {
 		return c, err
 	}
@@ -128,7 +175,7 @@ func share(o shareOptions) (Code, error) {
 	if err != nil {
 		return c, err
 	}
-	c = Code{ID: randomID(), Name: o.Name, User: u.Username, Address: o.Address, Port: o.Port, HostKey: key, Seed: once.Seed()}
+	c = Code{ID: randomID(), Name: o.Name, User: u.Username, Address: o.Address, Port: o.Port, HostKey: key, Seed: once.Seed(), Via: via}
 	if err := c.validate(); err != nil {
 		return c, err
 	}
@@ -136,7 +183,7 @@ func share(o shareOptions) (Code, error) {
 	if err != nil {
 		return c, err
 	}
-	expires := time.Now().Add(codeLife)
+	expires := time.Now().Add(o.Life)
 	line, err := gateLine("pair", c.ID, pub, expires)
 	if err != nil {
 		return c, err
@@ -162,7 +209,9 @@ func share(o shareOptions) (Code, error) {
 		if first && proveSandbox() == nil {
 			s.Mode = ModeSandbox
 		}
-		if o.AuthorizedKeys != "" {
+		if o.Direct {
+			s.PairKeys[c.ID] = strings.Fields(pub)[1]
+		} else if o.AuthorizedKeys != "" {
 			if s.AuthorizedKeys, err = filepath.Abs(o.AuthorizedKeys); err != nil {
 				return err
 			}
@@ -174,9 +223,13 @@ func share(o shareOptions) (Code, error) {
 			if time.Now().After(t) {
 				old = append(old, "hop-pair-"+id)
 				delete(s.Pairs, id)
+				delete(s.PairKeys, id)
 			}
 		}
 		s.Pairs[c.ID] = expires.UTC()
+		if o.Direct {
+			return nil
+		}
 		return editAuthorizedKeys(s.AuthorizedKeys, line, old...)
 	})
 }

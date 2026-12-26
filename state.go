@@ -54,6 +54,7 @@ type Peer struct {
 	Name  string    `json:"name"`
 	Added time.Time `json:"added"`
 	Grant *Grant    `json:"grant,omitempty"` // instead of the one of the machine
+	Key   string    `json:"key,omitempty"`   // for direct connections. With SSH, it is in authorized_keys
 }
 
 type Approval struct {
@@ -71,6 +72,7 @@ type State struct {
 	Workspace      string               `json:"workspace"`
 	AuthorizedKeys string               `json:"authorized_keys"`
 	Pairs          map[string]time.Time `json:"pairs,omitempty"`
+	PairKeys       map[string]string    `json:"pair_keys,omitempty"` // of codes for direct connections
 	Peers          map[string]Peer      `json:"peers,omitempty"`
 	Approvals      map[string]Approval  `json:"approvals,omitempty"`
 }
@@ -87,6 +89,7 @@ type Machine struct {
 	Address string `json:"address"`
 	Port    int    `json:"port"`
 	User    string `json:"user"`
+	Via     string `json:"via,omitempty"` // direct, or nothing for SSH
 }
 
 func statePath() string    { return filepath.Join(hopHome, "machine.json") }
@@ -164,6 +167,9 @@ func loadState() (*State, error) {
 	}
 	if s.Pairs == nil {
 		s.Pairs = map[string]time.Time{}
+	}
+	if s.PairKeys == nil {
+		s.PairKeys = map[string]string{}
 	}
 	if s.Peers == nil {
 		s.Peers = map[string]Peer{}

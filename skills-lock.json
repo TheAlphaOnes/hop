@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "asd-ste100": {
+      "commit": "630d598d879d0400c3f960c16eef36457ae44bfd",
+      "computedHash": "069e6620b9c388dda8f4116a99017611786d7f845fa5f34dec235a0387c2a04a",
+      "installMode": "copy",
+      "skillPath": "asd-ste100/SKILL.md",
+      "source": "thealphaones/skills",
+      "sourceType": "github"
+    },
+    "coding-guidelines": {
+      "commit": "630d598d879d0400c3f960c16eef36457ae44bfd",
+      "computedHash": "7d653005c5354d06bc41d8f408e895a2bec7987976e70f487c846d9261e954c1",
+      "installMode": "copy",
+      "skillPath": "coding-guidelines/SKILL.md",
+      "source": "thealphaones/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

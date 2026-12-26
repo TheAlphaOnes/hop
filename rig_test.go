@@ -22,7 +22,13 @@ type rig struct {
 	secret, authorized, port string
 	dir                      string
 	server                   *exec.Cmd
+	direct                   bool // without SSH
 }
+
+// allDirect lets all tests run over the direct connection too. It is a function,
+// because go only sees what a test reads after its start, and would otherwise
+// give the saved result of the other way.
+func allDirect() bool { return os.Getenv("HOP_TEST_VIA") == viaDirect }
 
 var buildOnce = sync.OnceValues(func() (string, error) {
 	if bin := os.Getenv("HOP_BIN"); bin != "" {
@@ -74,6 +80,9 @@ func (r *rig) fails(want, home string, args ...string) {
 
 func (r *rig) share() string {
 	r.t.Helper()
+	if r.direct {
+		return regexp.MustCompile(`hop_[\w-]+`).FindString(r.ok(r.target, "share", "--direct", "--address", "127.0.0.1", "--name", "box", "--dir", r.ws))
+	}
 	out := r.ok(r.target, "share", "--address", "127.0.0.1", "--port", r.port, "--name", "box", "--dir", r.ws, "--authorized-keys", r.authorized)
 	return regexp.MustCompile(`hop_[\w-]+`).FindString(out)
 }
@@ -100,6 +109,9 @@ func (r *rig) serve() {
 	}
 	defer log.Close()
 	r.server = exec.Command("/usr/sbin/sshd", "-D", "-e", "-f", filepath.Join(r.dir, "sshd_config"))
+	if r.direct {
+		r.server = exec.Command(r.bin, "--home", r.target, "serve")
+	}
 	r.server.Stderr = log
 	if err := r.server.Start(); err != nil {
 		r.t.Fatal(err)
@@ -111,13 +123,15 @@ func (r *rig) serve() {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	r.t.Fatal("sshd did not start")
+	r.t.Fatal("the server did not start")
 }
 
-func newRig(t *testing.T) *rig {
+func newRig(t *testing.T) *rig { return newRigVia(t, allDirect()) }
+
+func newRigVia(t *testing.T, direct bool) *rig {
 	t.Helper()
 	t.Parallel()
-	if _, err := os.Stat("/usr/sbin/sshd"); err != nil {
+	if _, err := os.Stat("/usr/sbin/sshd"); err != nil && !direct {
 		t.Skip("no sshd")
 	}
 	bin, err := buildOnce()
@@ -129,7 +143,7 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	p := func(s string) string { return filepath.Join(dir, s) }
-	r := &rig{t: t, dir: dir, bin: p("bin/hop"), agent: p("agent home"), target: p("target home"), ws: p("work space"), secret: p("secret.txt"), authorized: p("authorized_keys")}
+	r := &rig{t: t, dir: dir, bin: p("bin/hop"), agent: p("agent home"), target: p("target home"), ws: p("work space"), secret: p("secret.txt"), authorized: p("authorized_keys"), direct: direct}
 	if err := os.Mkdir(p("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +154,10 @@ func newRig(t *testing.T) *rig {
 	os.WriteFile(r.bin, data, 0o755)
 	os.WriteFile(r.secret, []byte("TOPSECRET"), 0o600)
 	os.WriteFile(r.authorized, []byte("# my own line\n"), 0o600)
-	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", p("hostkey")).CombinedOutput(); err != nil {
-		t.Fatalf("%s", out)
+	if !direct {
+		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", p("hostkey")).CombinedOutput(); err != nil {
+			t.Fatalf("%s", out)
+		}
 	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -151,6 +167,9 @@ func newRig(t *testing.T) *rig {
 	l.Close()
 	conf := fmt.Sprintf("ListenAddress 127.0.0.1\nPort %s\nHostKey %s\nAuthorizedKeysFile %q\nPidFile none\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nMaxStartups 100\n", r.port, p("hostkey"), r.authorized)
 	os.WriteFile(p("sshd_config"), []byte(conf), 0o600)
+	if direct {
+		r.ok(r.target, "config", "listen", "127.0.0.1:"+r.port)
+	}
 	r.serve()
 	t.Cleanup(func() {
 		r.hop(r.target, "kill")
@@ -171,7 +190,9 @@ func newRig(t *testing.T) *rig {
 }
 
 // paired is a rig after the pairing, with the sandbox on.
-func paired(t *testing.T) *rig {
+func paired(t *testing.T) *rig { return pairedVia(t, allDirect()) }
+
+func pairedVia(t *testing.T, direct bool) *rig {
 	t.Helper()
 	if err := sandboxReady(); err != nil {
 		if os.Getenv("HOP_TEST_SANDBOX") != "" {
@@ -179,7 +200,7 @@ func paired(t *testing.T) *rig {
 		}
 		t.Skip(err)
 	}
-	r := newRig(t)
+	r := newRigVia(t, direct)
 	r.ok(r.agent, "add", r.share())
 	return r
 }

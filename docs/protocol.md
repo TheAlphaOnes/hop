@@ -1,7 +1,7 @@
 # Protocol, version 1
 
-Between the hop client and the gate. It runs inside one SSH connection, whose
-key may start the gate and nothing else. Programs speak nearly the same with
+Between the hop client and the gate. It runs inside one SSH connection, or
+one to `hop serve`, whose key may start the gate and nothing else. Programs speak nearly the same with
 `hop api`, see [below](#for-programs-hop-api).
 
 Both sides send JSON, one object per line, in UTF-8. Bytes of programs are
