@@ -161,6 +161,13 @@ With full access, agents can use the login that they already have on the machine
 run `hop login claude` (or `codex`) there once: hop adds the key to requests outside
 of the sandbox, so the agent never sees it.
 
+### Copy files
+
+```sh
+hop copy data.csv box:data/
+hop copy box:out/report.pdf .
+```
+
 ### Move code with git
 
 ```sh

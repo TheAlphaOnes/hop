@@ -96,7 +96,7 @@ A server that is all for agents: hop share --direct --mode full`, Version: proto
 	add("machine", machineCommands()...)
 	add("agent", addCommand(), listCommand(), renameCommand(), addressCommand(), infoCommand(), removeCommand())
 	add("work", jobCommands()...)
-	add("work", shellCommand(), agentCommand(), gitCommand())
+	add("work", shellCommand(), copyCommand(), filesCommand(), agentCommand(), gitCommand())
 
 	add("program", skillCommand())
 	add("program", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,

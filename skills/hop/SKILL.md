@@ -77,12 +77,20 @@ git push hop://box/myapp HEAD:main       # makes the repository there if it is m
 git fetch hop://box/myapp main           # then look at FETCH_HEAD
 ```
 
-For other files, use `hop exec`. It passes input and output through as bytes, and takes a
-program with arguments, not a line for a shell:
+For single files, use `hop copy`. A path on the machine is in the shared folder. Reading and
+listing work on a read-only machine too:
 
 ```sh
-hop exec box -- tee data/in.csv < in.csv > /dev/null
-hop exec box -- cat out/report.pdf > report.pdf
+hop copy in.csv box:data/                # the folder must be there
+hop copy box:out/report.pdf .
+hop copy box:app/config.yml -            # to look at it
+hop files box app                        # to list a folder
+```
+
+For folders without git, send them through `hop exec`. It passes input and output through as bytes, and
+takes a program with arguments, not a line for a shell:
+
+```sh
 tar -cz assets | hop exec --dir myapp box -- tar -xz
 ```
 
@@ -92,14 +100,15 @@ tar -cz assets | hop exec --dir myapp box -- tar -xz
 of this conversation, so tell it the goal, the files, how to check, and what to leave alone:
 
 ```sh
-job=$(hop agent -d --dir myapp --branch box claude "Fix the failing tests in src/auth. Check with npm test. Don't change the public API." 2>/dev/null)
+job=$(hop agent -d --dir myapp --branch box claude "Fix the failing tests in src/auth. Check with npm test. Don't change the public API.")
 hop logs -f box "$job"
-git fetch hop://box/myapp "hop/..."      # the name of the branch is in: hop jobs --json box
+hop jobs --json box                      # has the name of its branch, such as hop/6eb601e6440d
+git fetch hop://box/myapp hop/6eb601e6440d:fixed
 hop agent -d --continue "$job" box claude "Now add a test for it"
 ```
 
 `--branch` gives it a branch and a folder of its own, so use it whenever several agents, or you, work in the same
-repository. What it writes at the end is a claim. Look at the diff and run the tests
+repository. The repository must be there already (`git push hop://...`, see above). What it writes at the end is a claim. Look at the diff and run the tests
 before you tell the user that it is done.
 
 ## When hop says no
