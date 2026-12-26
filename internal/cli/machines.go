@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -110,7 +111,7 @@ func addCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Printf("Connected to %s. It stays connected; you never need this code again.\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp\nAdd to Codex:        codex mcp add hop -- hop mcp\n", n, n)
+			fmt.Printf("Connected to %s. It stays connected; you never need this code again.\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp && hop skill claude\nAdd to Codex:        codex mcp add hop -- hop mcp && hop skill codex\n", n, n)
 			return nil
 		}}
 	c.Flags().StringVar(&name, "name", "", "name for the machine here (default: asks, or takes that of the machine)")
@@ -118,11 +119,15 @@ func addCommand() *cobra.Command {
 }
 
 func listCommand() *cobra.Command {
-	return &cobra.Command{Use: "list", Short: "List your machines", Args: cobra.NoArgs,
+	var asJSON bool
+	c := &cobra.Command{Use: "list", Aliases: []string{"ls"}, Short: "List your machines", Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			list, err := client.MachineList()
 			if err != nil {
 				return err
+			}
+			if asJSON {
+				return printJSON(list)
 			}
 			if len(list) == 0 {
 				sayNoMachines()
@@ -133,6 +138,19 @@ func listCommand() *cobra.Command {
 			}
 			return w.Flush()
 		}}
+	jsonFlag(c, &asJSON)
+	return c
+}
+
+// jsonFlag is for agents and scripts, so that none has to read text for people.
+func jsonFlag(c *cobra.Command, on *bool) {
+	c.Flags().BoolVar(on, "json", false, "print JSON, for programs")
+}
+
+func printJSON(v any) error {
+	e := json.NewEncoder(os.Stdout)
+	e.SetIndent("", "  ")
+	return e.Encode(v)
 }
 
 // sayNoMachines goes to the error output, so that scripts still see an empty list.
@@ -141,21 +159,27 @@ func sayNoMachines() {
 }
 
 func infoCommand() *cobra.Command {
-	return &cobra.Command{Use: "info <machine>", Short: "Show how a machine is doing",
+	var asJSON bool
+	c := &cobra.Command{Use: "info <machine>", Short: "Show how a machine is doing",
 		Example: "  hop info box", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var i proto.Info
 			if err := client.AskMachine(cmd.Context(), args[0], proto.Request{Op: "info"}, &i); err != nil {
 				return err
 			}
+			if asJSON {
+				return printJSON(i)
+			}
 			fmt.Println(proto.Printable(i.String()))
 			return nil
 		}}
+	jsonFlag(c, &asJSON)
+	return c
 }
 
 func removeCommand() *cobra.Command {
 	var force bool
-	c := &cobra.Command{Use: "remove <machine>", Short: "Remove a machine and its access", Args: cobra.ExactArgs(1),
+	c := &cobra.Command{Use: "remove <machine>", Aliases: []string{"rm"}, Short: "Remove a machine and its access", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			err := client.RemoveMachine(cmd.Context(), args[0], force)
 			if err == nil {

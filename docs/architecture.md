@@ -100,6 +100,7 @@ user, so it gets a helper of its own, later.
       store/              files in ~/.hop
     e2e/                  tests of the whole program
     sdk/                  TypeScript, Go and Rust
+    skills/               what agents should know about hop; a part of the program
 
 What is higher in the list may use what is lower, never the other way around. The
 side of the agent (`client`, `api`, `mcpserver`) never uses the controlled side

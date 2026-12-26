@@ -260,7 +260,8 @@ func jobCommands() []*cobra.Command {
 			return err
 		}})
 
-	jobs := &cobra.Command{Use: "jobs [<machine>[,<machine>...]]", Short: "List jobs and how they ended, on all machines by default", Args: cobra.MaximumNArgs(1),
+	var asJSON bool
+	jobs := &cobra.Command{Use: "jobs [<machine>[,<machine>...]]", Aliases: []string{"ps"}, Short: "List jobs and how they ended, on all machines by default", Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			targets, err := chosenMachines(strings.Join(append(args, "all")[:1], ""))
 			if err != nil {
@@ -272,11 +273,19 @@ func jobCommands() []*cobra.Command {
 				each.Go(func() { found[i], problems[i] = client.ListSessions(cmd.Context(), t.Name) })
 			}
 			each.Wait()
-			if len(targets) == 0 {
+			if len(targets) == 0 && !asJSON {
 				sayNoMachines()
 			}
+			type job struct {
+				Machine string `json:"machine"`
+				proto.Record
+			}
+			list := []job{}
 			for i, t := range targets {
 				for _, r := range found[i] {
+					if list = append(list, job{t.Name, r}); asJSON {
+						continue
+					}
 					line := r.String()
 					if len(targets) > 1 {
 						line = t.Name + "  " + line
@@ -287,8 +296,12 @@ func jobCommands() []*cobra.Command {
 					problems[i] = fmt.Errorf("%s: %w", t.Name, problems[i])
 				}
 			}
+			if asJSON {
+				problems = append(problems, printJSON(list))
+			}
 			return errors.Join(problems...)
 		}}
+	jsonFlag(jobs, &asJSON)
 
 	var following bool
 	logs := &cobra.Command{Use: "logs <machine> <job>", Short: "Show the output of a job", Args: cobra.ExactArgs(2),

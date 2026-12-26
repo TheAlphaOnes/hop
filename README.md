@@ -76,9 +76,11 @@ hop run box "uname -a"
 ```sh
 claude mcp add --scope user hop -- hop mcp    # Claude Code
 codex mcp add hop -- hop mcp                  # Codex
+hop skill claude codex                        # teach them to use hop well
 ```
 
-Now ask it to *"run the tests on box"*.
+Now ask it to *"run the tests on box"*. The [skill](skills/hop/SKILL.md) works for other agents
+too: `hop skill` prints it, and `npx skills add TheAlphaOnes/hop` installs it.
 
 ### In a container
 
@@ -140,7 +142,7 @@ hop run box "npm test"            # wait for it
 hop run pi,mac "npm test"         # on several machines, or on "all"
 hop start box "make release"      # in the background; prints a job id
 hop logs -f box <job>             # watch it
-hop jobs                          # everything, on all machines
+hop jobs                          # everything, on all machines; --json for programs
 hop stop box <job>
 ```
 

@@ -289,7 +289,7 @@ func connect(ctx context.Context, l *lines, text string) error {
 	return offerAgents(ctx, l)
 }
 
-// offerAgents gives hop to the agents that are installed here, if the user wants.
+// offerAgents gives the tools and the skill of hop to the agents that are installed here, if the user wants.
 func offerAgents(ctx context.Context, l *lines) error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -304,14 +304,25 @@ func offerAgents(ctx context.Context, l *lines) error {
 		{"Codex", "codex", []string{"mcp", "add", "hop", "--", exe, "mcp"}},
 	} {
 		program, err := exec.LookPath(a.program)
-		if err != nil || exec.CommandContext(ctx, program, "mcp", "get", "hop").Run() == nil {
-			found = found || err == nil
+		if err != nil {
 			continue
 		}
 		found = true
+		hasTools := exec.CommandContext(ctx, program, "mcp", "get", "hop").Run() == nil
+		if hasTools && hasSkill(a.program) {
+			fmt.Printf("%s can use your machines.\n", a.name)
+			continue
+		}
 		if yes, err := l.yes("Let " + a.name + " use your machines?"); err != nil {
 			return err
 		} else if !yes {
+			continue
+		}
+		if _, err := installSkill(a.program); err != nil {
+			return err
+		}
+		if hasTools {
+			fmt.Printf("%s has the new skill from its next start.\n", a.name)
 			continue
 		}
 		if out, err := exec.CommandContext(ctx, program, a.add...).CombinedOutput(); err != nil {
@@ -321,7 +332,7 @@ func offerAgents(ctx context.Context, l *lines) error {
 		fmt.Printf("%s has it from its next start.\n", a.name)
 	}
 	if !found {
-		fmt.Println("For an agent with MCP, the command is: hop mcp")
+		fmt.Println("For an agent with MCP, the command is `hop mcp`. `hop skill` prints how to use hop.")
 	}
 	return nil
 }

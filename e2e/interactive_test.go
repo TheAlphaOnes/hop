@@ -125,13 +125,18 @@ func TestBothSidesByQuestions(t *testing.T) {
 		t.Fatalf("claude got %q", b)
 	}
 
+	if b, _ := os.ReadFile(filepath.Join(r.dir, "person", ".claude", "skills", "hop", "SKILL.md")); !strings.HasPrefix(string(b), "---\nname: hop\n") {
+		t.Fatalf("claude got no skill: %q", b)
+	}
+
 	// The owner looks again, and takes the access away.
 	if out, err := r.terminal(r.target,
 		"1 with access, 0 running", "this\r",
 		"full: everything", "1\r",
 		"Leave it as it is", "5\r",
 		"nobody", "back\r",
-		"What is this computer?", "\x04").CombinedOutput(); err != nil {
+		"What is this computer?", "",
+		"[1] > ", "\x04").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	r.fails("doesn't accept", r.agent, "info", "work")

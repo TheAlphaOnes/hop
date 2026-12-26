@@ -98,6 +98,7 @@ A server that is all for agents: hop share --direct --mode full`, Version: proto
 	add("work", jobCommands()...)
 	add("work", shellCommand(), agentCommand(), gitCommand())
 
+	add("program", skillCommand())
 	add("program", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return mcpserver.Serve(cmd.Context()) }})
 	add("program", &cobra.Command{Use: "api", Short: "Serve one request to a program (the SDKs start this)", Args: cobra.NoArgs,
