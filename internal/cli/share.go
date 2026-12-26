@@ -38,8 +38,9 @@ func shareCommand() *cobra.Command {
 			if code.Via == keys.Direct {
 				way = "direct, without SSH"
 			}
-			fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n\n", code.Address, code.Port, way, s.Mode, s.Workspace)
-			fmt.Printf("Paste this on your agent's computer. It works once, for %d minutes, so keep it private:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
+			fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n", code.Address, code.Port, way, s.Mode, s.Workspace)
+			tellBuiltin()
+			fmt.Printf("\nPaste this on your agent's computer. It works once, for %d minutes, so keep it private:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
 			if code.Via == keys.Direct {
 				fmt.Println("hop listens in the background now, until `hop serve --stop`.")
 				tellAutostart(machine.Autostart(o.Listen))

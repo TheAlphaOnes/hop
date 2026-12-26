@@ -90,6 +90,9 @@ func Build(s Spec) (*exec.Cmd, error) {
 		}
 	}
 	if runtime.GOOS == "linux" {
+		if bubblewrapReady() != nil {
+			return builtin(s, env)
+		}
 		return bubblewrap(s, env)
 	}
 	tmp := filepath.Join(store.SessionPath(s.ID), "tmp")

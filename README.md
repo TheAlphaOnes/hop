@@ -18,8 +18,10 @@ approvals and a log.
 
 ## Start
 
-Put `hop` on both computers. On Linux, the sandbox of the machine to control also
-needs bubblewrap (`sudo apt install bubblewrap`). hop tells you what is missing.
+Put `hop` on both computers. On Linux, install bubblewrap too on the machine to
+control (`sudo apt install bubblewrap`). Without it, hop uses a sandbox of its own that
+[fewer programs like](docs/security.md#linux-without-bubblewrap). Ubuntu allows neither
+until you add a rule; hop tells you which.
 
     hop share --direct   # on the machine to control; prints a code
     hop add hop_...      # on the computer with your agent

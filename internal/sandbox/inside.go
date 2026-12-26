@@ -17,19 +17,10 @@ func RunInside(args []string) error {
 		if err != nil {
 			return err
 		}
-		for {
-			c, err := l.Accept()
-			if err != nil {
-				return err
-			}
-			go func() {
-				defer c.Close()
-				if out, err := net.Dial("unix", insideDoor); err == nil {
-					defer out.Close()
-					splice(c, c, out)
-				}
-			}()
-		}
+		return forward(l, insideDoor)
+	}
+	if len(args) > 2 && args[0] == "--init" {
+		return runInit(args[1], args[2:])
 	}
 	if len(args) == 0 {
 		return errors.New("there is no command")
@@ -49,20 +40,43 @@ func RunInside(args []string) error {
 	if err := server.Start(); err != nil {
 		return err
 	}
-	addr := l.Addr().String()
-	put := func(list []string) []string {
-		out := make([]string, len(list))
-		for i, s := range list {
-			out[i] = strings.ReplaceAll(s, ProxyLater, addr)
-		}
-		return out
+	args = putProxy(args, l.Addr().String())
+	program, err := findProgram(args[0])
+	if err != nil {
+		return err
 	}
-	args = put(args)
-	program := args[0]
-	if !strings.Contains(program, "/") {
-		if program, err = exec.LookPath(program); err != nil {
+	return syscall.Exec(program, args, putProxy(os.Environ(), l.Addr().String()))
+}
+
+// forward brings each connection to the proxy, which listens at a socket.
+func forward(l net.Listener, door string) error {
+	for {
+		c, err := l.Accept()
+		if err != nil {
 			return err
 		}
+		go func() {
+			defer c.Close()
+			if out, err := net.Dial("unix", door); err == nil {
+				defer out.Close()
+				splice(c, c, out)
+			}
+		}()
 	}
-	return syscall.Exec(program, args, put(os.Environ()))
+}
+
+// putProxy fills in the address of the proxy, once it is known.
+func putProxy(list []string, addr string) []string {
+	out := make([]string, len(list))
+	for i, s := range list {
+		out[i] = strings.ReplaceAll(s, ProxyLater, addr)
+	}
+	return out
+}
+
+func findProgram(name string) (string, error) {
+	if strings.Contains(name, "/") {
+		return name, nil
+	}
+	return exec.LookPath(name)
 }

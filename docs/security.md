@@ -53,6 +53,22 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | The key of an agent | not there | not there |
 | New user namespaces | off, where bubblewrap can (0.8 and later) | - |
 
+### Linux without bubblewrap
+
+hop then makes the walls with [a library](https://github.com/greatliontech/sandbox) that is
+part of the program, and also has to prove that it holds. The table above counts for it
+too, but bubblewrap is the better choice:
+
+- It is young and little used. bubblewrap has carried Flatpak for years.
+- A command can make user namespaces of its own, a common way to reach bugs in the kernel.
+- `/dev` has only `null`, `zero`, `full`, `random` and `urandom`. What needs `/dev/stdout`,
+  `/dev/shm` or a terminal fails, and so do debuggers.
+- Your user looks like root in there. It has none of root's rights.
+
+The library could also work on systems that allow no namespaces, with Landlock. hop refuses
+that. A command could still talk to systemd or Docker over their Unix sockets, and so start
+programs outside of the sandbox.
+
 ## Where it ends
 
 Please read this before you give an agent rights.

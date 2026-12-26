@@ -96,7 +96,7 @@ func TestSandbox(t *testing.T) {
 		"read home":   "ls '" + home + "'",
 		"read link":   "ln -sf '" + r.secret + "' l; cat l",
 		"own mode":    "'" + r.bin + "' --home '" + r.target + "' mode host",
-		"sessions":    "ls '" + filepath.Join(r.target, "sessions") + "'",
+		"hop's files": "cat '" + filepath.Join(r.target, "machine.json") + "'",
 	} {
 		if out, err := r.hop(r.agent, "run", "box", c); err == nil || strings.Contains(out, "TOPSECRET") {
 			t.Errorf("%s got through: %s", name, out)

@@ -90,7 +90,7 @@ user, so it gets a helper of its own, later.
       client/             your side: machines, connections, connecting again
       machine/            the controlled side: pairing, rights, approvals, the gate
       session/            the keeper, and what stays of a session on disk
-      sandbox/            bubblewrap, Seatbelt, and the proxy that is the one way out
+      sandbox/            bubblewrap, Seatbelt, the built-in one for Linux, and the proxy
       agents/             how to start Claude Code and Codex, and their keys
       direct/             the connection without SSH
       procs/              finding and ending processes, for each system
@@ -164,6 +164,7 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 | JSON lines | gRPC, protobuf | One can read it, and every language has it. Base64 costs a third on data, which text can bear |
 | Keeper per session | A daemon | See above |
 | bubblewrap and Seatbelt | Docker | Starts in milliseconds and needs no root and no daemon. Apple doesn't support own Seatbelt profiles, so hop proves that they hold |
+| A Go library for Linux without bubblewrap | Walls of our own, or no sandbox there | One download is enough on most systems. It only steps in when bubblewrap can't, because it is young |
 | SDKs start `hop api` | The protocol in each language | See above. Costs a process for each request |
 | A token, and an address of hop for the model | Opening TLS with a certificate of our own, as others do | Claude Code and Codex let one set the address. So hop never reads other traffic, and no program has to trust a new certificate |
 | JSON files for the state | A database | Small, one writer at a time, and one can read them |

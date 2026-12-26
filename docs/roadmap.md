@@ -16,7 +16,8 @@ what a remote agent needs comes first.
   and going on with an earlier talk
 - Logins that the agent can use and not see
 - Network by name
-- Without SSH: `hop share --direct`. Settings with `hop config`
+- Without SSH: `hop share --direct`, also after a restart. Settings with `hop config`
+- A built-in sandbox for Linux without bubblewrap
 
 ## Next
 

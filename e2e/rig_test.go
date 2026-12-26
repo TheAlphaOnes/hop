@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -162,7 +163,14 @@ func newRigVia(t *testing.T, direct bool) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(r.bin, data, 0o755)
+	// While it is open for writing, a process that another test starts would get
+	// it too, and nobody could run it: "text file busy".
+	syscall.ForkLock.RLock()
+	err = os.WriteFile(r.bin, data, 0o755)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 	os.WriteFile(r.secret, []byte("TOPSECRET"), 0o600)
 	os.WriteFile(r.authorized, []byte("# my own line\n"), 0o600)
 	if !direct {
@@ -210,6 +218,9 @@ func pairedVia(t *testing.T, direct bool) *rig {
 			t.Fatal(err)
 		}
 		t.Skip(err)
+	}
+	if want := os.Getenv("HOP_TEST_SANDBOX"); want == sandbox.Builtin && sandbox.Kind() != want {
+		t.Fatalf("the sandbox is %s", sandbox.Kind())
 	}
 	r := newRigVia(t, direct)
 	r.ok(r.agent, "add", r.share())

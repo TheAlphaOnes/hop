@@ -43,6 +43,11 @@ func bubblewrap(s Spec, env map[string]string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
+// systemPaths is what a Linux sandbox sees of the system, if it is there.
+var systemPaths = []string{"/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/opt",
+	"/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/localtime",
+	"/etc/passwd", "/etc/group", "/etc/nsswitch.conf", "/etc/hosts", "/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/crypto-policies"}
+
 func bwrapOptions(s Spec, env map[string]string, lockUserns bool) []string {
 	a := []string{"--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--hostname", "sandbox"}
 	if lockUserns {
@@ -51,10 +56,7 @@ func bwrapOptions(s Spec, env map[string]string, lockUserns bool) []string {
 	for name, value := range env {
 		a = append(a, "--setenv", name, value)
 	}
-	a = append(a, "--ro-bind", "/usr", "/usr")
-	for _, p := range []string{"/bin", "/sbin", "/lib", "/lib32", "/lib64", "/opt",
-		"/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/localtime",
-		"/etc/passwd", "/etc/group", "/etc/nsswitch.conf", "/etc/hosts", "/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/crypto-policies"} {
+	for _, p := range systemPaths {
 		a = append(a, "--ro-bind-try", p, p)
 	}
 	if s.Network {

@@ -50,6 +50,31 @@ jobs:
         env:
           HOP_TEST_AUTOSTART: 1
 
+  # What a Linux does that has no bubblewrap, and no AppArmor rule against namespaces.
+  built-in-sandbox:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Take bubblewrap away
+        run: |
+          if command -v bwrap; then sudo rm "$(command -v bwrap)"; fi
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo install -d -o "$USER" /srv/t # not in /tmp and not at home, which the tests look at
+      - run: TMPDIR=/srv/t go test -count=1 ./...
+        env:
+          HOP_TEST_SANDBOX: built-in
+          HOP_TEST_VIA: direct
+
   vulnerabilities:
     runs-on: ubuntu-latest
     timeout-minutes: 10

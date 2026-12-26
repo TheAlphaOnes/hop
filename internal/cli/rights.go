@@ -9,6 +9,7 @@ import (
 
 	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/sandbox"
 )
 
 // tellOwn names the computers that a change for all did not reach.
@@ -43,6 +44,13 @@ func afterChange(peer string, less, stay bool) error {
 	return machine.StopAll(peer)
 }
 
+// tellBuiltin says that there is a better sandbox to have.
+func tellBuiltin() {
+	if sandbox.Kind() == sandbox.Builtin && sandbox.Ready() == nil {
+		fmt.Println("sandbox: the built-in one. Install bubblewrap for the better one; some programs need it")
+	}
+}
+
 func modeCommand() *cobra.Command {
 	var network, stay bool
 	var peer string
@@ -75,6 +83,7 @@ func modeCommand() *cobra.Command {
 			}
 			fmt.Printf("mode: %s\nshared folder: %s\nlimits: %d sessions, %s and %d MB of output for each\n", g, s.Workspace,
 				g.Limits.MaxSessions(), g.Limits.MaxTime(), g.Limits.MaxOutput()>>20)
+			tellBuiltin()
 			return afterChange(peer, less, stay)
 		}}
 	forPeer(c, &peer)

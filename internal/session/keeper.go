@@ -146,7 +146,10 @@ func (k *keeper) start() error {
 	if err != nil {
 		return err
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Setsid = true
 	procs.DieTogether(cmd.SysProcAttr)
 	var theirs []*os.File
 	defer func() {

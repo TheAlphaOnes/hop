@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"golang.org/x/sys/unix"
 
@@ -19,24 +20,11 @@ import (
 func Ready() error {
 	switch runtime.GOOS {
 	case "linux":
-		path, err := exec.LookPath("bwrap")
-		if err != nil {
-			return errors.New("the sandbox needs bubblewrap; install it with your package manager, such as: sudo apt install bubblewrap")
-		}
-		if st, err := os.Stat(path); err != nil || st.Mode()&os.ModeSetuid != 0 {
-			return fmt.Errorf("%s runs as root (setuid), which had security holes; install the normal bubblewrap", path)
-		}
-		out, err := exec.Command("bwrap", "--unshare-all", "--ro-bind", "/", "/", "true").CombinedOutput()
-		if err == nil {
+		err := bubblewrapReady()
+		if err == nil || builtinReady() == nil {
 			return nil
 		}
-		if b, _ := os.ReadFile("/proc/sys/kernel/apparmor_restrict_unprivileged_userns"); strings.TrimSpace(string(b)) == "1" {
-			return errors.New(`Ubuntu blocks bubblewrap until it has an AppArmor profile. Run:
-  sudo apt install apparmor-profiles
-  sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
-  sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict`)
-		}
-		return fmt.Errorf("bubblewrap doesn't work on this machine: %s", strings.TrimSpace(string(out)))
+		return err // bubblewrap is the better one to repair
 	case "darwin":
 		if _, err := os.Stat("/usr/bin/sandbox-exec"); err != nil {
 			return errors.New("this Mac has no sandbox-exec")
@@ -44,6 +32,47 @@ func Ready() error {
 		return nil
 	}
 	return errors.New("there is no sandbox for " + runtime.GOOS + " yet")
+}
+
+// Builtin is the Kind of a Linux without bubblewrap.
+const Builtin = "built-in"
+
+// Kind names the sandbox that this machine uses, if it has one.
+func Kind() string {
+	switch {
+	case runtime.GOOS != "linux":
+		return "Seatbelt"
+	case bubblewrapReady() == nil:
+		return "bubblewrap"
+	}
+	return Builtin
+}
+
+// bubblewrapReady says why bubblewrap can't be used.
+var bubblewrapReady = sync.OnceValue(func() error {
+	path, err := exec.LookPath("bwrap")
+	if err != nil {
+		return errors.New("the sandbox needs bubblewrap; install it with your package manager, such as: sudo apt install bubblewrap")
+	}
+	if st, err := os.Stat(path); err != nil || st.Mode()&os.ModeSetuid != 0 {
+		return fmt.Errorf("%s runs as root (setuid), which had security holes; install the normal bubblewrap", path)
+	}
+	out, err := exec.Command("bwrap", "--unshare-all", "--ro-bind", "/", "/", "true").CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if ubuntuBlocks() {
+		return errors.New(`Ubuntu blocks bubblewrap until it has an AppArmor profile. Run:
+  sudo apt install apparmor-profiles
+  sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+  sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict`)
+	}
+	return fmt.Errorf("bubblewrap doesn't work on this machine: %s", strings.TrimSpace(string(out)))
+})
+
+func ubuntuBlocks() bool {
+	b, _ := os.ReadFile("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+	return strings.TrimSpace(string(b)) == "1"
 }
 
 // Prove tries to break out. Apple doesn't promise that sandbox-exec goes
@@ -57,7 +86,7 @@ func Prove() error {
 	if err := unix.Uname(&u); err != nil {
 		return err
 	}
-	key := proto.Hop + " " + unix.ByteSliceToString(u.Release[:]) + " " + unix.ByteSliceToString(u.Version[:])
+	key := proto.Hop + " " + Kind() + " " + unix.ByteSliceToString(u.Release[:]) + " " + unix.ByteSliceToString(u.Version[:])
 	proof := filepath.Join(store.Home, "sandbox-proof")
 	if b, err := os.ReadFile(proof); err == nil && string(b) == key {
 		return nil

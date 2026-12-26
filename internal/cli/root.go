@@ -28,8 +28,13 @@ func (e exitCode) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
 
 // Main runs the command line, and ends the program when something fails.
 func Main() {
-	if len(os.Args) > 1 && os.Args[1] == "inside" { // before hop makes its folder
-		err := sandbox.RunInside(os.Args[2:])
+	if len(os.Args) > 1 && (os.Args[1] == "inside" || os.Args[1] == "wall") { // before hop makes its folder
+		var err error
+		if os.Args[1] == "wall" {
+			err = sandbox.RunWall()
+		} else {
+			err = sandbox.RunInside(os.Args[2:])
+		}
 		fmt.Fprintln(os.Stderr, "hop:", err)
 		os.Exit(127)
 	}
