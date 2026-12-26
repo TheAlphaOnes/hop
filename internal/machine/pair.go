@@ -2,7 +2,6 @@ package machine
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -62,7 +61,7 @@ func Revoke(id string) error {
 	keys := ""
 	err := updateState(func(s *State) error {
 		if _, ok := s.Peers[id]; !ok {
-			return fmt.Errorf("there is no paired computer %q", id)
+			return noPeer(id)
 		}
 		if s.Peers[id].Key == "" {
 			keys = s.AuthorizedKeys

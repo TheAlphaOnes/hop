@@ -57,7 +57,12 @@ func strength(mode string) int { return slices.Index([]string{ModeRead, ModeSand
 
 // ChangeRights changes the rights of one computer, or those of all if peer is
 // empty. It says whether rights were taken away: then what runs has to stop.
+// Without a change it only looks, so that the computer gets no rights of its own.
 func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
+	if c == (Change{}) {
+		g, err = rightsOf(peer)
+		return g, false, err
+	}
 	if c.Mode != nil {
 		switch *c.Mode {
 		case ModeRead:
@@ -93,6 +98,24 @@ func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
 		}
 	})
 	return g, less, err
+}
+
+func rightsOf(peer string) (Grant, error) {
+	s, err := LoadState()
+	if err != nil {
+		return Grant{}, err
+	}
+	if peer == "" {
+		return s.Grant, nil
+	}
+	if _, ok := s.Peers[peer]; !ok {
+		return Grant{}, noPeer(peer)
+	}
+	return s.GrantOf(peer), nil
+}
+
+func noPeer(id string) error {
+	return fmt.Errorf("there is no paired computer %q; see `hop peers`", id)
 }
 
 // AllowFolders lets the sandbox read folders with programs.
@@ -158,7 +181,7 @@ func changeGrant(peer string, change func(*Grant) error, others func(*Grant)) (G
 		}
 		p, ok := s.Peers[peer]
 		if !ok {
-			return fmt.Errorf("there is no paired computer %q; see `hop peers`", peer)
+			return noPeer(peer)
 		}
 		g = s.GrantOf(peer)
 		if err := change(&g); err != nil {

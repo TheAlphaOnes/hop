@@ -269,6 +269,14 @@ func TestReviewFindings(t *testing.T) {
 	r.fails("there is no folder", r.agent, "run", "--dir", r.target, "box", "id")
 	r.fails("there is no folder", r.agent, "run", "--dir", r.target+"x", "box", "id")
 
+	// Only to look gives a computer no rights of its own.
+	r.ok(r.target, "mode", "--for", id)
+	r.ok(r.target, "network", "--for", id)
+	r.fails("no paired computer", r.target, "mode", "--for", "nobody")
+	if out := r.ok(r.target, "network"); strings.Contains(out, "rights of its own") {
+		t.Fatal(out)
+	}
+
 	// To take rights away means from everybody.
 	r.ok(r.target, "network", "--for", id, "example.com")
 	if out := r.ok(r.target, "network", "example.org"); !strings.Contains(out, "rights of its own") {
