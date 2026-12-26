@@ -103,7 +103,8 @@ user, so it gets a helper of its own, later.
 
 What is higher in the list may use what is lower, never the other way around. The
 side of the agent (`client`, `api`, `mcpserver`) never uses the controlled side
-(`machine`, `session`, `sandbox`). `internal/structure_test.go` checks both.
+(`machine`, `session`, `sandbox`). `internal/structure_test.go` checks both. So Windows
+gets only the first side: `cli/controlled.go` has the commands of the other one.
 
 ## One primitive: the session
 

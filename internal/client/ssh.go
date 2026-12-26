@@ -3,11 +3,12 @@ package client
 import (
 	"bufio"
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/TheAlphaOnes/hop/internal/keys"
@@ -36,7 +37,11 @@ func (t *tailBuffer) String() string {
 	return strings.TrimSpace(proto.Printable(strings.ToValidUTF8(string(t.b), "?")))
 }
 
-func sshConfigQuote(p string) string { return `"` + strings.ReplaceAll(p, "%", "%%") + `"` }
+// sshConfigQuote also turns the slashes of Windows around, because ssh reads a
+// backslash as the start of something else.
+func sshConfigQuote(p string) string {
+	return `"` + strings.ReplaceAll(filepath.ToSlash(p), "%", "%%") + `"`
+}
 
 func dial(ctx context.Context, t Target, req proto.Request) (*link, error) {
 	if t.Via == keys.Direct {
@@ -48,7 +53,7 @@ func dial(ctx context.Context, t Target, req proto.Request) (*link, error) {
 		"-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "CertificateFile=none", "-o", "BatchMode=yes",
 		"-o", "PreferredAuthentications=publickey", "-o", "GSSAPIAuthentication=no",
 		"-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlias=hop-"+t.Name, "-o", "HostKeyAlgorithms=ssh-ed25519",
-		"-o", "UserKnownHostsFile="+sshConfigQuote(t.hostFile), "-o", "GlobalKnownHostsFile=/dev/null", "-o", "UpdateHostKeys=no", "-o", "VerifyHostKeyDNS=no",
+		"-o", "UserKnownHostsFile="+sshConfigQuote(t.hostFile), "-o", "GlobalKnownHostsFile="+os.DevNull, "-o", "UpdateHostKeys=no", "-o", "VerifyHostKeyDNS=no",
 		"-o", "ControlMaster=no", "-o", "ControlPath=none", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no",
 		"-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
 		// The gate starts whatever stands here. But ssh may also try the user's
@@ -66,7 +71,7 @@ func dial(ctx context.Context, t Target, req proto.Request) (*link, error) {
 	l.cmd.Stderr = &l.errors
 	// Ctrl+C in a terminal goes to all programs of the group. It must reach the
 	// command on the machine, and not end the connection to it.
-	l.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	l.cmd.SysProcAttr = ownGroup()
 	l.cmd.WaitDelay = time.Second
 	if err := l.cmd.Start(); err != nil {
 		return nil, proto.NewProblem(proto.Unavailable, "can't start ssh: %v", err)

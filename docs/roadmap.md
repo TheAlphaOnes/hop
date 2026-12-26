@@ -18,6 +18,7 @@ what a remote agent needs comes first.
 - Network by name
 - Without SSH: `hop share --direct`, also after a restart. Settings with `hop config`
 - A built-in sandbox for Linux without bubblewrap
+- Windows for the computer with your agent
 
 ## Next
 
@@ -54,7 +55,8 @@ what a remote agent needs comes first.
 
 ## Later
 
-17. **Windows**, first with WSL2
+17. **Windows as the machine to control.** The library of the Linux sandbox can do it,
+    but with it programs could not open `NUL`, which breaks most shells
 18. **Screen control**, through cua-driver, off by default, with a stop key
 
 ## Not planned

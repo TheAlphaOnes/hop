@@ -13,7 +13,7 @@ approvals and a log.
   [TypeScript](sdk/typescript), [Go](sdk/go) and [Rust](sdk/rust).
 - **No cloud and no account.** One program, over Tailscale, an IP or a domain.
 
-> Early version. Tested on macOS and Linux. Read
+> Early version. Tested on macOS and Linux, and on Windows for your side. Read
 > [where its security ends](docs/security.md#where-it-ends) before you use it.
 
 ## Start
@@ -27,6 +27,14 @@ until you add a rule; hop tells you which.
     hop add hop_...      # on the computer with your agent
     hop run box "uname -a"
     claude mcp add --scope user hop -- hop mcp
+
+### Windows
+
+`hop.exe` is for the computer with your agent: all commands, MCP and git work there. It
+can't be controlled itself yet, because there is no sandbox that holds. Use WSL 2 for that:
+install the Linux `hop` in it and run `hop share --direct`. Agents then work in that Linux.
+Other computers have to reach WSL, such as with Tailscale in it. After a restart of
+Windows, open WSL once, because nothing in it runs before that.
 
 ### Two ways to connect
 
@@ -124,7 +132,6 @@ Only the owner sets them, on the machine itself.
 - Don't move the `hop` program after pairing over SSH, which starts it by its full path.
 - With `--direct` on a Mac, the firewall may ask whether hop may accept connections.
 - Turn off Tailscale SSH on the machine. It skips the limits of the key.
-- Windows is not supported yet.
 
 ## More
 

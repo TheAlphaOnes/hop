@@ -12,7 +12,6 @@ import (
 
 	"github.com/TheAlphaOnes/hop/internal/client"
 	"github.com/TheAlphaOnes/hop/internal/keys"
-	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
@@ -23,11 +22,10 @@ func addressCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			address, port := args[1], 0
 			if h, p, err := net.SplitHostPort(address); err == nil {
-				if err := machine.Between(1, 65535)(p); err != nil {
-					return err
+				if port, err = strconv.Atoi(p); err != nil || port < 1 || port > 65535 {
+					return fmt.Errorf("bad port %q", p)
 				}
 				address = h
-				port, _ = strconv.Atoi(p)
 			}
 			if !keys.AddrRe.MatchString(address) {
 				return fmt.Errorf("bad address %q", address)

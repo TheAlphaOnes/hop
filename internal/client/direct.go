@@ -9,7 +9,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/TheAlphaOnes/hop/internal/direct"
 	"github.com/TheAlphaOnes/hop/internal/keys"
@@ -61,7 +60,7 @@ func directProblem(name string, err error) *proto.Problem {
 		return proto.NewProblem(proto.WrongHost, "can't talk to %s: it has another key than when you paired it. If the machine was not set up again, somebody may be in between", name)
 	case errors.As(err, &remote) && remote.Op == "remote error":
 		return proto.NewProblem(proto.NoAccess, "can't talk to %s: it doesn't accept this computer any more", name)
-	case errors.Is(err, syscall.ECONNREFUSED):
+	case errors.Is(err, errRefused):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there; run `hop serve` on it", name)
 	}
 	return proto.NewProblem(proto.Unreachable, "can't talk to %s: %v", name, err)

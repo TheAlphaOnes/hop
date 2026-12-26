@@ -9,16 +9,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
 
 	"github.com/TheAlphaOnes/hop/internal/api"
-	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/mcpserver"
 	"github.com/TheAlphaOnes/hop/internal/proto"
-	"github.com/TheAlphaOnes/hop/internal/sandbox"
-	"github.com/TheAlphaOnes/hop/internal/session"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
@@ -28,18 +26,9 @@ func (e exitCode) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
 
 // Main runs the command line, and ends the program when something fails.
 func Main() {
-	if len(os.Args) > 1 && (os.Args[1] == "inside" || os.Args[1] == "wall") { // before hop makes its folder
-		var err error
-		if os.Args[1] == "wall" {
-			err = sandbox.RunWall()
-		} else {
-			err = sandbox.RunInside(os.Args[2:])
-		}
-		fmt.Fprintln(os.Stderr, "hop:", err)
-		os.Exit(127)
-	}
+	runInSandbox()
 	root := rootCommand()
-	if filepath.Base(os.Args[0]) == gitHelper { // git gives a name and an address
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == gitHelper { // git gives a name and an address
 		root.SetArgs(append([]string{"git-remote"}, os.Args[1:]...))
 	}
 	err := root.Execute()
@@ -88,11 +77,9 @@ func rootCommand() *cobra.Command {
 			root.AddCommand(c)
 		}
 	}
-	add("machine", shareCommand(), modeCommand(), allowCommand(), disallowCommand(), loginCommand(), logoutCommand(), networkCommand(), serveCommand())
-	add("machine", ownerCommands()...)
+	add("machine", machineCommands()...)
 	add("agent", addCommand(), listCommand(), addressCommand(), infoCommand(), removeCommand(), agentCommand(), gitCommand())
 	add("agent", jobCommands()...)
-	root.AddCommand(configCommand())
 
 	add("agent", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return mcpserver.Serve(cmd.Context()) }})
@@ -102,20 +89,8 @@ func rootCommand() *cobra.Command {
 			return nil
 		}})
 
-	var pairID, peerID string
-	g := &cobra.Command{Use: "gate", Hidden: true, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
-		if (pairID == "") == (peerID == "") {
-			return errors.New("SSH starts this by itself")
-		}
-		machine.RunGate(pairID, peerID, os.Stdin, os.Stdout)
-		return nil
-	}}
-	g.Flags().StringVar(&pairID, "pair", "", "")
-	g.Flags().StringVar(&peerID, "peer", "", "")
-	root.AddCommand(g)
+	root.AddCommand(otherMachineCommands()...)
 	root.AddCommand(&cobra.Command{Use: "git-remote", Hidden: true, Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error { return serveGit(args[1]) }})
-	root.AddCommand(&cobra.Command{Use: "keeper", Hidden: true, Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error { return session.RunKeeper(args[0], os.Stdin) }})
 	return root
 }

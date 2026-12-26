@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -77,7 +78,18 @@ func gitCommand() *cobra.Command {
 				return err
 			}
 			link := filepath.Join(filepath.Dir(exe), gitHelper)
-			if err := os.Symlink(exe, link); err != nil && !errors.Is(err, os.ErrExist) {
+			if runtime.GOOS == "windows" {
+				// Links to a name need special rights there. This one is to the
+				// file, so it is made again after an update of hop.
+				link += ".exe"
+				if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+				err = os.Link(exe, link)
+			} else {
+				err = os.Symlink(exe, link)
+			}
+			if err != nil && !errors.Is(err, os.ErrExist) {
 				return err
 			}
 			if _, err := exec.LookPath(gitHelper); err != nil {
