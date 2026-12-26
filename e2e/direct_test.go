@@ -62,7 +62,7 @@ func TestDirect(t *testing.T) {
 		refused(t, path)
 	})
 	t.Run("no certificate", func(t *testing.T) {
-		c, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{direct.DirectProto}})
+		c, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"hop/1"}})
 		if err != nil {
 			return
 		}
@@ -73,7 +73,7 @@ func TestDirect(t *testing.T) {
 		}
 	})
 	t.Run("old TLS", func(t *testing.T) {
-		c, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{direct.DirectProto}, MaxVersion: tls.VersionTLS12})
+		c, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"hop/1"}, MaxVersion: tls.VersionTLS12})
 		if err == nil {
 			c.Close()
 			t.Fatal("TLS 1.2 works")

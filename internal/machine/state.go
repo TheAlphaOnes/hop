@@ -9,12 +9,6 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
-func (l Limits) MaxSessions() int { return or(l.Sessions, 16) }
-
-func (l Limits) MaxTime() time.Duration { return time.Duration(or(l.Hours, 24)) * time.Hour }
-
-func (l Limits) MaxOutput() int64 { return int64(or(l.OutputMB, 256)) << 20 }
-
 type Peer struct {
 	Name  string    `json:"name"`
 	Added time.Time `json:"added"`

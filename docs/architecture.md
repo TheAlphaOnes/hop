@@ -74,6 +74,31 @@ session is then marked as lost. That is honest, because the process is gone too.
 Screen control is the exception. It has to live in the desktop session of the
 user, so it gets a helper of its own, later.
 
+## Where the code is
+
+    main.go               starts internal/cli, nothing else
+    internal/
+      cli/                the commands, and what people see
+      api/                the way in for the SDKs (hop api)
+      mcpserver/          the way in for agents (hop mcp)
+      client/             your side: machines, connections, connecting again
+      machine/            the controlled side: pairing, rights, approvals, the gate
+      session/            the keeper, and what stays of a session on disk
+      sandbox/            bubblewrap, Seatbelt, and the proxy that is the one way out
+      agents/             how to start Claude Code and Codex, and their keys
+      direct/             the connection without SSH
+      procs/              finding and ending processes, for each system
+      audit/              the log
+      keys/               keys and pairing codes
+      proto/              what both sides say to each other
+      store/              files in ~/.hop
+    e2e/                  tests of the whole program
+    sdk/                  TypeScript, Go and Rust
+
+What is higher in the list may use what is lower, never the other way around. The
+side of the agent (`client`, `api`, `mcpserver`) never uses the controlled side
+(`machine`, `session`, `sandbox`). `internal/structure_test.go` checks both.
+
 ## One primitive: the session
 
 A session is a command with its input, its output on disk, limits and an end.

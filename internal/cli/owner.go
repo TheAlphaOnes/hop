@@ -10,13 +10,16 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"text/tabwriter"
 	"time"
 
+	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
 	"github.com/TheAlphaOnes/hop/internal/audit"
 	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/session"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
@@ -85,4 +88,49 @@ func showLog() error {
 		}
 		fmt.Printf("%s  %q  %q  %s  %q\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Peer, e.Op, strconv.QuoteToGraphic(e.Detail), e.Outcome)
 	}
+}
+
+// ownerCommands are the small ones for who came in, and what runs.
+func ownerCommands() []*cobra.Command {
+	return []*cobra.Command{
+		{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error { return showPeers() }},
+		{Use: "revoke <id>", Short: "Take access away from a computer", Args: cobra.ExactArgs(1),
+			RunE: func(_ *cobra.Command, args []string) error { return machine.Revoke(args[0]) }},
+		{Use: "kill [id]", Short: "Stop what agents run here now: everything, or one job", Args: cobra.MaximumNArgs(1),
+			RunE: func(_ *cobra.Command, args []string) error {
+				if len(args) == 1 {
+					return session.Stop(args[0])
+				}
+				return machine.StopAll("")
+			}},
+		{Use: "running", Short: "Show what agents run here now", Args: cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error { return showRunning() }},
+		{Use: "approve [id]", Short: "Show waiting commands, or approve one", Args: cobra.MaximumNArgs(1),
+			RunE: func(_ *cobra.Command, args []string) error { return approve(args) }},
+		{Use: "log", Short: "Show what agents did here", Args: cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error { return showLog() }},
+	}
+}
+
+func showPeers() error {
+	s, err := machine.LoadState()
+	if err != nil {
+		return err
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for id, p := range s.Peers {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.GrantOf(id))
+	}
+	return w.Flush()
+}
+
+func showRunning() error {
+	all, err := session.All("")
+	for _, r := range all {
+		if r.Lives() {
+			fmt.Println(proto.Printable(r.String()))
+		}
+	}
+	return err
 }

@@ -1,0 +1,45 @@
+package cli
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/TheAlphaOnes/hop/internal/keys"
+	"github.com/TheAlphaOnes/hop/internal/machine"
+)
+
+func shareCommand() *cobra.Command {
+	var o machine.ShareOptions
+	c := &cobra.Command{Use: "share", Short: "Make a one-time code for this machine", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := o.Fill(cmd.Flags().Changed("direct")); err != nil {
+				return err
+			}
+			code, err := machine.Share(o)
+			if err != nil {
+				return err
+			}
+			s, err := machine.LoadState()
+			if err != nil {
+				return err
+			}
+			way := "SSH"
+			if code.Via == keys.Direct {
+				way = "direct, without SSH"
+			}
+			fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n\n", code.Address, code.Port, way, s.Mode, s.Workspace)
+			fmt.Printf("Paste this on your agent's computer. It works once, for %d minutes, so keep it private:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
+			if code.Via == keys.Direct {
+				fmt.Printf("hop listens in the background now. After a restart of this machine, run: hop serve\n")
+			}
+			return nil
+		}}
+	c.Flags().StringVar(&o.Address, "address", "", "IP, domain or Tailscale name (found by itself)")
+	c.Flags().IntVar(&o.Port, "port", 0, "port of SSH, or of hop with --direct (default from hop config)")
+	c.Flags().BoolVar(&o.Direct, "direct", false, "without SSH: hop itself listens, and lets in only paired computers")
+	c.Flags().StringVar(&o.Name, "name", "", "name for this machine")
+	c.Flags().StringVar(&o.Dir, "dir", "", "folder that agents may use (default ~/hop-workspace)")
+	c.Flags().StringVar(&o.AuthorizedKeys, "authorized-keys", "", "SSH's list of allowed keys (default ~/.ssh/authorized_keys)")
+	return c
+}

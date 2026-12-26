@@ -124,7 +124,7 @@ func (w *Conn) Welcome() error { return w.mark(0) }
 
 // AwaitWelcome gives the reason when the machine did not let this one in.
 func (w *Conn) AwaitWelcome() error {
-	w.Conn.SetReadDeadline(time.Now().Add(GreetTime))
+	w.Conn.SetReadDeadline(time.Now().Add(greetTime))
 	var hello [2]byte
 	if _, err := io.ReadFull(w.r, hello[:]); err != nil {
 		return err

@@ -20,6 +20,8 @@ SDKs, each in its folder, with a machine to talk to:
 - The docs say what the code does. Change both together.
 - A change of the protocol must work between an old and a new hop.
 - Few dependencies. Each new one needs a reason.
+- Each thing has one home. [Where the code is](docs/architecture.md#where-the-code-is)
+  says which. Rules are in `machine`, not in `cli`.
 - Small code. A comment says why, not what.
 
 Found a hole? [SECURITY.md](SECURITY.md), not an issue.

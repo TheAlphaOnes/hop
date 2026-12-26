@@ -3,7 +3,10 @@ package cli
 import (
 	"fmt"
 	"net"
+	"os"
 	"strconv"
+	"strings"
+	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
@@ -50,4 +53,56 @@ func addressCommand() *cobra.Command {
 			fmt.Printf("%s answers there\n", args[0])
 			return nil
 		}}
+}
+
+func addCommand() *cobra.Command {
+	var name string
+	c := &cobra.Command{Use: "add <code>", Short: "Add a machine with its code", Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			n, err := client.AddMachine(cmd.Context(), strings.Join(args, ""), name)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("Connected to %s\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp\nAdd to Codex:        codex mcp add hop -- hop mcp\n", n, n)
+			return nil
+		}}
+	c.Flags().StringVar(&name, "name", "", "another name for the machine")
+	return c
+}
+
+func listCommand() *cobra.Command {
+	return &cobra.Command{Use: "list", Short: "List your machines", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			list, err := client.MachineList()
+			if err != nil {
+				return err
+			}
+			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+			for _, m := range list {
+				fmt.Fprintf(w, "%s\t%s@%s:%d\n", m.Name, m.User, m.Address, m.Port)
+			}
+			return w.Flush()
+		}}
+}
+
+func infoCommand() *cobra.Command {
+	return &cobra.Command{Use: "info <machine>", Short: "Show how a machine is doing", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var i proto.Info
+			if err := client.AskMachine(cmd.Context(), args[0], proto.Request{Op: "info"}, &i); err != nil {
+				return err
+			}
+			fmt.Println(proto.Printable(i.String()))
+			return nil
+		}}
+}
+
+func removeCommand() *cobra.Command {
+	var force bool
+	c := &cobra.Command{Use: "remove <machine>", Short: "Remove a machine and its access", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return client.RemoveMachine(cmd.Context(), args[0], force)
+		}}
+	c.Flags().BoolVar(&force, "force", false, "remove it here even if the machine doesn't answer")
+	return c
 }

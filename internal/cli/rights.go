@@ -1,16 +1,14 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/TheAlphaOnes/hop/internal/machine"
-	"github.com/TheAlphaOnes/hop/internal/sandbox"
+	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
 // tellOwn names the computers that a change for all did not reach.
@@ -26,49 +24,48 @@ func tellOwn(peer string) {
 	}
 }
 
-func grantCommands() []*cobra.Command {
+// forPeer adds the flag of all commands that can change only one computer.
+func forPeer(c *cobra.Command, peer *string) {
+	c.Flags().StringVar(peer, "for", "", "only for one computer, by its id from `hop peers`")
+}
+
+// stayFlag adds the flag of all commands that can take rights away.
+func stayFlag(c *cobra.Command, stay *bool) {
+	c.Flags().BoolVar(stay, "keep-running", false, "don't stop what runs already when you take rights away")
+}
+
+// afterChange stops what runs, because less rights must also count for that.
+func afterChange(peer string, less, stay bool) error {
+	tellOwn(peer)
+	if !less || stay {
+		return nil
+	}
+	return machine.StopAll(peer)
+}
+
+func modeCommand() *cobra.Command {
 	var network, stay bool
 	var peer string
 	var limits machine.Limits
-	mode := &cobra.Command{Use: "mode [read-only|sandbox|host]", Short: "Show or change what agents can do here", Args: cobra.MaximumNArgs(1),
+	c := &cobra.Command{Use: "mode [read-only|sandbox|host]", Short: "Show or change what agents can do here", Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			lower := false
-			g, err := machine.ChangeGrant(peer, func(g *machine.Grant) error {
-				if len(args) == 1 {
-					switch args[0] {
-					case machine.ModeRead:
-						lower = true
-					case machine.ModeSandbox, machine.ModeHost:
-						if err := sandbox.Prove(); err != nil {
-							return err
-						}
-						lower = args[0] == machine.ModeSandbox && g.Mode == machine.ModeHost
-					default:
-						return fmt.Errorf("unknown mode %q", args[0])
-					}
-					g.Mode = args[0]
-				}
-				if cmd.Flags().Changed("network") {
-					lower = lower || !network && (g.Network || len(g.Hosts) > 0)
-					g.Network, g.Hosts = network, nil
-				}
-				for flag, set := range map[string]func(){"max-sessions": func() { g.Limits.Sessions = limits.Sessions },
-					"max-hours": func() { g.Limits.Hours = limits.Hours }, "max-output-mb": func() { g.Limits.OutputMB = limits.OutputMB }} {
-					if cmd.Flags().Changed(flag) {
-						set()
-					}
-				}
-				return nil
-			}, func(g *machine.Grant) error { // to take away means from everybody
-				if len(args) == 1 && machine.Strength(args[0]) < machine.Strength(g.Mode) {
-					g.Mode, lower = args[0], true
-				}
-				if cmd.Flags().Changed("network") && !network {
-					lower = lower || g.Network || len(g.Hosts) > 0
-					g.Network, g.Hosts = false, nil
-				}
-				return nil
-			})
+			var change machine.Change
+			if len(args) == 1 {
+				change.Mode = &args[0]
+			}
+			if cmd.Flags().Changed("network") {
+				change.Network = &machine.Network{All: network}
+			}
+			if cmd.Flags().Changed("max-sessions") {
+				change.Sessions = &limits.Sessions
+			}
+			if cmd.Flags().Changed("max-hours") {
+				change.Hours = &limits.Hours
+			}
+			if cmd.Flags().Changed("max-output-mb") {
+				change.OutputMB = &limits.OutputMB
+			}
+			g, less, err := machine.ChangeRights(peer, change)
 			if err != nil {
 				return err
 			}
@@ -78,21 +75,46 @@ func grantCommands() []*cobra.Command {
 			}
 			fmt.Printf("mode: %s\nshared folder: %s\nlimits: %d sessions, %s and %d MB of output for each\n", g, s.Workspace,
 				g.Limits.MaxSessions(), g.Limits.MaxTime(), g.Limits.MaxOutput()>>20)
-			tellOwn(peer)
-			if !lower || stay {
-				return nil
-			}
-			// Less rights must also count for what runs already.
-			return machine.StopAll(peer)
+			return afterChange(peer, less, stay)
 		}}
-	mode.Flags().BoolVar(&network, "network", false, "let sandboxed commands use the whole network, also that of your home and of this machine (see `hop network` for less)")
-	mode.Flags().StringVar(&peer, "for", "", "only for one computer, by its id from `hop peers`")
-	mode.Flags().BoolVar(&stay, "keep-running", false, "don't stop what runs already when you take rights away")
-	mode.Flags().IntVar(&limits.Sessions, "max-sessions", 0, "how many sessions a computer can have at once")
-	mode.Flags().IntVar(&limits.Hours, "max-hours", 0, "how long a session can run")
-	mode.Flags().IntVar(&limits.OutputMB, "max-output-mb", 0, "how much a session can write to its output")
+	forPeer(c, &peer)
+	stayFlag(c, &stay)
+	c.Flags().BoolVar(&network, "network", false, "let sandboxed commands use the whole network, also that of your home and of this machine (see `hop network` for less)")
+	c.Flags().IntVar(&limits.Sessions, "max-sessions", 0, "how many sessions a computer can have at once")
+	c.Flags().IntVar(&limits.Hours, "max-hours", 0, "how long a session can run")
+	c.Flags().IntVar(&limits.OutputMB, "max-output-mb", 0, "how much a session can write to its output")
+	return c
+}
 
-	allow := &cobra.Command{Use: "allow <program>", Short: "Let the sandbox start a program from your home folder, such as claude", Args: cobra.ExactArgs(1),
+func networkCommand() *cobra.Command {
+	var stay bool
+	var peer string
+	c := &cobra.Command{Use: "network [off|all|<host>...]", Short: "Show or change what the sandbox can reach",
+		Long: "Without network, a sandbox reaches nothing, except the model of an agent with a login.\n\n  hop network github.com '*.npmjs.org'    only these, on the ports 80 and 443\n  hop network 192.168.1.20:8080           an address at home needs its number\n  hop network all                         everything, also your home network\n  hop network off",
+		RunE: func(_ *cobra.Command, args []string) error {
+			var change machine.Change
+			if len(args) > 0 {
+				n, err := machine.ParseNetwork(args)
+				if err != nil {
+					return err
+				}
+				change.Network = &n
+			}
+			g, less, err := machine.ChangeRights(peer, change)
+			if err != nil {
+				return err
+			}
+			fmt.Println("network:", proto.DescribeNetwork(g.Network, g.Hosts))
+			return afterChange(peer, less, stay)
+		}}
+	forPeer(c, &peer)
+	stayFlag(c, &stay)
+	return c
+}
+
+func allowCommand() *cobra.Command {
+	var peer string
+	c := &cobra.Command{Use: "allow <program>", Short: "Let the sandbox start a program from your home folder, such as claude", Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			folders, err := machine.ProgramFolders(args[0])
 			if err != nil {
@@ -102,38 +124,27 @@ func grantCommands() []*cobra.Command {
 				fmt.Printf("%s works in the sandbox already\n", args[0])
 				return nil
 			}
-			_, err = machine.ChangeGrant(peer, func(g *machine.Grant) error {
-				for _, f := range folders {
-					if !slices.Contains(g.Read, f) {
-						g.Read = append(g.Read, f)
-					}
-				}
-				return nil
-			})
-			if err != nil {
+			if err := machine.AllowFolders(peer, folders); err != nil {
 				return err
 			}
 			fmt.Printf("The sandbox can now read, and never change:\n  %s\n", strings.Join(folders, "\n  "))
 			fmt.Println("Your logins are not shared. `hop login` gives claude and codex a key that they can't see; for others, use `hop exec --env`.")
 			return nil
 		}}
-	allow.Flags().StringVar(&peer, "for", "", "only for one computer, by its id from `hop peers`")
+	forPeer(c, &peer)
+	return c
+}
 
-	disallow := &cobra.Command{Use: "disallow <folder>", Short: "Take a folder of hop allow back", Args: cobra.ExactArgs(1),
+func disallowCommand() *cobra.Command {
+	var peer string
+	c := &cobra.Command{Use: "disallow <folder>", Short: "Take a folder of hop allow back", Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			_, err := machine.ChangeGrant(peer, func(g *machine.Grant) error {
-				n := len(g.Read)
-				if g.Read = slices.DeleteFunc(g.Read, func(p string) bool { return p == args[0] }); len(g.Read) == n {
-					return errors.New("the sandbox can't read this folder; see `hop mode`")
-				}
-				return nil
-			})
-			if err != nil {
+			if err := machine.DisallowFolder(peer, args[0]); err != nil {
 				return err
 			}
 			fmt.Fprintln(os.Stderr, "It counts for new sessions. `hop kill` stops those that run.")
 			return nil
 		}}
-	disallow.Flags().StringVar(&peer, "for", "", "only for one computer, by its id from `hop peers`")
-	return []*cobra.Command{mode, allow, disallow}
+	forPeer(c, &peer)
+	return c
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -77,7 +76,10 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 	if err != nil {
 		return err
 	}
-	cert, err := direct.Certificate(key)
+	door, err := direct.NewDoor(key, func(key string) error {
+		_, _, err := visitor(key)
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -87,16 +89,6 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 	}
 	defer l.Close()
 	context.AfterFunc(ctx, func() { l.Close() })
-	conf := &tls.Config{MinVersion: tls.VersionTLS13, NextProtos: []string{direct.DirectProto}, Certificates: []tls.Certificate{cert},
-		ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true,
-		VerifyConnection: func(c tls.ConnectionState) error {
-			k, err := direct.KeyOf(c)
-			if err != nil {
-				return err
-			}
-			_, _, err = visitor(k)
-			return err
-		}}
 	ready(l.Addr())
 	strangers, visits := make(chan struct{}, maxStrangers), make(chan struct{}, maxVisits)
 	for {
@@ -118,16 +110,11 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 			known := sync.OnceFunc(func() { <-strangers })
 			defer known()
 			defer c.Close()
-			c.SetDeadline(time.Now().Add(direct.GreetTime))
-			t := tls.Server(c, conf)
-			if t.HandshakeContext(ctx) != nil {
-				return
-			}
-			k, err := direct.KeyOf(t.ConnectionState())
+			conn, key, err := door.Greet(ctx, c)
 			if err != nil {
 				return
 			}
-			kind, id, err := visitor(k)
+			kind, id, err := visitor(key)
 			if err != nil {
 				return
 			}
@@ -138,8 +125,7 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 				return
 			}
 			known()
-			c.SetDeadline(time.Time{})
-			if err := receive(t, kind, id); err != nil {
+			if err := receive(conn, kind, id); err != nil {
 				fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), proto.Printable(err.Error()))
 			}
 		}()
