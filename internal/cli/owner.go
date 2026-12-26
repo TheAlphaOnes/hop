@@ -1,0 +1,88 @@
+package cli
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/term"
+
+	"github.com/TheAlphaOnes/hop/internal/audit"
+	"github.com/TheAlphaOnes/hop/internal/machine"
+	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/store"
+)
+
+func approve(args []string) error {
+	s, err := machine.LoadState()
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		for id, a := range s.Approvals {
+			if !a.Approved && time.Now().Before(a.Expires) {
+				typing := ""
+				if a.Input {
+					typing = ", and to type into it"
+				}
+				fmt.Printf("%s  %s wants to run: %s in %q%s\n", id, s.Peers[a.Peer].Name, proto.QuoteCommand(a.Command), a.Dir, typing)
+			}
+		}
+		return nil
+	}
+	a, ok := s.Approvals[args[0]]
+	if !ok || time.Now().After(a.Expires) {
+		return errors.New("nothing with this id is waiting")
+	}
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return errors.New("approve it yourself, in a terminal")
+	}
+	// Quoted, so hidden characters can't disguise the command.
+	fmt.Printf("%s wants to run this once, outside the sandbox and with all your rights. It could also change the rules of hop itself:\n\n  %s\n\nin %q\n", s.Peers[a.Peer].Name, proto.QuoteCommand(a.Command), a.Dir)
+	if a.Input {
+		fmt.Println("The agent can also type into it while it runs. If it is a shell, that allows everything.")
+	}
+	if folder, err := store.RealPath(s.Workspace); err == nil && (store.Inside(folder, a.Dir) || strings.Contains(strings.Join(a.Command, " "), filepath.Base(folder))) {
+		fmt.Println("It uses the shared folder. Agents can change the files there, also after you approve.")
+	}
+	fmt.Print("\nType yes to allow it: ")
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	if strings.TrimSpace(line) != "yes" {
+		return errors.New("not approved")
+	}
+	return machine.Allow(args[0], a)
+}
+
+func showLog() error {
+	f, err := os.Open(audit.LogPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	r := bufio.NewReader(f)
+	for {
+		line, err := proto.ReadLine(r)
+		if err != nil {
+			if err == io.EOF {
+				err = nil
+			}
+			return err
+		}
+		var e audit.Entry
+		if json.Unmarshal(line, &e) != nil {
+			fmt.Println("(a line that can't be read)")
+			continue
+		}
+		fmt.Printf("%s  %q  %q  %s  %q\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Peer, e.Op, strconv.QuoteToGraphic(e.Detail), e.Outcome)
+	}
+}

@@ -1,0 +1,132 @@
+// Package proto is what the two sides say to each other. See docs/protocol.md.
+package proto
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// Agent asks for a coding agent in place of a command. The machine knows how to
+// start it, so its log says what was asked and not how.
+type Agent struct {
+	Name     string  `json:"name"`
+	Task     string  `json:"task"`
+	Model    string  `json:"model,omitempty"`
+	Branch   bool    `json:"branch,omitempty"`   // work on a git branch of its own
+	Continue string  `json:"continue,omitempty"` // session of an agent that ended
+	Budget   float64 `json:"budget,omitempty"`   // US dollars
+	JSON     bool    `json:"json,omitempty"`     // its own events in place of text
+}
+
+func (e End) String() string {
+	s := ""
+	switch e.Reason {
+	case EndExit:
+		return fmt.Sprintf("exit code: %d", e.Code)
+	case EndSignal:
+		s = "ended by a signal"
+	case EndTimeout, EndStopped, EndOutput:
+		s = "stopped"
+	default:
+		s = e.Reason
+	}
+	if e.Message != "" {
+		s += ": " + e.Message
+	}
+	return s
+}
+
+// The protocol of docs/protocol.md.
+const (
+	Version   = 1
+	maxLine   = 8 << 20
+	ChunkSize = 32 << 10
+	// InputWindow is how much input may wait for an answer.
+	InputWindow = 1 << 20
+	// Both sides send something at least this often, so a dead connection shows.
+	PingEvery = 15 * time.Second
+	DeadAfter = 60 * time.Second
+)
+
+// Request is the first line of a connection.
+type Request struct {
+	V       int               `json:"v"`
+	Op      string            `json:"op"`
+	Machine string            `json:"machine,omitempty"` // only for `hop api`
+	Name    string            `json:"name,omitempty"`    // only for `hop api`
+	Code    string            `json:"code,omitempty"`    // only for `hop api`
+	Key     string            `json:"key,omitempty"`
+	Client  string            `json:"client,omitempty"`
+	Path    string            `json:"path,omitempty"`
+	Data    []byte            `json:"data,omitempty"`
+	Command []string          `json:"command,omitempty"`
+	Dir     string            `json:"dir,omitempty"`
+	Env     map[string]string `json:"env,omitempty"`
+	Host    bool              `json:"host,omitempty"`
+	Input   bool              `json:"input,omitempty"`
+	Keep    int               `json:"keep,omitempty"`    // seconds
+	Timeout int               `json:"timeout,omitempty"` // seconds
+	ID      string            `json:"id,omitempty"`
+	Session string            `json:"session,omitempty"`
+	From    int64             `json:"from,omitempty"`
+	Max     int64             `json:"max,omitempty"`
+	Watch   bool              `json:"watch,omitempty"`
+	Agent   *Agent            `json:"agent,omitempty"`  // in place of command
+	Logins  []string          `json:"logins,omitempty"` // keys of the owner to use, unseen
+}
+
+// Frame is one line of the answer. End, OK or Error is the last one.
+type Frame struct {
+	V       int             `json:"v,omitempty"`
+	Session string          `json:"session,omitempty"`
+	Took    *int64          `json:"took,omitempty"`
+	Keep    int             `json:"keep,omitempty"` // seconds, with the first answer
+	Out     []byte          `json:"out,omitempty"`
+	Err     []byte          `json:"err,omitempty"`
+	Pos     int64           `json:"pos,omitempty"`
+	Link    string          `json:"link,omitempty"` // only from `hop api`: lost, back
+	End     *End            `json:"end,omitempty"`
+	OK      json.RawMessage `json:"ok,omitempty"`
+	Error   *Problem        `json:"error,omitempty"`
+}
+
+func (f *Frame) Last() bool { return f.End != nil || f.OK != nil || f.Error != nil }
+
+// InputFrame is each line that the client sends after an attach.
+type InputFrame struct {
+	In     []byte `json:"in,omitempty"`
+	At     *int64 `json:"at,omitempty"`
+	EOF    bool   `json:"eof,omitempty"`
+	Signal string `json:"signal,omitempty"`
+}
+
+// End tells how a session ended.
+type End struct {
+	Reason  string `json:"reason"`
+	Code    int    `json:"code"`
+	Message string `json:"message,omitempty"`
+}
+
+const (
+	EndExit    = "exit"
+	EndSignal  = "signal"
+	EndStopped = "stopped"
+	EndTimeout = "timeout"
+	EndOutput  = "output_limit"
+	EndLost    = "lost"
+	EndFailed  = "failed"
+)
+
+func (p *Problem) Error() string { return p.Message }
+
+func (l *Lines) Send(v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_, err = l.W.Write(append(b, '\n'))
+	return err
+}

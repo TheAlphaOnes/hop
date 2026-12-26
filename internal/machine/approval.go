@@ -1,0 +1,87 @@
+package machine
+
+import (
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/TheAlphaOnes/hop/internal/proto"
+)
+
+func (c *visit) mayUseHost(req proto.Request, dir string) error {
+	if c.grant.Mode != ModeHost {
+		return proto.NewProblem(proto.Forbidden, "commands outside the sandbox are off; the owner can run `hop mode host` on this machine")
+	}
+	if len(req.Env) > 0 {
+		// A changed PATH would make another command of the approved one.
+		return proto.NewProblem(proto.Forbidden, "a command outside the sandbox can't get variables")
+	}
+	if len(proto.QuoteCommand(req.Command)) > maxHostCommand {
+		return proto.NewProblem(proto.BadRequest, "the command is too long to be approved by a person")
+	}
+	return needApproval(Approval{Peer: c.peer, Command: req.Command, Dir: dir, Input: req.Input})
+}
+
+func (a Approval) same(b Approval) bool {
+	return a.Peer == b.Peer && slices.Equal(a.Command, b.Command) && a.Dir == b.Dir && a.Input == b.Input
+}
+
+// needApproval returns nil once for a command that the owner approved.
+func needApproval(want Approval) error {
+	set, err := LoadSettings()
+	if err != nil {
+		return err
+	}
+	var wait error
+	err = updateState(func(s *State) error {
+		pending := 0
+		for id, a := range s.Approvals {
+			if time.Now().After(a.Expires) {
+				delete(s.Approvals, id)
+				continue
+			}
+			if a.same(want) {
+				if a.Approved {
+					delete(s.Approvals, id)
+					return nil
+				}
+				wait = approvalError(id)
+				return nil
+			}
+			if a.Peer == want.Peer {
+				pending++
+			}
+		}
+		if pending >= maxPending {
+			return proto.NewProblem(proto.OverLimit, "too many commands are waiting for approval")
+		}
+		id := proto.RandomID()
+		want.Expires = time.Now().Add(set.minutes("approval-minutes"))
+		s.Approvals[id] = want
+		wait = approvalError(id)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return wait
+}
+
+// Allow says yes to what the owner has seen, and to nothing that took its place.
+func Allow(id string, seen Approval) error {
+	return updateState(func(s *State) error {
+		now, ok := s.Approvals[id]
+		if !ok || !now.same(seen) {
+			return errors.New("it is no longer waiting")
+		}
+		now.Approved = true
+		s.Approvals[id] = now
+		return nil
+	})
+}
+
+func approvalError(id string) error {
+	p := proto.NewProblem(proto.ApprovalRequired, "needs approval: the owner must run `hop approve %s` on that machine within 10 minutes; then send the same command again", id)
+	p.Approval = id
+	return p
+}

@@ -1,0 +1,66 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"text/tabwriter"
+
+	"github.com/spf13/cobra"
+
+	"github.com/TheAlphaOnes/hop/internal/machine"
+)
+
+func configCommand() *cobra.Command {
+	var reset bool
+	c := &cobra.Command{Use: "config [setting] [value]", Short: "Show or change the settings of hop", Args: cobra.MaximumNArgs(2),
+		RunE: func(_ *cobra.Command, args []string) error {
+			if reset && len(args) != 1 {
+				return errors.New("name one setting to reset")
+			}
+			if reset || len(args) == 2 {
+				var err error
+				if reset {
+					err = machine.ResetSetting(args[0])
+				} else {
+					err = machine.ChangeSetting(args[0], args[1])
+				}
+				if err != nil {
+					return err
+				}
+				if args[0] == "listen" {
+					fmt.Fprintln(os.Stderr, "It counts from the next `hop serve`. Computers that are paired already need the new port too: `hop address`.")
+				}
+			}
+			all, err := machine.LoadSettings()
+			if err != nil {
+				return err
+			}
+			if len(args) > 0 {
+				s, err := machine.FindSetting(args[0])
+				if err != nil {
+					return err
+				}
+				fmt.Println(all.Get(s.Name))
+				return nil
+			}
+			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+			for _, s := range machine.SettingList {
+				v := all.Get(s.Name)
+				if v == "" {
+					v = "-"
+				}
+				if _, changed := all[s.Name]; changed {
+					v += " *"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\n", s.Name, v, s.Help)
+			}
+			if err := w.Flush(); err != nil {
+				return err
+			}
+			fmt.Printf("\n* changed by you. Rights and limits are in `hop mode`.\n")
+			return nil
+		}}
+	c.Flags().BoolVar(&reset, "reset", false, "back to the standard")
+	return c
+}
