@@ -278,7 +278,28 @@ func (c *visit) info(Request) error {
 	return ok(c.out, i)
 }
 
+var errRights = errors.New("the rights changed")
+
+// start begins again when the owner changes the rights in the middle, so that
+// what runs always has the rights of the moment in which it began.
 func (c *visit) start(req Request) error {
+	for range 5 {
+		if err := c.startOnce(req); !errors.Is(err, errRights) {
+			return err
+		}
+		s, err := loadState()
+		if err != nil {
+			return err
+		}
+		if _, known := s.Peers[c.peer]; !known {
+			return problem(noAccess, "this computer no longer has access")
+		}
+		c.state, c.grant = s, s.grant(c.peer)
+	}
+	return problem(unavailable, "the owner is changing the rights; ask again")
+}
+
+func (c *visit) startOnce(req Request) error {
 	if req.ID == "" {
 		req.ID = longID()
 	} else if !sessionRe.MatchString(req.ID) {
@@ -369,7 +390,7 @@ func (c *visit) start(req Request) error {
 			return problem(noAccess, "this computer no longer has access")
 		}
 		if !reflect.DeepEqual(s.grant(c.peer), c.grant) {
-			return problem(forbidden, "the owner changed the rights just now; ask again")
+			return errRights
 		}
 		fresh, err = makeSession(rec, c.grant.Limits.sessions())
 		return err

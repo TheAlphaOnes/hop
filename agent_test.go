@@ -342,6 +342,36 @@ func TestReviewFindings(t *testing.T) {
 	}
 }
 
+// The rights change again and again while commands start. None is refused for that.
+func TestRightsDuringStart(t *testing.T) {
+	r := paired(t)
+	stop := make(chan struct{})
+	var owner sync.WaitGroup
+	owner.Go(func() {
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			case <-time.After(100 * time.Millisecond): // slower than one start
+				r.change(func(s *State) { s.Limits.Sessions = 20 + i%2 })
+			}
+		}
+	})
+	var starts sync.WaitGroup
+	for range 4 {
+		starts.Go(func() {
+			for range 5 {
+				if out, err := exec.Command(r.bin, "--home", r.agent, "run", "box", "echo hi").CombinedOutput(); err != nil || string(out) != "hi\n" {
+					t.Errorf("%v %s", err, out)
+				}
+			}
+		})
+	}
+	starts.Wait()
+	close(stop)
+	owner.Wait()
+}
+
 func TestProxyLimits(t *testing.T) {
 	old := hopHome
 	hopHome = t.TempDir()
