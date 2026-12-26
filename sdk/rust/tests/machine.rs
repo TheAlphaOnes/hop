@@ -146,8 +146,9 @@ fn files() {
 #[test]
 fn a_session_is_found_again_without_a_byte_lost_or_twice() {
     let Some(machine) = machine() else { return };
-    // Many small writes, on both outputs, over about a second.
-    let count = "i=0; while [ $i -lt 400 ]; do echo $i; echo e$i >&2; i=$((i+1)); [ $((i%20)) = 0 ] && sleep 0.05; done; read x; echo $x";
+    // Many small writes, on both outputs, over some seconds. The pauses keep them
+    // apart: about 160 pieces, and the visits below wait for 70.
+    let count = "i=0; while [ $i -lt 400 ]; do echo $i; echo e$i >&2; i=$((i+1)); [ $((i%5)) = 0 ] && sleep 0.02; done; read x; echo $x";
     let mut session = machine.start(count, open()).unwrap();
     let id = session.id().to_owned();
     let (mut out, mut err, mut visits) = (Vec::new(), Vec::new(), 0);

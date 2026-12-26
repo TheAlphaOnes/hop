@@ -98,7 +98,8 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
   })
 
   test("leave a session, and go on with another Hop", async () => {
-    const script = "i=0; while [ $i -lt 3000 ]; do echo out $i; echo err $i >&2; i=$((i+1)); done; read -r x; echo $x"
+    // More than 300 kB. A piece has at most 32, so there are always more than the 7 that this waits for.
+    const script = `i=0; while [ $i -lt 3000 ]; do echo out $i ${"-".repeat(50)}; echo err $i ${"-".repeat(50)} >&2; i=$((i+1)); done; read -r x; echo $x`
     const { stdout, stderr } = await box.run(script, { input: "end\n" })
 
     const session = await box.start(script, { input: true })
