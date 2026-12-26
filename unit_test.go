@@ -53,11 +53,11 @@ func TestCleanPublicKey(t *testing.T) {
 func TestWorkspaceLimits(t *testing.T) {
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	hopHome = filepath.Join(dir, "state")
-	if err := checkWorkspace(filepath.Join(dir, "work")); err != nil {
+	if err := checkShared(filepath.Join(dir, "work"), true); err != nil {
 		t.Error(err)
 	}
 	for _, bad := range []string{"/", dir, filepath.Join(hopHome)} {
-		if checkWorkspace(bad) == nil {
+		if checkShared(bad, true) == nil {
 			t.Errorf("accepted %s", bad)
 		}
 	}

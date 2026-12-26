@@ -148,15 +148,18 @@ func share(o shareOptions) (Code, error) {
 		} else if first {
 			s.Workspace = filepath.Join(home, "hop-workspace")
 		}
-		if err := os.MkdirAll(s.Workspace, 0o755); err != nil {
+		if err := os.MkdirAll(s.Workspace, 0o700); err != nil {
 			return err
 		}
-		ws, err := workspace(s)
+		ws, err := realPath(s.Workspace)
 		if err != nil {
 			return err
 		}
+		if err := checkShared(ws, true); err != nil {
+			return err
+		}
 		s.Workspace = ws
-		if first && sandboxReady() == nil {
+		if first && proveSandbox() == nil {
 			s.Mode = ModeSandbox
 		}
 		if o.AuthorizedKeys != "" {

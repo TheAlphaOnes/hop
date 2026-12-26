@@ -10,7 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -20,22 +20,29 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 type exitCode int
 
 func (e exitCode) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	err := rootCommand().ExecuteContext(ctx)
-	stop()
+	if len(os.Args) > 1 && os.Args[1] == "inside" { // before hop makes its folder
+		err := runInside(os.Args[2:])
+		fmt.Fprintln(os.Stderr, "hop:", err)
+		os.Exit(127)
+	}
+	root := rootCommand()
+	if filepath.Base(os.Args[0]) == gitHelper { // git gives a name and an address
+		root.SetArgs(append([]string{"git-remote"}, os.Args[1:]...))
+	}
+	err := root.Execute()
 	var code exitCode
 	if errors.As(err, &code) {
 		os.Exit(int(code))
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "hop:", err)
+		fmt.Fprintln(os.Stderr, "hop:", printable(err.Error()))
 		os.Exit(1)
 	}
 }
@@ -44,6 +51,9 @@ func rootCommand() *cobra.Command {
 	root := &cobra.Command{Use: "hop", Short: "Let your agents work on your other computers", Version: version,
 		SilenceUsage: true, SilenceErrors: true,
 		PersistentPreRunE: func(*cobra.Command, []string) error {
+			if hopHome == "" {
+				hopHome = os.Getenv("HOP_HOME")
+			}
 			if hopHome == "" {
 				home, err := os.UserHomeDir()
 				if err != nil {
@@ -61,7 +71,9 @@ func rootCommand() *cobra.Command {
 			hopHome, err = filepath.EvalSymlinks(hopHome)
 			return err
 		}}
-	root.PersistentFlags().StringVar(&hopHome, "home", "", "folder for hop's own files (default ~/.hop)")
+	ctx, _ := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	root.SetContext(ctx)
+	root.PersistentFlags().StringVar(&hopHome, "home", "", "folder for hop's own files (default $HOP_HOME or ~/.hop)")
 	root.AddGroup(&cobra.Group{ID: "agent", Title: "On the computer with your agent:"},
 		&cobra.Group{ID: "machine", Title: "On the machine to control:"})
 	add := func(group string, c *cobra.Command) *cobra.Command { c.GroupID = group; root.AddCommand(c); return c }
@@ -87,41 +99,9 @@ func rootCommand() *cobra.Command {
 	c.Flags().StringVar(&o.Dir, "dir", "", "folder that agents may use (default ~/hop-workspace)")
 	c.Flags().StringVar(&o.AuthorizedKeys, "authorized-keys", "", "SSH's list of allowed keys (default ~/.ssh/authorized_keys)")
 
-	var network bool
-	c = add("machine", &cobra.Command{Use: "mode [read-only|sandbox|host]", Short: "Show or change what agents can do here", Args: cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 1 || cmd.Flags().Changed("network") {
-				err := updateState(func(s *State) error {
-					if len(args) == 1 {
-						switch args[0] {
-						case ModeRead:
-						case ModeSandbox, ModeHost:
-							if err := sandboxReady(); err != nil {
-								return err
-							}
-						default:
-							return fmt.Errorf("unknown mode %q", args[0])
-						}
-						s.Mode = args[0]
-					}
-					if cmd.Flags().Changed("network") {
-						s.Network = network
-					}
-					return nil
-				})
-				if err != nil {
-					return err
-				}
-			}
-			s, err := loadState()
-			if err != nil {
-				return err
-			}
-			fmt.Printf("mode: %s\nnetwork in sandbox: %t\nshared folder: %s\n", s.Mode, s.Network, s.Workspace)
-			return nil
-		}})
-	c.Flags().BoolVar(&network, "network", false, "let sandboxed commands use the network")
-
+	for _, c := range append(grantCommands(), loginCommands()...) {
+		add("machine", c)
+	}
 	add("machine", &cobra.Command{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			s, err := loadState()
@@ -130,12 +110,29 @@ func rootCommand() *cobra.Command {
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 			for id, p := range s.Peers {
-				fmt.Fprintf(w, "%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.grant(id))
 			}
 			return w.Flush()
 		}})
 	add("machine", &cobra.Command{Use: "revoke <id>", Short: "Take access away from a computer", Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error { return revoke(args[0]) }})
+	add("machine", &cobra.Command{Use: "kill [id]", Short: "Stop what agents run here now: everything, or one job", Args: cobra.MaximumNArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			if len(args) == 1 {
+				return stopSession(args[0])
+			}
+			return stopAll("")
+		}})
+	add("machine", &cobra.Command{Use: "running", Short: "Show what agents run here now", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			all, err := allRecords("")
+			for _, r := range all {
+				if r.lives() {
+					fmt.Println(printable(r.String()))
+				}
+			}
+			return err
+		}})
 	add("machine", &cobra.Command{Use: "approve [id]", Short: "Show waiting commands, or approve one", Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error { return approve(args) }})
 	add("machine", &cobra.Command{Use: "log", Short: "Show what agents did here", Args: cobra.NoArgs,
@@ -154,50 +151,43 @@ func rootCommand() *cobra.Command {
 	c.Flags().StringVar(&name, "name", "", "another name for the machine")
 	add("agent", &cobra.Command{Use: "list", Short: "List your machines", Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			m, err := loadMachines()
+			list, err := machineList()
 			if err != nil {
 				return err
 			}
-			var names []string
-			for n := range m {
-				names = append(names, n)
-			}
-			sort.Strings(names)
 			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-			for _, n := range names {
-				fmt.Fprintf(w, "%s\t%s@%s:%d\n", n, m[n].User, m[n].Address, m[n].Port)
+			for _, m := range list {
+				fmt.Fprintf(w, "%s\t%s@%s:%d\n", m.Name, m.User, m.Address, m.Port)
 			}
 			return w.Flush()
 		}})
-	var host bool
-	var timeout time.Duration
-	c = add("agent", &cobra.Command{Use: "run <machine> <command>", Short: "Run a command on a machine", Args: cobra.MinimumNArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			code, err := callMachine(cmd.Context(), args[0], Request{Op: "run", Command: strings.Join(args[1:], " "), Host: host, Timeout: int(timeout.Seconds())}, os.Stdout, os.Stderr)
-			if err == nil && code != 0 {
-				return exitCode(code)
-			}
-			return err
-		}})
-	c.Flags().SetInterspersed(false)
-	c.Flags().BoolVar(&host, "host", false, "run outside the sandbox (needs approval on that machine)")
-	c.Flags().DurationVar(&timeout, "timeout", defaultTimeout, "stop after this long, 1h at most")
+	for _, c := range jobCommands() {
+		add("agent", c)
+	}
+	add("agent", agentCommand())
+	add("agent", gitCommand())
 	add("agent", &cobra.Command{Use: "info <machine>", Short: "Show how a machine is doing", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			_, err := callMachine(cmd.Context(), args[0], Request{Op: "info"}, os.Stdout, os.Stderr)
-			return err
+			var i Info
+			if err := askMachine(cmd.Context(), args[0], Request{Op: "info"}, &i); err != nil {
+				return err
+			}
+			fmt.Println(printable(i.String()))
+			return nil
 		}})
 	var force bool
 	c = add("agent", &cobra.Command{Use: "remove <machine>", Short: "Remove a machine and its access", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if _, err := callMachine(cmd.Context(), args[0], Request{Op: "unpair"}, io.Discard, io.Discard); err != nil && !force {
-				return fmt.Errorf("%w\nto remove it only here, use --force, and then `hop revoke` on that machine", err)
-			}
-			return forgetMachine(args[0])
+			return removeMachine(cmd.Context(), args[0], force)
 		}})
 	c.Flags().BoolVar(&force, "force", false, "remove it here even if the machine doesn't answer")
 	add("agent", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return serveMCP(cmd.Context()) }})
+	add("agent", &cobra.Command{Use: "api", Short: "Serve one request to a program (the SDKs start this)", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			serveAPI(cmd.Context(), os.Stdin, os.Stdout)
+			return nil
+		}})
 
 	var pairID, peerID string
 	g := &cobra.Command{Use: "gate", Hidden: true, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
@@ -210,6 +200,10 @@ func rootCommand() *cobra.Command {
 	g.Flags().StringVar(&pairID, "pair", "", "")
 	g.Flags().StringVar(&peerID, "peer", "", "")
 	root.AddCommand(g)
+	root.AddCommand(&cobra.Command{Use: "git-remote", Hidden: true, Args: cobra.ExactArgs(2),
+		RunE: func(_ *cobra.Command, args []string) error { return serveGit(args[1]) }})
+	root.AddCommand(&cobra.Command{Use: "keeper", Hidden: true, Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error { return runKeeper(args[0], os.Stdin) }})
 	return root
 }
 
@@ -221,7 +215,11 @@ func approve(args []string) error {
 	if len(args) == 0 {
 		for id, a := range s.Approvals {
 			if !a.Approved && time.Now().Before(a.Expires) {
-				fmt.Printf("%s  %s wants to run: %q\n", id, s.Peers[a.Peer].Name, a.Command)
+				typing := ""
+				if a.Input {
+					typing = ", and to type into it"
+				}
+				fmt.Printf("%s  %s wants to run: %s in %q%s\n", id, s.Peers[a.Peer].Name, quoteCommand(a.Command), a.Dir, typing)
 			}
 		}
 		return nil
@@ -233,15 +231,22 @@ func approve(args []string) error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return errors.New("approve it yourself, in a terminal")
 	}
-	// %q shows hidden characters, which could disguise the command.
-	fmt.Printf("%s wants to run this once, outside the sandbox:\n\n  %q\n\nin %s\nType yes to allow it: ", s.Peers[a.Peer].Name, a.Command, a.Dir)
+	// Quoted, so hidden characters can't disguise the command.
+	fmt.Printf("%s wants to run this once, outside the sandbox and with all your rights. It could also change the rules of hop itself:\n\n  %s\n\nin %q\n", s.Peers[a.Peer].Name, quoteCommand(a.Command), a.Dir)
+	if a.Input {
+		fmt.Println("The agent can also type into it while it runs. If it is a shell, that allows everything.")
+	}
+	if folder, err := realPath(s.Workspace); err == nil && (inside(folder, a.Dir) || strings.Contains(strings.Join(a.Command, " "), filepath.Base(folder))) {
+		fmt.Println("It uses the shared folder. Agents can change the files there, also after you approve.")
+	}
+	fmt.Print("\nType yes to allow it: ")
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	if strings.TrimSpace(line) != "yes" {
 		return errors.New("not approved")
 	}
 	return updateState(func(s *State) error {
 		now, ok := s.Approvals[args[0]]
-		if !ok || now.Command != a.Command || now.Peer != a.Peer {
+		if !ok || !now.same(a) {
 			return errors.New("it is no longer waiting")
 		}
 		now.Approved = true
@@ -251,7 +256,7 @@ func approve(args []string) error {
 }
 
 func showLog() error {
-	f, err := os.Open(filepath.Join(hopHome, "log.jsonl"))
+	f, err := os.Open(logPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -259,14 +264,20 @@ func showLog() error {
 		return err
 	}
 	defer f.Close()
-	dec := json.NewDecoder(f)
+	r := bufio.NewReader(f)
 	for {
-		var e LogEntry
-		if err := dec.Decode(&e); err == io.EOF {
-			return nil
-		} else if err != nil {
+		line, err := readLine(r)
+		if err != nil {
+			if err == io.EOF {
+				err = nil
+			}
 			return err
 		}
-		fmt.Printf("%s  %s  %s  %q  %q\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Peer, e.Op, e.Detail, e.Outcome)
+		var e LogEntry
+		if json.Unmarshal(line, &e) != nil {
+			fmt.Println("(a line that can't be read)")
+			continue
+		}
+		fmt.Printf("%s  %q  %q  %s  %q\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Peer, e.Op, strconv.QuoteToGraphic(e.Detail), e.Outcome)
 	}
 }

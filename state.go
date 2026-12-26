@@ -1,16 +1,16 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
-
-	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -22,39 +22,75 @@ const (
 // hopHome is where hop keeps its files. The --home flag changes it.
 var hopHome string
 
+// Grant is what a computer may do here.
+type Grant struct {
+	Mode    string   `json:"mode"`
+	Network bool     `json:"network"`
+	Read    []string `json:"read,omitempty"` // folders with programs, which the sandbox can read
+	Limits  Limits   `json:"limits,omitempty"`
+	Hosts   []string `json:"hosts,omitempty"`  // that the sandbox can reach without network
+	Logins  []string `json:"logins,omitempty"` // agents that may use a key of hop login
+}
+
+// Limits that are 0 get a default.
+type Limits struct {
+	Sessions int `json:"sessions,omitempty"`  // at the same time
+	Hours    int `json:"hours,omitempty"`     // for one session
+	OutputMB int `json:"output_mb,omitempty"` // for one session
+}
+
+func or(n, standard int) int {
+	if n > 0 {
+		return n
+	}
+	return standard
+}
+
+func (l Limits) sessions() int       { return or(l.Sessions, 16) }
+func (l Limits) time() time.Duration { return time.Duration(or(l.Hours, 24)) * time.Hour }
+func (l Limits) output() int64       { return int64(or(l.OutputMB, 256)) << 20 }
+
 type Peer struct {
-	Name  string    `yaml:"name"`
-	Added time.Time `yaml:"added"`
+	Name  string    `json:"name"`
+	Added time.Time `json:"added"`
+	Grant *Grant    `json:"grant,omitempty"` // instead of the one of the machine
 }
 
 type Approval struct {
-	Peer     string    `yaml:"peer"`
-	Command  string    `yaml:"command"`
-	Dir      string    `yaml:"dir"`
-	Approved bool      `yaml:"approved"`
-	Expires  time.Time `yaml:"expires"`
+	Peer     string    `json:"peer"`
+	Command  []string  `json:"command"`
+	Dir      string    `json:"dir"`
+	Input    bool      `json:"input,omitempty"`
+	Approved bool      `json:"approved"`
+	Expires  time.Time `json:"expires"`
 }
 
 // State belongs to the controlled machine.
 type State struct {
-	Mode           string               `yaml:"mode"`
-	Network        bool                 `yaml:"network"`
-	Workspace      string               `yaml:"workspace"`
-	AuthorizedKeys string               `yaml:"authorized_keys"`
-	Pairs          map[string]time.Time `yaml:"pairs,omitempty"`
-	Peers          map[string]Peer      `yaml:"peers,omitempty"`
-	Approvals      map[string]Approval  `yaml:"approvals,omitempty"`
+	Grant
+	Workspace      string               `json:"workspace"`
+	AuthorizedKeys string               `json:"authorized_keys"`
+	Pairs          map[string]time.Time `json:"pairs,omitempty"`
+	Peers          map[string]Peer      `json:"peers,omitempty"`
+	Approvals      map[string]Approval  `json:"approvals,omitempty"`
+}
+
+func (s *State) grant(peerID string) Grant {
+	if p, ok := s.Peers[peerID]; ok && p.Grant != nil {
+		return *p.Grant
+	}
+	return s.Grant
 }
 
 // Machine is one computer that this one can control.
 type Machine struct {
-	Address string `yaml:"address"`
-	Port    int    `yaml:"port"`
-	User    string `yaml:"user"`
+	Address string `json:"address"`
+	Port    int    `json:"port"`
+	User    string `json:"user"`
 }
 
-func statePath() string    { return filepath.Join(hopHome, "machine.yaml") }
-func machinesPath() string { return filepath.Join(hopHome, "machines.yaml") }
+func statePath() string    { return filepath.Join(hopHome, "machine.json") }
+func machinesPath() string { return filepath.Join(hopHome, "machines.json") }
 
 func lock(name string) (func(), error) {
 	if err := os.MkdirAll(hopHome, 0o700); err != nil {
@@ -96,7 +132,7 @@ func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	return os.Rename(f.Name(), path)
 }
 
-func loadYAML(path string, v any) error {
+func loadJSON(path string, v any) error {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -104,23 +140,23 @@ func loadYAML(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	if err := yaml.Unmarshal(b, v); err != nil {
+	if err := json.Unmarshal(b, v); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
 }
 
-func saveYAML(path string, v any) error {
-	b, err := yaml.Marshal(v)
+func saveJSON(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeAtomic(path, b, 0o600)
+	return writeAtomic(path, append(b, '\n'), 0o600)
 }
 
 func loadState() (*State, error) {
 	s := &State{}
-	if err := loadYAML(statePath(), s); err != nil {
+	if err := loadJSON(statePath(), s); err != nil {
 		return nil, err
 	}
 	if s.Mode == "" {
@@ -152,12 +188,12 @@ func updateState(fn func(*State) error) error {
 	if err := fn(s); err != nil {
 		return err
 	}
-	return saveYAML(statePath(), s)
+	return saveJSON(statePath(), s)
 }
 
 func loadMachines() (map[string]Machine, error) {
 	m := map[string]Machine{}
-	err := loadYAML(machinesPath(), &m)
+	err := loadJSON(machinesPath(), &m)
 	return m, err
 }
 
@@ -174,7 +210,7 @@ func updateMachines(fn func(map[string]Machine) error) error {
 	if err := fn(m); err != nil {
 		return err
 	}
-	return saveYAML(machinesPath(), m)
+	return saveJSON(machinesPath(), m)
 }
 
 type LogEntry struct {
@@ -185,12 +221,23 @@ type LogEntry struct {
 	Outcome string    `json:"outcome"`
 }
 
+const maxLogText = 4 << 10
+
+func shorten(s string) string {
+	if len(s) <= maxLogText {
+		return s
+	}
+	return strings.ToValidUTF8(s[:maxLogText], "") + fmt.Sprintf(" [... %d bytes, sha256 %x]", len(s), sha256.Sum256([]byte(s)))
+}
+
+func logPath() string { return filepath.Join(hopHome, "log.jsonl") }
+
 func audit(peer, op, detail, outcome string) error {
-	b, err := json.Marshal(LogEntry{time.Now().UTC(), peer, op, detail, outcome})
+	b, err := json.Marshal(LogEntry{time.Now().UTC(), peer, op, shorten(detail), shorten(outcome)})
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(hopHome, "log.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(logPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -200,6 +247,9 @@ func audit(peer, op, detail, outcome string) error {
 }
 
 func inside(parent, child string) bool {
+	if runtime.GOOS == "darwin" { // its file system ignores the case
+		parent, child = strings.ToLower(parent), strings.ToLower(child)
+	}
 	rel, err := filepath.Rel(parent, child)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
@@ -212,9 +262,9 @@ func realPath(p string) (string, error) {
 	return filepath.EvalSymlinks(p)
 }
 
-// checkWorkspace refuses a folder through which an agent could change hop
-// itself or read SSH keys.
-func checkWorkspace(ws string) error {
+// checkShared refuses a folder with which an agent could change hop itself,
+// read keys, or plant something that the system starts later.
+func checkShared(dir string, writable bool) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -223,20 +273,27 @@ func checkWorkspace(ws string) error {
 	if err != nil {
 		return err
 	}
-	for _, p := range []string{hopHome, exe, home, filepath.Join(home, ".ssh")} {
-		r, err := realPath(p)
-		if errors.Is(err, os.ErrNotExist) {
-			r = p
-		} else if err != nil {
-			return err
+	at := func(p ...string) string { return filepath.Join(append([]string{home}, p...)...) }
+	never := []string{hopHome, at(".ssh"), at(".gnupg"), at(".aws"), at(".config", "gh"), at("Library", "Keychains")}
+	above := append([]string{home}, never...)
+	if writable {
+		above = append(above, exe)
+		never = append(never, at("Library", "LaunchAgents"), at(".config"), at("bin"), at(".local", "bin"), at(".claude"), at(".codex"))
+	}
+	real := func(p string) string {
+		if r, err := realPath(p); err == nil {
+			return r
 		}
-		if inside(ws, r) {
-			return fmt.Errorf("%s can't be shared, because %s is inside it; choose a smaller folder", ws, r)
+		return p
+	}
+	for _, p := range above {
+		if r := real(p); inside(dir, r) {
+			return problem(forbidden, "%s can't be shared, because %s is inside it; choose a smaller folder", dir, r)
 		}
 	}
-	for _, p := range []string{hopHome, filepath.Join(home, ".ssh")} {
-		if r, err := realPath(p); err == nil && inside(r, ws) {
-			return fmt.Errorf("%s can't be shared, because it is inside %s", ws, r)
+	for _, p := range never {
+		if r := real(p); inside(r, dir) {
+			return problem(forbidden, "%s can't be shared, because it is inside %s", dir, r)
 		}
 	}
 	return nil

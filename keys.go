@@ -84,11 +84,14 @@ func parseCode(s string) (Code, error) {
 	return c, c.validate()
 }
 
-func randomID() string {
-	b := make([]byte, 4)
+func randomHex(n int) string {
+	b := make([]byte, n)
 	rand.Read(b)
 	return hex.EncodeToString(b)
 }
+
+func randomID() string { return randomHex(4) } // short, for people to type
+func longID() string   { return randomHex(8) }
 
 func publicLine(k ed25519.PrivateKey) (string, error) {
 	pub, err := ssh.NewPublicKey(k.Public())
@@ -173,6 +176,11 @@ func editAuthorizedKeys(path, add string, dropTags ...string) error {
 	text := strings.Join(out, "\n")
 	if text != "" {
 		text += "\n"
+	}
+	// Another program may have changed the file since. Better to fail than to
+	// take somebody's access away.
+	if now, err := os.ReadFile(path); err == nil && !bytes.Equal(now, old) {
+		return fmt.Errorf("%s changed in this moment; try again", path)
 	}
 	return writeAtomic(path, []byte(text), mode)
 }
