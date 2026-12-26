@@ -22,8 +22,7 @@ const (
 	maxFile        = 4 << 20
 	maxCommand     = 128 << 10
 	maxHostCommand = 8 << 10 // a person has to read it
-	defaultTimeout = 10 * time.Minute
-	maxPending     = 10 // for each computer
+	maxPending     = 10      // for each computer
 )
 
 // runGate answers one request. sshd starts it, and tells with the key of the
@@ -69,7 +68,7 @@ func gate(pairID, peerID string, in *bufio.Reader, out *lines) error {
 	if !known {
 		return problem(noAccess, "this computer no longer has access")
 	}
-	c := &visit{state: s, peer: peerID, grant: s.grant(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
+	c := &visit{state: s, peer: peerID, grant: s.grantOf(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
 	handler, known := map[string]func(Request) error{
 		"unpair": c.unpair, "info": c.info, "list": c.files, "read": c.files, "write": c.files,
 		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop,
@@ -277,7 +276,7 @@ func (c *visit) info(Request) error {
 			i.Sessions++
 		}
 	}
-	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.sessions(), int(c.grant.Limits.time().Seconds()), c.grant.Limits.output()
+	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.maxSessions(), int(c.grant.Limits.maxTime().Seconds()), c.grant.Limits.maxOutput()
 	// Names of programs only. Their arguments can hold secrets.
 	top := "ps -Ao pid,pcpu,pmem,comm -r | head -11"
 	if runtime.GOOS == "linux" {
@@ -309,7 +308,7 @@ func (c *visit) start(req Request) error {
 		if _, known := s.Peers[c.peer]; !known {
 			return problem(noAccess, "this computer no longer has access")
 		}
-		c.state, c.grant = s, s.grant(c.peer)
+		c.state, c.grant = s, s.grantOf(c.peer)
 	}
 	return problem(unavailable, "the owner is changing the rights; ask again")
 }
@@ -370,14 +369,14 @@ func (c *visit) startOnce(req Request) error {
 			return err
 		}
 	}
-	limit := c.grant.Limits.time()
+	limit := c.grant.Limits.maxTime()
 	timeout := time.Duration(req.Timeout) * time.Second
 	if timeout == 0 || timeout > limit {
 		timeout = limit
 	}
 	spec := Spec{ID: req.ID, Peer: c.peer, Who: c.who, Command: req.Command, Folder: folder, Dir: dir, Env: req.Env,
 		Host: req.Host, Input: req.Input, Network: c.grant.Network, Keep: min(time.Duration(req.Keep)*time.Second, timeout),
-		Timeout: timeout, MaxOutput: c.grant.Limits.output(), Hosts: c.grant.Hosts, Logins: req.Logins}
+		Timeout: timeout, MaxOutput: c.grant.Limits.maxOutput(), Hosts: c.grant.Hosts, Logins: req.Logins}
 	for _, p := range c.grant.Read {
 		if r, err := realPath(p); err == nil && checkShared(r, false) == nil {
 			spec.Read = append(spec.Read, r)
@@ -404,10 +403,10 @@ func (c *visit) startOnce(req Request) error {
 		if _, ok := s.Peers[c.peer]; !ok {
 			return problem(noAccess, "this computer no longer has access")
 		}
-		if !reflect.DeepEqual(s.grant(c.peer), c.grant) {
+		if !reflect.DeepEqual(s.grantOf(c.peer), c.grant) {
 			return errRights
 		}
-		fresh, err = makeSession(rec, c.grant.Limits.sessions())
+		fresh, err = makeSession(rec, c.grant.Limits.maxSessions())
 		return err
 	})
 	if err != nil {
@@ -479,6 +478,19 @@ func needApproval(want Approval) error {
 		return err
 	}
 	return wait
+}
+
+// allow says yes to what the owner has seen, and to nothing that took its place.
+func allow(id string, seen Approval) error {
+	return updateState(func(s *State) error {
+		now, ok := s.Approvals[id]
+		if !ok || !now.same(seen) {
+			return errors.New("it is no longer waiting")
+		}
+		now.Approved = true
+		s.Approvals[id] = now
+		return nil
+	})
 }
 
 func approvalError(id string) error {

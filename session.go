@@ -63,7 +63,9 @@ const (
 	stateRunning  = "running"
 	stateEnded    = "ended"
 	stateLost     = "lost"
+)
 
+const (
 	startTime    = 10 * time.Second
 	keepEnded    = 7 * 24 * time.Hour
 	maxEndedEach = 50
@@ -161,7 +163,7 @@ func makeSession(r Record, limit int) (bool, error) {
 			continue
 		}
 		if old.State == stateLost { // its keeper could not clean up
-			cleanLost(old)
+			cleanLost(old.PID, old.ID, old.Began)
 			old.State = stateEnded
 			saveRecord(old)
 		}

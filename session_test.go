@@ -221,7 +221,7 @@ func TestGit(t *testing.T) {
 		}
 		return string(out)
 	}
-	os.Symlink(r.bin, filepath.Join(bin, gitHelper))
+	os.Symlink(r.bin, filepath.Join(bin, "git-remote-hop"))
 	git("init", "-q", "-b", "main")
 	os.WriteFile(filepath.Join(repo, "a.txt"), []byte("one"), 0o600)
 	git("add", ".")

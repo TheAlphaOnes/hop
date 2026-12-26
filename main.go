@@ -26,7 +26,8 @@ type exitCode int
 
 func (e exitCode) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
 
-func main() {
+// Main runs the command line, and ends the program when something fails.
+func Main() {
 	if len(os.Args) > 1 && os.Args[1] == "inside" { // before hop makes its folder
 		err := runInside(os.Args[2:])
 		fmt.Fprintln(os.Stderr, "hop:", err)
@@ -123,7 +124,7 @@ func rootCommand() *cobra.Command {
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 			for id, p := range s.Peers {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.grant(id))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.grantOf(id))
 			}
 			return w.Flush()
 		}})
@@ -258,15 +259,7 @@ func approve(args []string) error {
 	if strings.TrimSpace(line) != "yes" {
 		return errors.New("not approved")
 	}
-	return updateState(func(s *State) error {
-		now, ok := s.Approvals[args[0]]
-		if !ok || !now.same(a) {
-			return errors.New("it is no longer waiting")
-		}
-		now.Approved = true
-		s.Approvals[args[0]] = now
-		return nil
-	})
+	return allow(args[0], a)
 }
 
 func showLog() error {

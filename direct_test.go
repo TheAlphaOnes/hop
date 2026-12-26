@@ -47,7 +47,10 @@ func TestDirect(t *testing.T) {
 		}
 	}
 	t.Run("stranger", func(t *testing.T) {
-		k, _, _ := genKey()
+		k, _, err := newKey()
+		if err != nil {
+			t.Fatal(err)
+		}
 		path := filepath.Join(r.dir, "stranger")
 		if err := writePrivateKey(path, k); err != nil {
 			t.Fatal(err)
@@ -90,7 +93,7 @@ func TestDirect(t *testing.T) {
 	})
 	t.Run("strangers don't lock friends out for long", func(t *testing.T) {
 		var idle []net.Conn
-		for range maxStrangers + 20 {
+		for range 60 {
 			if c, err := net.Dial("tcp", addr); err == nil {
 				idle = append(idle, c)
 			}

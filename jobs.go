@@ -19,6 +19,8 @@ import (
 	"golang.org/x/term"
 )
 
+const defaultTimeout = 10 * time.Minute
+
 const forever = 365 * 24 * 3600 // the machine shortens it to what it allows
 
 // startJob returns when the machine has started the command.

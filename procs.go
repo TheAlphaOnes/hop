@@ -5,6 +5,9 @@ import (
 	"time"
 )
 
+// sessionVariable marks what belongs to a session, in its environment.
+const sessionVariable = "HOP_SESSION"
+
 type proc struct{ pid, ppid, pgid int }
 
 // below gives all processes that come from root, without root.

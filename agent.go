@@ -377,7 +377,7 @@ func loginCommands() []*cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Println("network:", g.network())
+			fmt.Println("network:", describeNetwork(g.Network, g.Hosts))
 			tellOwn(netPeer)
 			if !lower || stay {
 				return nil

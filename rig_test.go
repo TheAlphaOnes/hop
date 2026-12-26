@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"fmt"
 	"net"
 	"os"
@@ -203,4 +205,13 @@ func pairedVia(t *testing.T, direct bool) *rig {
 	r := newRigVia(t, direct)
 	r.ok(r.agent, "add", r.share())
 	return r
+}
+
+func newKey() (ed25519.PrivateKey, string, error) {
+	_, k, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, "", err
+	}
+	line, err := publicLine(k)
+	return k, line, err
 }

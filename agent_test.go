@@ -88,6 +88,10 @@ func TestAgent(t *testing.T) {
 	}
 	id := regexp.MustCompile(`job ([0-9a-f]+)`).FindStringSubmatch(out)[1]
 	branch := branchOf(id)
+	talk := regexp.MustCompile(`--session-id (\S+)`).FindStringSubmatch(out)
+	if talk == nil {
+		t.Fatal(out)
+	}
 	if !strings.Contains(out, "git fetch hop://box/app "+branch) {
 		t.Fatal(out)
 	}
@@ -101,7 +105,7 @@ func TestAgent(t *testing.T) {
 
 	// The next one goes on in the same place, with the same talk.
 	out, _ = r.hop(r.agent, "agent", "--continue", id, "box", "claude", "more")
-	if !strings.Contains(out, "--resume "+threadID(id)) || !strings.Contains(out, "dir: app."+strings.ReplaceAll(branch, "/", "-")) {
+	if !strings.Contains(out, "--resume "+talk[1]) || !strings.Contains(out, "dir: app."+strings.ReplaceAll(branch, "/", "-")) {
 		t.Fatal(out)
 	}
 	if out := r.ok(r.agent, "run", "box", "cd app && git show "+branch+":done.txt && git worktree list | wc -l"); strings.Join(strings.Fields(out), " ") != "work work 2" {

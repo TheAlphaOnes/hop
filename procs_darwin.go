@@ -96,8 +96,8 @@ func beganAt(pid int) int64 {
 }
 
 // cleanLost ends what a killed keeper left behind.
-func cleanLost(r Record) {
-	if r.PID > 1 && r.Began != 0 && beganAt(r.PID) == r.Began {
-		killAll(r.PID, r.ID)
+func cleanLost(pid int, id string, began int64) {
+	if pid > 1 && began != 0 && beganAt(pid) == began {
+		killAll(pid, id)
 	}
 }

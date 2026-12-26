@@ -89,6 +89,6 @@ func signalCommand(main int, host bool, sig syscall.Signal) {
 }
 
 // The kernel does all of this on Linux: see adoptOrphans and dieTogether.
-func watchFamily(int)   {}
-func cleanLost(Record)  {}
-func beganAt(int) int64 { return 0 }
+func watchFamily(int)              {}
+func cleanLost(int, string, int64) {}
+func beganAt(int) int64            { return 0 }

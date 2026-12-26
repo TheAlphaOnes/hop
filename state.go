@@ -46,9 +46,9 @@ func or(n, standard int) int {
 	return standard
 }
 
-func (l Limits) sessions() int       { return or(l.Sessions, 16) }
-func (l Limits) time() time.Duration { return time.Duration(or(l.Hours, 24)) * time.Hour }
-func (l Limits) output() int64       { return int64(or(l.OutputMB, 256)) << 20 }
+func (l Limits) maxSessions() int       { return or(l.Sessions, 16) }
+func (l Limits) maxTime() time.Duration { return time.Duration(or(l.Hours, 24)) * time.Hour }
+func (l Limits) maxOutput() int64       { return int64(or(l.OutputMB, 256)) << 20 }
 
 type Peer struct {
 	Name  string    `json:"name"`
@@ -77,7 +77,7 @@ type State struct {
 	Approvals      map[string]Approval  `json:"approvals,omitempty"`
 }
 
-func (s *State) grant(peerID string) Grant {
+func (s *State) grantOf(peerID string) Grant {
 	if p, ok := s.Peers[peerID]; ok && p.Grant != nil {
 		return *p.Grant
 	}

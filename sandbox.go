@@ -16,10 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const (
-	cleanPath       = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-	sessionVariable = "HOP_SESSION"
-)
+const cleanPath = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 // sandboxReady says why this machine has no sandbox.
 func sandboxReady() error {

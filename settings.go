@@ -116,7 +116,24 @@ func (all settings) minutes(name string) time.Duration {
 	return time.Duration(all.number(name)) * time.Minute
 }
 
-func changeSetting(name string, change func(settings, setting) error) error {
+func changeSetting(name, value string) error {
+	return updateSettings(name, func(all settings, s setting) error {
+		if err := s.check(value); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		all[name] = value
+		return nil
+	})
+}
+
+func resetSetting(name string) error {
+	return updateSettings(name, func(all settings, _ setting) error {
+		delete(all, name)
+		return nil
+	})
+}
+
+func updateSettings(name string, change func(settings, setting) error) error {
 	s, err := findSetting(name)
 	if err != nil {
 		return err
@@ -144,17 +161,13 @@ func configCommand() *cobra.Command {
 				return errors.New("name one setting to reset")
 			}
 			if reset || len(args) == 2 {
-				if err := changeSetting(args[0], func(all settings, s setting) error {
-					if reset {
-						delete(all, s.name)
-						return nil
-					}
-					if err := s.check(args[1]); err != nil {
-						return fmt.Errorf("%s: %w", s.name, err)
-					}
-					all[s.name] = args[1]
-					return nil
-				}); err != nil {
+				var err error
+				if reset {
+					err = resetSetting(args[0])
+				} else {
+					err = changeSetting(args[0], args[1])
+				}
+				if err != nil {
 					return err
 				}
 				if args[0] == "listen" {

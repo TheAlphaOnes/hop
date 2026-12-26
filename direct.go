@@ -32,14 +32,19 @@ import (
 // certificates to buy or to trust, and no passwords.
 
 const (
-	viaDirect    = "direct"
-	directProto  = "hop/1"
-	greetTime    = 10 * time.Second // to prove who one is
-	silence      = 3 * pingEvery    // after which the other side is gone
-	maxStrangers = 32               // connections that did not prove it yet
-	maxVisits    = 128              // connections of paired computers
-	wireEOF      = 0xffff
-	wireChunk    = 32 << 10
+	directProto = "hop/1"
+	greetTime   = 10 * time.Second // to prove who one is
+	silence     = 3 * pingEvery    // after which the other side is gone
+	wireEOF     = 0xffff
+	wireChunk   = 32 << 10
+)
+
+// viaDirect marks a code and a machine that work without SSH.
+const viaDirect = "direct"
+
+const (
+	maxStrangers = 32  // connections that did not prove who they are yet
+	maxVisits    = 128 // connections of paired computers
 )
 
 // wire carries bytes in pieces with their length, so that there is room for a
@@ -138,11 +143,28 @@ func (w *wire) Read(p []byte) (int, error) {
 
 // gone waits, after the end of the data, until the other side leaves.
 func (w *wire) gone() {
-	for {
+	for w.eof {
 		if n, err := w.header(); err != nil || n != 0 {
 			return
 		}
 	}
+}
+
+// welcome tells a client that it is let in. TLS alone does not: a client can
+// think that it is connected before the machine has looked at its key.
+func (w *wire) welcome() error { return w.mark(0) }
+
+// awaitWelcome gives the reason when the machine did not let this one in.
+func (w *wire) awaitWelcome() error {
+	w.Conn.SetReadDeadline(time.Now().Add(greetTime))
+	var hello [2]byte
+	if _, err := io.ReadFull(w.r, hello[:]); err != nil {
+		return err
+	}
+	if hello != [2]byte{} {
+		return errors.New("it did not answer like hop")
+	}
+	return nil
 }
 
 func (w *wire) CloseWrite() error { return w.mark(wireEOF) }
@@ -240,13 +262,7 @@ func dialDirect(ctx context.Context, t target, req Request) (*link, error) {
 	l := &link{target: t, out: bufio.NewReader(strings.NewReader(""))}
 	w, err := connect(ctx, net.JoinHostPort(t.Address, strconv.Itoa(t.Port)), fields[2], key)
 	if err == nil {
-		// The machine answers with a sign of life when it accepts the key.
-		w.Conn.SetReadDeadline(time.Now().Add(greetTime))
-		var hello [2]byte
-		if _, err = io.ReadFull(w.r, hello[:]); err == nil && hello != [2]byte{} {
-			err = errors.New("it did not answer like hop")
-		}
-		if err != nil {
+		if err = w.awaitWelcome(); err != nil {
 			w.Close()
 		}
 	}
@@ -399,7 +415,7 @@ func serveDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 func receive(c net.Conn, kind, id string) error {
 	w := newWire(c)
 	defer w.Close()
-	if err := w.mark(0); err != nil { // you are welcome
+	if err := w.welcome(); err != nil {
 		return nil
 	}
 	exe, err := os.Executable()
@@ -427,9 +443,7 @@ func receive(c net.Conn, kind, id string) error {
 		io.Copy(in, w)
 		in.Close()
 		io.Copy(io.Discard, w) // the gate may have ended before its input did
-		if w.eof {
-			w.gone()
-		}
+		w.gone()
 		w.Close() // so that the gate can't wait for somebody who left
 	}()
 	io.Copy(w, out)

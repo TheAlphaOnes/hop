@@ -48,7 +48,10 @@ func TestPairing(t *testing.T) {
 		f := filepath.Join(r.agent, "keys", "box.host")
 		good, _ := os.ReadFile(f)
 		defer os.WriteFile(f, good, 0o600)
-		_, key, _ := genKey()
+		_, key, err := newKey()
+		if err != nil {
+			t.Fatal(err)
+		}
 		os.WriteFile(f, []byte("hop-box "+key+"\n"), 0o600)
 		r.fails("another key", r.agent, "run", "box", "echo hi")
 	})

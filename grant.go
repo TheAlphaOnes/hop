@@ -13,31 +13,36 @@ import (
 )
 
 func (g Grant) String() string {
-	s := g.Mode
-	if n := g.network(); n != "off" {
+	return describeRights(g.Mode, g.Network, g.Hosts, g.Logins, g.Read)
+}
+
+// describeRights is how people see rights, on both computers.
+func describeRights(mode string, network bool, hosts, logins, read []string) string {
+	s := mode
+	if n := describeNetwork(network, hosts); n != "off" {
 		s += ", network: " + n
 	}
-	if len(g.Logins) > 0 {
-		s += ", logins: " + strings.Join(g.Logins, " ")
+	if len(logins) > 0 {
+		s += ", logins: " + strings.Join(logins, " ")
 	}
-	if len(g.Read) > 0 {
-		s += ", can read " + strings.Join(g.Read, " ")
+	if len(read) > 0 {
+		s += ", can read " + strings.Join(read, " ")
 	}
 	return s
 }
 
-func (g Grant) network() string {
+func describeNetwork(all bool, hosts []string) string {
 	switch {
-	case g.Network:
+	case all:
 		return "all"
-	case len(g.Hosts) > 0:
-		return strings.Join(g.Hosts, " ")
+	case len(hosts) > 0:
+		return strings.Join(hosts, " ")
 	}
 	return "off"
 }
 
 func (i Info) String() string {
-	g := Grant{Mode: i.Mode, Network: i.Network, Read: i.Read, Hosts: i.Hosts, Logins: i.Logins}
+	g := describeRights(i.Mode, i.Network, i.Hosts, i.Logins, i.Read)
 	s := fmt.Sprintf("name: %s\nsystem: %s/%s\nhop: %s\nmode: %s\nshared folder: %s\nsessions: %d of %d", i.Name, i.System, i.Arch, i.Hop, g, i.Folder, i.Sessions, i.Limits.Sessions)
 	if i.Sandbox != "" {
 		s += "\nno sandbox: " + i.Sandbox
@@ -56,7 +61,7 @@ func changeGrant(peer string, fn func(*Grant) error, limit ...func(*Grant) error
 			if !ok {
 				return fmt.Errorf("there is no paired computer %q; see `hop peers`", peer)
 			}
-			g = s.grant(peer)
+			g = s.grantOf(peer)
 			g.Read, g.Hosts, g.Logins = slices.Clone(g.Read), slices.Clone(g.Hosts), slices.Clone(g.Logins)
 			if err := fn(&g); err != nil {
 				return err
@@ -194,7 +199,7 @@ func grantCommands() []*cobra.Command {
 				return err
 			}
 			fmt.Printf("mode: %s\nshared folder: %s\nlimits: %d sessions, %s and %d MB of output for each\n", g, s.Workspace,
-				g.Limits.sessions(), g.Limits.time(), g.Limits.output()>>20)
+				g.Limits.maxSessions(), g.Limits.maxTime(), g.Limits.maxOutput()>>20)
 			tellOwn(peer)
 			if !lower || stay {
 				return nil

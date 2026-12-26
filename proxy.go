@@ -349,7 +349,7 @@ func (p *proxy) model(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "hop: the owner took this login away", http.StatusUnauthorized)
 		return
 	}
-	base, err := url.Parse(login.url(h))
+	base, err := url.Parse(login.address(h))
 	if err != nil {
 		http.Error(w, "hop: the address of this login is broken", http.StatusBadGateway)
 		return
@@ -436,7 +436,7 @@ type Login struct {
 	URL string `json:"url,omitempty"` // of a gateway, in place of the real API
 }
 
-func (l Login) url(h harness) string {
+func (l Login) address(h harness) string {
 	if l.URL != "" {
 		return l.URL
 	}
