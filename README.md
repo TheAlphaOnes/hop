@@ -18,7 +18,12 @@ approvals and a log.
 
 ## Start
 
-Put `hop` on both computers. On Linux, install bubblewrap too on the machine to
+Download `hop` for both computers from the
+[releases](https://github.com/TheAlphaOnes/hop/releases), name it `hop`, make it executable
+(`chmod +x hop`) and put it in your `PATH`. Or build it: `go build -o hop .`
+
+Linux and macOS can control and be controlled. Windows, Android (Termux) and the BSDs can
+control others. We test Linux, macOS and Windows; the rest is only built. On Linux, install bubblewrap too on the machine to
 control (`sudo apt install bubblewrap`). Without it, hop uses a sandbox of its own that
 [fewer programs like](docs/security.md#linux-without-bubblewrap). Ubuntu allows neither
 until you add a rule; hop tells you which.

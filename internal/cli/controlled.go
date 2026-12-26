@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux || darwin
 
 package cli
 
@@ -14,8 +14,8 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/session"
 )
 
-// This file has the commands of a computer that is controlled. Windows is not
-// one of those yet.
+// This file has the commands of a computer that is controlled. hop has a sandbox
+// for Linux and macOS only.
 
 // runInSandbox is for the processes that hop starts to make a sandbox. They
 // come before all else, because in there hop has no folder of its own.
