@@ -143,7 +143,7 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     for (const [name, said, exit] of [["interrupt", "int", 5], ["terminate", "term", 6]] as const) {
       const session = await box.start(trap)
       const all = await read(session, (all, event) => all === "ready\n" && event.type === "stdout" && session.sendSignal(name))
-      assert.ok(all.endsWith(`${said}\n`), all) // the shell may complain in between
+      assert.ok(all.includes(`${said}\n`), all) // the shell may complain before or after
       assert.deepEqual(await session.wait(), { reason: "exit", code: exit })
     }
     const session = await box.start(["sleep", "60"])
