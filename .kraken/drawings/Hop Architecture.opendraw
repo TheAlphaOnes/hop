@@ -498,9 +498,9 @@
       "strokeStyle": "solid",
       "roughness": 1,
       "opacity": 100,
-      "seed": 428070731,
+      "seed": 27324286,
       "version": 1,
-      "versionNonce": "LYJ959of",
+      "versionNonce": "P6pjMKFV",
       "locked": false,
       "groupIds": [],
       "frameId": null,
@@ -641,7 +641,7 @@
       "x": 560,
       "y": 440,
       "width": 380,
-      "height": 130,
+      "height": 135,
       "angle": 0,
       "strokeColor": "#1971c2",
       "backgroundColor": "#a5d8ff",
@@ -650,9 +650,9 @@
       "strokeStyle": "solid",
       "roughness": 1,
       "opacity": 100,
-      "seed": 591751324,
+      "seed": 1598026030,
       "version": 1,
-      "versionNonce": "p5f4aMCk",
+      "versionNonce": "Ho2pBfNP",
       "locked": false,
       "groupIds": [],
       "frameId": null,
@@ -1917,10 +1917,10 @@
     {
       "id": "cli-to-client",
       "type": "arrow",
-      "x": 500.02226313720956,
-      "y": 353.9680468598763,
-      "width": 132.47213707520467,
-      "height": 80.03195314012368,
+      "x": 499.43825663505135,
+      "y": 354.37516776767376,
+      "width": 130.30024705131228,
+      "height": 79.62483223232624,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1941,8 +1941,8 @@
           "y": 0
         },
         {
-          "x": 132.47213707520467,
-          "y": 80.03195314012368
+          "x": 130.30024705131228,
+          "y": 79.62483223232624
         }
       ],
       "startBinding": {
@@ -1968,9 +1968,9 @@
     {
       "id": "mcp-to-client",
       "type": "arrow",
-      "x": 728.8264667979254,
+      "x": 728.7297176853779,
       "y": 346,
-      "width": 11.738756716636772,
+      "width": 11.609734441311389,
       "height": 88,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1992,7 +1992,7 @@
           "y": 0
         },
         {
-          "x": 11.738756716636772,
+          "x": 11.609734441311389,
           "y": 88
         }
       ],
@@ -2019,10 +2019,10 @@
     {
       "id": "api-to-client",
       "type": "arrow",
-      "x": 969.1263181418833,
-      "y": 345.9893967719771,
-      "width": 121.25303821868295,
-      "height": 88.01060322802289,
+      "x": 970.1109393476526,
+      "y": 346,
+      "width": 119.90588193923986,
+      "height": 88,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2043,8 +2043,8 @@
           "y": 0
         },
         {
-          "x": -121.25303821868295,
-          "y": 88.01060322802289
+          "x": -119.90588193923986,
+          "y": 88
         }
       ],
       "startBinding": {
@@ -2070,10 +2070,10 @@
     {
       "id": "githelper-to-client",
       "type": "arrow",
-      "x": 1274.808911572895,
-      "y": 317.58862934367494,
-      "width": 345.07038782620214,
-      "height": 123.24349319708074,
+      "x": 1274.8945247004237,
+      "y": 317.97531215632597,
+      "width": 343.52958427996066,
+      "height": 124.05671228395016,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2094,8 +2094,8 @@
           "y": 0
         },
         {
-          "x": -345.07038782620214,
-          "y": 123.24349319708074
+          "x": -343.52958427996066,
+          "y": 124.05671228395016
         }
       ],
       "startBinding": {
@@ -2122,9 +2122,9 @@
       "id": "client-to-cfiles",
       "type": "arrow",
       "x": 946,
-      "y": 505.01237788063787,
+      "y": 506.7350731481217,
       "width": 328,
-      "height": 0.00104129959271404,
+      "height": 1.3029261153494076,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2146,7 +2146,7 @@
         },
         {
           "x": 328,
-          "y": -0.00104129959271404
+          "y": -1.3029261153494076
         }
       ],
       "startBinding": {
@@ -2172,10 +2172,10 @@
     {
       "id": "client-to-ssh",
       "type": "arrow",
-      "x": 683.998697851598,
-      "y": 576,
-      "width": 81.86651906770794,
-      "height": 88,
+      "x": 680.8689462132318,
+      "y": 581,
+      "width": 78.12362085963764,
+      "height": 83,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2196,8 +2196,8 @@
           "y": 0
         },
         {
-          "x": -81.86651906770794,
-          "y": 88
+          "x": -78.12362085963764,
+          "y": 83
         }
       ],
       "startBinding": {
@@ -2223,10 +2223,10 @@
     {
       "id": "client-to-tls",
       "type": "arrow",
-      "x": 819.371805262399,
-      "y": 576,
-      "width": 85.95059465946042,
-      "height": 88,
+      "x": 822.6576908419668,
+      "y": 581,
+      "width": 82.02097446310881,
+      "height": 83,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2247,8 +2247,8 @@
           "y": 0
         },
         {
-          "x": 85.95059465946042,
-          "y": 88
+          "x": 82.02097446310881,
+          "y": 83
         }
       ],
       "startBinding": {
@@ -3412,36 +3412,6 @@
       "lineHeight": 1.25
     },
     {
-      "id": "cli-text",
-      "type": "text",
-      "x": 288.34999084472656,
-      "y": 225,
-      "width": 203.30001831054688,
-      "height": 125,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "seed": 1983369111,
-      "version": 1,
-      "versionNonce": "Wpa7AIUI",
-      "locked": false,
-      "groupIds": [],
-      "frameId": null,
-      "text": "cli\nrun, start, agent,\nfetch, terminal, open,\nports, copy, status,\nsetup",
-      "originalText": "cli\nrun, start, agent, fetch, terminal, open, ports, copy, status, setup",
-      "containerId": "cli",
-      "fontSize": 20,
-      "fontFamily": "hand",
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "lineHeight": 1.25
-    },
-    {
       "id": "mcp-text",
       "type": "text",
       "x": 614.7599945068359,
@@ -3465,36 +3435,6 @@
       "text": "hop mcp\n14 tools, and the skill",
       "originalText": "hop mcp\n14 tools, and the skill",
       "containerId": "mcp",
-      "fontSize": 20,
-      "fontFamily": "hand",
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "lineHeight": 1.25
-    },
-    {
-      "id": "client-text",
-      "type": "text",
-      "x": 570.2799987792969,
-      "y": 455,
-      "width": 359.44000244140625,
-      "height": 100,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "seed": 1832365359,
-      "version": 1,
-      "versionNonce": "tmKSdJME",
-      "locked": false,
-      "groupIds": [],
-      "frameId": null,
-      "text": "client\nfinds the machine, checks its pinned\nkey, sends the project with git,\nconnects again without losing a byte",
-      "originalText": "client\nfinds the machine, checks its pinned key, sends the project with git, connects again without losing a byte",
-      "containerId": "client",
       "fontSize": 20,
       "fontFamily": "hand",
       "textAlign": "center",
@@ -3619,6 +3559,66 @@
       "fontFamily": "hand",
       "textAlign": "left",
       "verticalAlign": "top",
+      "lineHeight": 1.25
+    },
+    {
+      "id": "cli-text",
+      "type": "text",
+      "x": 281.7199935913086,
+      "y": 225,
+      "width": 216.5600128173828,
+      "height": 125,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "seed": 539660121,
+      "version": 1,
+      "versionNonce": "i59pQmaa",
+      "locked": false,
+      "groupIds": [],
+      "frameId": null,
+      "text": "cli\nrun, start, agent,\nwatch, fetch, terminal,\nopen, ports, copy,\nstatus, setup",
+      "originalText": "cli\nrun, start, agent, watch, fetch, terminal, open, ports, copy, status, setup",
+      "containerId": "cli",
+      "fontSize": 20,
+      "fontFamily": "hand",
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1.25
+    },
+    {
+      "id": "client-text",
+      "type": "text",
+      "x": 568.7599945068359,
+      "y": 445,
+      "width": 362.4800109863281,
+      "height": 125,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "seed": 293430576,
+      "version": 1,
+      "versionNonce": "Y37QFZ2M",
+      "locked": false,
+      "groupIds": [],
+      "frameId": null,
+      "text": "client\nfinds the machine or picks one, takes\nthe address that answers with its\npinned key, connects again without\nlosing a byte",
+      "originalText": "client\nfinds the machine or picks one, takes the address that answers with its pinned key, connects again without losing a byte",
+      "containerId": "client",
+      "fontSize": 20,
+      "fontFamily": "hand",
+      "textAlign": "center",
+      "verticalAlign": "middle",
       "lineHeight": 1.25
     }
   ],
