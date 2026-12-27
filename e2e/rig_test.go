@@ -10,8 +10,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -143,6 +145,23 @@ func (r *rig) reachable() {
 	r.t.Fatal("the server did not start")
 }
 
+var lastPort atomic.Int32
+
+// freePort gives one that no other test gets, and not one of those that the system
+// gives to outgoing connections: such a port could be taken again before its use.
+func freePort(t *testing.T) string {
+	t.Helper()
+	for range 1000 {
+		port := 10000 + (os.Getpid()*61+int(lastPort.Add(1)))%22000
+		if l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+			l.Close()
+			return strconv.Itoa(port)
+		}
+	}
+	t.Fatal("no free port")
+	return ""
+}
+
 func newRig(t *testing.T) *rig { return newRigVia(t, allDirect()) }
 
 func newRigVia(t *testing.T, direct bool) *rig {
@@ -183,12 +202,7 @@ func newRigVia(t *testing.T, direct bool) *rig {
 			t.Fatalf("%s", out)
 		}
 	}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.port = fmt.Sprint(l.Addr().(*net.TCPAddr).Port)
-	l.Close()
+	r.port = freePort(t)
 	conf := fmt.Sprintf("ListenAddress 127.0.0.1\nPort %s\nHostKey %s\nAuthorizedKeysFile %q\nPidFile none\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nMaxStartups 100\n", r.port, p("hostkey"), r.authorized)
 	os.WriteFile(p("sshd_config"), []byte(conf), 0o600)
 	if direct {
