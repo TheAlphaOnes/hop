@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use hop_client::{EndReason, Error, ErrorCode, Event, Hop, Input, Machine, Options, Session};
+use hop_client::{EndReason, Error, ErrorCode, Event, Hop, Input, Machine, News, Options, Session};
 
 /// Ends with its folder.
 struct Fake {
@@ -265,4 +265,62 @@ fn detach_ends_every_wait() {
     assert!(start.elapsed() < Duration::from_secs(1), "{:?}", start.elapsed());
     assert!(session.take_stdin().unwrap().write_all(b"x").is_err());
     assert_eq!(*session.wait().unwrap_err().code(), ErrorCode::Detached);
+}
+
+fn told(news: &Result<News, Error>) -> String {
+    match news {
+        Ok(News::State { machine, .. }) => format!("{machine} state"),
+        Ok(News::Link { machine, link }) => format!("{machine} {link:?}"),
+        Ok(News::Approval { machine, approval }) => format!("{machine} {}", approval.id),
+        Ok(News::Error { machine, error }) => format!("{machine} {}", error.code()),
+        Ok(other) => format!("{other:?}"),
+        Err(error) => format!("end {}", error.code()),
+    }
+}
+
+#[test]
+fn news_and_errors_of_one_machine_or_of_all() {
+    let fake = Fake::new(
+        r#"echo '{"machine":"box","event":{"type":"weather"}}'
+        echo '{"machine":"box","event":{"type":"state","sessions":[],"approvals":[],"new":1}}'
+        echo '{"machine":"box","link":"shaky"}'; echo '{"machine":"box","link":"lost"}'
+        echo '{"machine":"pi","error":{"code":"no_access","message":"revoked"}}'
+        echo '{"machine":"box","event":{"type":"approval","approval":{"id":"5b8e02c1","command":["x"]}}}'
+        echo '{"error":{"code":"no_access","message":"all are gone"}}'"#,
+    );
+    let all: Vec<_> = fake.hop().watch(&[]).unwrap().map(|news| told(&news)).collect();
+    assert_eq!(all, ["box state", "box Lost", "pi no_access", "box 5b8e02c1", "end no_access"]);
+    assert!(fake.got().contains("\"op\":\"watch\""));
+}
+
+#[test]
+fn dropping_a_watch_ends_hop() {
+    let fake = Fake::new(
+        r#"echo '{"machine":"box","event":{"type":"state","sessions":[],"approvals":[]}}'
+        cat >/dev/null; echo done >"$0.done""#,
+    );
+    let mut watch = fake.hop().watch(&["box"]).unwrap();
+    assert_eq!(told(&watch.next().unwrap()), "box state");
+    drop(watch);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !fake.folder.join("hop.done").exists() {
+        assert!(Instant::now() < deadline, "hop goes on");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_session_knows_the_machine_that_a_selector_chose() {
+    let fake = Fake::new(
+        r#"case $request in
+        *'"op":"stop"'*'"machine":"pi"'* | *'"machine":"pi"'*'"op":"stop"'*) echo '{"ok":{}}' ;;
+        *'"op":"stop"'*) echo '{"error":{"code":"not_found","message":"wrong machine"}}' ;;
+        *) echo '{"v":1,"session":"9f2c41d07ab35e18","machine":"pi"}'
+           echo '{"end":{"reason":"exit","code":0}}' ;;
+        esac"#,
+    );
+    let session = fake.hop().machine("@any").start("x", Options::default()).unwrap();
+    assert_eq!(session.machine(), "pi");
+    session.wait().unwrap();
+    session.stop().unwrap();
 }

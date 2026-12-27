@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -119,6 +120,38 @@ func stopLeft(t client.Target, r interface{ Stop() error }) {
 	}
 }
 
+// chosenName gives the machine that a selector such as @linux chooses, and says
+// which one. A name stays as it is.
+func chosenName(ctx context.Context, name string) (string, error) {
+	if !client.IsSelector(name) {
+		return name, nil
+	}
+	name, err := client.Pick(ctx, name)
+	if err == nil {
+		fmt.Fprintln(os.Stderr, "on", name)
+	}
+	return name, err
+}
+
+// chosenNames does the same for each selector in a list such as "pi,@linux". One
+// that chooses a machine of the list adds nothing.
+func chosenNames(ctx context.Context, names string) (string, error) {
+	if !strings.Contains(names, "@") {
+		return names, nil
+	}
+	var list []string
+	for entry := range strings.SplitSeq(names, ",") {
+		name, err := chosenName(ctx, strings.TrimSpace(entry))
+		if err != nil {
+			return "", err
+		}
+		if !slices.Contains(list, name) {
+			list = append(list, name)
+		}
+	}
+	return strings.Join(list, ","), nil
+}
+
 // chosenMachines reads "pi,mac" and "all".
 func chosenMachines(names string) ([]client.Target, error) {
 	list := strings.Split(names, ",")
@@ -225,13 +258,17 @@ func jobCommands() []*cobra.Command {
 	var ro, eo, so, lo runOptions
 	var tty bool
 	run := flags(&ro, &cobra.Command{Use: "run <machine>[,<machine>...]|all <command>", Short: "Run a shell command and wait for it",
-		Example: "  hop run box \"npm test\"\n  hop run --dir myapp box \"make\"\n  hop run pi,mac \"uname -a\"     on several at once, or on \"all\"\n  hop run --here box \"npm test\"  on the files here, also those not committed", Args: cobra.MinimumNArgs(2),
+		Example: "  hop run box \"npm test\"\n  hop run --dir myapp box \"make\"\n  hop run pi,mac \"uname -a\"     on several at once, or on \"all\"\n  hop run @linux \"make\"           on the least busy Linux machine\n  hop run --here box \"npm test\"  on the files here, also those not committed", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := request(ro, proto.Shell(strings.Join(args[1:], " ")))
 			if err != nil {
 				return err
 			}
-			targets, err := chosenMachines(args[0])
+			names, err := chosenNames(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			targets, err := chosenMachines(names)
 			if err != nil {
 				return err
 			}
@@ -251,15 +288,19 @@ func jobCommands() []*cobra.Command {
 	execute := flags(&eo, &cobra.Command{Use: "exec <machine> -- <program> [arguments]", Short: "Run a program as if it were here, also through a lost connection",
 		Example: "  hop exec box -- python3 -i\n  hop exec --tty box -- vim notes.txt\n  hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose\n  hop exec --here box -- python3 check.py", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			t, err := client.FindMachine(args[0])
-			if err != nil {
-				return err
-			}
 			command := args[1:]
 			if command[0] == "--" {
 				command = command[1:]
 			}
 			req, err := request(eo, command)
+			if err != nil {
+				return err
+			}
+			name, err := chosenName(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			t, err := client.FindMachine(name)
 			if err != nil {
 				return err
 			}
@@ -285,14 +326,18 @@ func jobCommands() []*cobra.Command {
 	execute.Flags().BoolVar(&eo.verbose, "verbose", false, "tell when the connection is lost")
 
 	start := flags(&so, &cobra.Command{Use: "start <machine> <command>", Short: "Start a job that goes on by itself",
-		Example: "  hop start box \"make release\"\n  hop start --here box \"npm test\"\n  hop logs -f box <job>", Args: cobra.MinimumNArgs(2),
+		Example: "  hop start box \"make release\"\n  hop start @any \"make release\"   on the least busy machine\n  hop start --here box \"npm test\"\n  hop logs -f box <job>", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := request(so, proto.Shell(strings.Join(args[1:], " ")))
 			if err != nil {
 				return err
 			}
+			name, err := chosenName(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
 			if so.here {
-				t, err := client.FindMachine(args[0])
+				t, err := client.FindMachine(name)
 				if err != nil {
 					return err
 				}
@@ -300,7 +345,7 @@ func jobCommands() []*cobra.Command {
 					return err
 				}
 			}
-			id, err := client.StartJob(cmd.Context(), args[0], req)
+			id, err := client.StartJob(cmd.Context(), name, req)
 			if err == nil {
 				fmt.Println(id)
 			}

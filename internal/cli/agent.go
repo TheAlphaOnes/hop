@@ -21,16 +21,20 @@ func agentCommand() *cobra.Command {
 		Example: "  hop agent --here box claude \"fix the failing tests\"     on the project here, on a branch of its own\n  hop agent --dir myapp --branch box claude \"fix the failing tests\"\n  hop agent -d box codex \"update the docs\"     in the background",
 		Long:    "Give a task to a coding agent that runs on a machine, without questions.\nIn the sandbox, the owner prepares it there once with `hop login claude`.\nWith full rights, it can also use the login that the agent has there already.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			t, err := client.FindMachine(args[0])
-			if err != nil {
-				return err
-			}
 			env, err := chosenEnv(o.env)
 			if err != nil {
 				return err
 			}
 			a.Name, a.Task = args[1], strings.Join(args[2:], " ")
 			if err := hereAlone(o, a.Continue); err != nil {
+				return err
+			}
+			name, err := chosenName(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			t, err := client.FindMachine(name)
+			if err != nil {
 				return err
 			}
 			req := proto.Request{Op: "start", ID: proto.LongID(), Agent: &a, Dir: o.dir, Env: env, Timeout: int(o.timeout.Seconds()), Keep: client.Forever}
@@ -49,7 +53,7 @@ func agentCommand() *cobra.Command {
 				if here != nil {
 					id, err = here.StartAgent(cmd.Context(), t, req)
 				} else {
-					id, err = client.StartJob(cmd.Context(), args[0], req)
+					id, err = client.StartJob(cmd.Context(), t.Name, req)
 				}
 				if err != nil {
 					return err

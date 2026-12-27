@@ -51,31 +51,32 @@ const (
 
 // Request is the first line of a connection.
 type Request struct {
-	V       int               `json:"v"`
-	Op      string            `json:"op"`
-	Machine string            `json:"machine,omitempty"` // only for `hop api`
-	Name    string            `json:"name,omitempty"`    // only for `hop api`
-	Code    string            `json:"code,omitempty"`    // only for `hop api`
-	Key     string            `json:"key,omitempty"`
-	Client  string            `json:"client,omitempty"`
-	Path    string            `json:"path,omitempty"`
-	Data    []byte            `json:"data,omitempty"`
-	Command []string          `json:"command,omitempty"`
-	Dir     string            `json:"dir,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Host    bool              `json:"host,omitempty"`
-	Input   bool              `json:"input,omitempty"`
-	Keep    int               `json:"keep,omitempty"`    // seconds
-	Timeout int               `json:"timeout,omitempty"` // seconds
-	ID      string            `json:"id,omitempty"`
-	Session string            `json:"session,omitempty"`
-	From    int64             `json:"from,omitempty"`
-	Max     int64             `json:"max,omitempty"`
-	Watch   bool              `json:"watch,omitempty"`
-	Port    int               `json:"port,omitempty"`
-	Quick   bool              `json:"quick,omitempty"`  // info without the load, which takes a moment
-	Agent   *Agent            `json:"agent,omitempty"`  // in place of command
-	Logins  []string          `json:"logins,omitempty"` // keys of the owner to use, unseen
+	V        int               `json:"v"`
+	Op       string            `json:"op"`
+	Machine  string            `json:"machine,omitempty"`  // only for `hop api`
+	Machines []string          `json:"machines,omitempty"` // only for watch of `hop api`; none is all
+	Name     string            `json:"name,omitempty"`     // only for `hop api`
+	Code     string            `json:"code,omitempty"`     // only for `hop api`
+	Key      string            `json:"key,omitempty"`
+	Client   string            `json:"client,omitempty"`
+	Path     string            `json:"path,omitempty"`
+	Data     []byte            `json:"data,omitempty"`
+	Command  []string          `json:"command,omitempty"`
+	Dir      string            `json:"dir,omitempty"`
+	Env      map[string]string `json:"env,omitempty"`
+	Host     bool              `json:"host,omitempty"`
+	Input    bool              `json:"input,omitempty"`
+	Keep     int               `json:"keep,omitempty"`    // seconds
+	Timeout  int               `json:"timeout,omitempty"` // seconds
+	ID       string            `json:"id,omitempty"`
+	Session  string            `json:"session,omitempty"`
+	From     int64             `json:"from,omitempty"`
+	Max      int64             `json:"max,omitempty"`
+	Watch    bool              `json:"watch,omitempty"`
+	Port     int               `json:"port,omitempty"`
+	Quick    bool              `json:"quick,omitempty"`  // info without the load, which takes a moment
+	Agent    *Agent            `json:"agent,omitempty"`  // in place of command
+	Logins   []string          `json:"logins,omitempty"` // keys of the owner to use, unseen
 
 	Tail  int64 `json:"tail,omitempty"`  // with attach: only about the last bytes, in place of from
 	Aside bool  `json:"aside,omitempty"` // with start: a step of hop itself, forgotten once its end was seen
@@ -83,7 +84,8 @@ type Request struct {
 	Terminal *Terminal `json:"terminal,omitempty"` // with start: a terminal in place of pipes
 }
 
-// Frame is one line of the answer. End, OK or Error is the last one.
+// Frame is one line of the answer. End, OK or Error is the last one. A watch of
+// `hop api` tells of errors of one machine too, which have its name and are not.
 type Frame struct {
 	V       int             `json:"v,omitempty"`
 	Session string          `json:"session,omitempty"`
@@ -98,9 +100,12 @@ type Frame struct {
 	Error   *Problem        `json:"error,omitempty"`
 
 	Terminal bool `json:"terminal,omitempty"` // with the first answer: the session has one
+
+	Event   *Event `json:"event,omitempty"`   // of a watch
+	Machine string `json:"machine,omitempty"` // only from `hop api`: whose news, or the one that a selector chose
 }
 
-func (f *Frame) Last() bool { return f.End != nil || f.OK != nil || f.Error != nil }
+func (f *Frame) Last() bool { return f.End != nil || f.OK != nil || f.Error != nil && f.Machine == "" }
 
 // InputFrame is each line that the client sends after an attach.
 type InputFrame struct {

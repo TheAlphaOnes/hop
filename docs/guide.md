@@ -163,6 +163,31 @@ Flags go before the name of the machine. All that lists or shows something has `
 `hop share`. `hop status box` fails when the machine does not answer. hop asks questions only in a terminal,
 and only when you leave something out. For more, take an [SDK](sdk.md).
 
+## Let hop choose the machine
+
+Where `run`, `start`, `exec`, `agent` or `terminal` take a machine, `@any` takes the least busy one. `@linux`,
+`@darwin`, `@arm64` and `@linux/arm64` take the least busy of those that fit. Read-only and offline machines are left
+out. hop says which one it chose, and you go on with its name:
+
+    $ hop start @linux "make release"
+    on box
+    9f2c41d07ab35e18
+    $ hop logs -f box 9f2c41d07ab35e18
+
+`hop run pi,@linux "uname -a"` works too.
+
+## What happens on your machines
+
+`hop watch` tells what starts and ends on all your machines, which commands wait for a yes, and which machines are
+offline, one line for each, until you press ctrl+c:
+
+    14:02:11  box  started  9f2c41d07ab35e18  sh: "npm test"
+    14:02:19  box  ended    9f2c41d07ab35e18  exit code: 0  sh: "npm test"
+    14:03:00  pi   offline
+
+`hop watch box,pi` takes some of them, and `--json` prints lines for programs, such as the sidebar of a harness. It
+tells only of what this computer started. An agent that waits for one job uses `wait_for_job` or `hop logs -f` instead.
+
 ## Settings
 
 ```sh

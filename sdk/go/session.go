@@ -19,12 +19,14 @@ import (
 // ahead. The command itself does not wait for you.
 type Session struct {
 	ID string // for Attach
+	// Machine runs it, also when a selector such as @linux chose it.
+	Machine string
 	// Stdin waits while the command does not read. It gives io.ErrClosedPipe
 	// when the session is over or has no Pipe for it. Close ends the input.
 	Stdin          io.WriteCloser
 	Stdout, Stderr io.Reader // with Pipe in Options
 
-	machine  *Machine
+	on       *Machine
 	hop      *process
 	o        Options
 	mu       sync.Mutex
@@ -64,8 +66,12 @@ func (m *Machine) open(ctx context.Context, r request, o Options) (*Session, err
 		p.finish(f, nil)
 		return nil, ctx.Err()
 	}
+	// A selector as the name chose a machine, which all that follows is for.
+	if f.Machine != "" {
+		m = m.hop.Machine(f.Machine)
+	}
 	from, _ := r["from"].(int64)
-	s := &Session{ID: f.Session, machine: m, hop: p, o: o, position: from}
+	s := &Session{ID: f.Session, Machine: m.Name, on: m, hop: p, o: o, position: from}
 	s.cond = sync.NewCond(&s.mu)
 	in := &stdin{hop: p, closed: o.Stdin == nil}
 	s.Stdin, s.Stdout, s.Stderr = in, reader{s, false}, reader{s, true}
@@ -227,7 +233,7 @@ const (
 func (s *Session) Signal(sig Signal) error { return s.hop.send(request{"signal": sig}) }
 
 // Stop ends the session, and returns when it is over there. Wait gives its end.
-func (s *Session) Stop(ctx context.Context) error { return s.machine.Stop(ctx, s.ID) }
+func (s *Session) Stop(ctx context.Context) error { return s.on.Stop(ctx, s.ID) }
 
 // Detach leaves the session, which goes on for its Keep, and returns when hop is
 // gone. Everybody who waits gets ErrDetached. After the end it does nothing.

@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	level := flag.String("level", "", "a level that the gate must have: core, sessions, files or terminal (default: those that its info names)")
+	level := flag.String("level", "", "a level that the gate must have: core, sessions, news, files or terminal (default: those that its info names)")
 	flag.Parse()
 	if flag.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: conformance [--level sessions] -- <command that starts a gate>")

@@ -24,6 +24,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | When the machine refuses the key, ssh may try your own keys. It then gets the harmless command `exit 1` | A | `client`: `dial` |
 | The machine checks the rights, not the client | A | `machine`: `gate` |
 | No record, no action. The keeper writes how it ended | A | `audit` |
+| A watch tells only of the sessions and approvals of the computer that asks, and ends when that computer is revoked | A | `machine`: `watch` |
 | Only the owner approves and changes rights. MCP, `hop api` and the SDKs can't | A | `docs/protocol.md` |
 | An approval is for one computer, these arguments, this folder, with or without input and terminal, once, for 10 minutes | A | `machine`: `Approval.same` |
 | Commands are lists of arguments and never go through a shell of hop. None begins with a dash | A | `machine`: `startOnce` |
@@ -36,6 +37,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Lines, waiting input, connections and approvals have a limit. Time, output and sessions have one when the owner sets it, and output never fills the disk | A, B | `hop mode`, `session`: `diskIsFull` |
 | The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
 | `hop fetch` takes one branch. The names of it and of its folder are checked before git gets them, and `--apply` can't write outside of the repository | B | `client`: `FetchWork`, `git apply` |
+| News of a machine is passed on only with well-formed ids, so none can put a command into the line that a person is asked to run | B | `client`: `trusted` |
 | Text from a machine can't control the terminal, except in `hop terminal` and with `--raw` | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
 | With SSH, nothing new listens in the network | C | |

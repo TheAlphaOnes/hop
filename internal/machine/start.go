@@ -55,7 +55,7 @@ func (c *visit) start(req proto.Request) error {
 			return err
 		}
 		if _, known := s.Peers[c.peer]; !known {
-			return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
+			return noAccess()
 		}
 		c.state, c.grant = s, s.GrantOf(c.peer)
 	}
@@ -146,7 +146,7 @@ func (c *visit) startOnce(req proto.Request) error {
 		}
 	}
 	rec.Command, rec.Dir, rec.Host, rec.State, rec.Started = req.Command, dir, req.Host, proto.StateStarting, time.Now().UTC()
-	rec.Terminal = req.Terminal != nil
+	rec.Terminal, rec.Aside = req.Terminal != nil, req.Aside
 
 	// The same start can come twice, when the first answer was lost.
 	if old, err := session.Load(req.ID); err == nil && old.Peer == c.peer {
@@ -177,7 +177,7 @@ func (c *visit) startOnce(req proto.Request) error {
 	fresh := false
 	err = updateState(func(s *State) error {
 		if _, ok := s.Peers[c.peer]; !ok {
-			return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
+			return noAccess()
 		}
 		if !reflect.DeepEqual(s.GrantOf(c.peer), c.grant) {
 			return errRights

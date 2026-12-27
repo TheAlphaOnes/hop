@@ -326,12 +326,15 @@ impl Machine {
     ) -> Result<Session, Error> {
         fields["machine"] = self.name.as_str().into();
         let (process, mut frames) = Process::start(&self.hop, op, fields)?;
-        let id = loop {
-            if let Some(id) = frames.next()?.session {
-                break id;
+        let (id, chosen) = loop {
+            let frame = frames.next()?;
+            if let Some(id) = frame.session {
+                break (id, frame.machine);
             }
         };
-        Ok(Session::new(id, self.clone(), process, frames, from, has_stdin))
+        // A selector as the name chose a machine, which all that follows is for.
+        let on = chosen.map_or_else(|| self.clone(), |name| self.hop.machine(name));
+        Ok(Session::new(id, on, process, frames, from, has_stdin))
     }
 }
 

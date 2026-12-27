@@ -28,7 +28,10 @@ pub struct Frame {
     pub link: Option<String>,
     pub end: Option<End>,
     pub ok: Option<Value>,
-    error: Option<Error>,
+    pub error: Option<Error>,
+    /// Of news, or the machine that a selector chose.
+    pub machine: Option<String>,
+    pub event: Option<Value>,
 }
 
 /// Dropping it leaves, like [`Process::leave`].
@@ -202,7 +205,14 @@ impl Frames {
         let mut frame: Frame = serde_json::from_slice(&line).map_err(|error| {
             Error::new(ErrorCode::HopFailed, format!("hop sent a broken line: {error}"))
         })?;
-        frame.error.take().map_or(Ok(frame), Err)
+        // An error with a machine ends the news of that machine, not hop.
+        match frame.error.take() {
+            Some(error) if frame.machine.is_none() => Err(error),
+            error => {
+                frame.error = error;
+                Ok(frame)
+            }
+        }
     }
 }
 

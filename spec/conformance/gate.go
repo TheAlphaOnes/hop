@@ -30,9 +30,16 @@ type line struct {
 	Out      []byte          `json:"out"`
 	Err      []byte          `json:"err"`
 	Pos      int64           `json:"pos"`
+	Event    *event          `json:"event"`
 	End      *end            `json:"end"`
 	OK       json.RawMessage `json:"ok"`
 	Error    *problem        `json:"error"`
+}
+
+type event struct {
+	Type     string
+	Sessions []struct{ ID string }
+	Session  struct{ ID string }
 }
 
 type end struct {

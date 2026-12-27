@@ -46,6 +46,7 @@ var checks = []check{
 	{"sessions", []string{"sessions", "stop"}, "stop ends a session, and sessions tells it", stop},
 	{"sessions", []string{"logs"}, "logs gives the output so far, and a pos to go on from", logs},
 	{"sessions", []string{"attach", "stop", "logs"}, "a session that is not there gives not_found", notFound},
+	{"news", []string{"watch", "attach"}, "a watch tells what lives, and then what starts and ends", news},
 	{"files", []string{"list", "read", "write"}, "a file that is written can be listed and read", files},
 	{"files", []string{"list", "read", "write"}, "nobody gets out of the shared folder with ..", outside},
 	{"terminal", []string{"terminal"}, "a session with a terminal has one, of the right size", terminal},
@@ -505,6 +506,44 @@ func notFound(g *gate) error {
 		}
 	}
 	return nil
+}
+
+func news(g *gate) error {
+	c, old, _, err := begin(g, "echo ready; read -r l", true, "ready")
+	if err != nil {
+		return err
+	}
+	defer c.cut()
+	w, err := g.ask(object{"op": "watch"})
+	if err != nil {
+		return err
+	}
+	defer w.cut()
+	first, err := w.next()
+	if err != nil {
+		return err
+	}
+	if first.Event == nil || first.Event.Type != "state" || !slices.ContainsFunc(first.Event.Sessions, func(s struct{ ID string }) bool { return s.ID == old }) {
+		return errors.New("the first line is not a state with the session that lives")
+	}
+	id := newID()
+	if _, err := g.run(object{"id": id, "keep": 60, "command": sh("true")}); err != nil {
+		return err
+	}
+	var told []string
+	for !slices.Contains(told, "ended "+id) {
+		l, err := w.next()
+		if err != nil {
+			return err
+		}
+		if l.Event != nil && l.Event.Session.ID == id { // others may work there too
+			told = append(told, l.Event.Type+" "+l.Event.Session.ID)
+		}
+	}
+	if err := same("the news", told, []string{"started " + id, "ended " + id}); err != nil {
+		return err
+	}
+	return errors.Join(c.send(object{"in": []byte("\n"), "at": 0}), c.rest(&result{}, nil))
 }
 
 func files(g *gate) error {

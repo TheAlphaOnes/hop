@@ -230,6 +230,18 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     spawnSync(program!, ["--home", HOP_TARGET, "mode", "sandbox"])
   })
 
+  test("watch", async () => {
+    const seen: string[] = []
+    let id = ""
+    for await (const news of hop.watch({ machines: ["box"] })) {
+      if (news.type === "state") id = (await box.start("exit 3")).id
+      else if ((news.type === "started" || news.type === "ended") && news.session.id === id) seen.push(news.type)
+      if (seen.at(-1) === "ended") break
+    }
+    assert.deepEqual(seen, ["started", "ended"])
+    await assert.rejects(hop.watch({ machines: ["nothing"] }).next(), code("not_found"))
+  })
+
   test("remove", async () => {
     await hop.remove("box")
     assert.deepEqual(await hop.machines(), [])

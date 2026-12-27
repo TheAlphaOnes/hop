@@ -28,6 +28,9 @@ Look at `mode` before you plan, because it decides what can work:
 | `host` | like `sandbox`; `--host` asks the owner to approve one command outside |
 | `read-only` | read files and look at the machine, but run nothing |
 
+When any machine will do, `run`, `start`, `exec` and `agent` take `@any`, `@linux`, `@darwin` or `@linux/arm64`
+(MCP too). hop says which one it chose; use that name from then on.
+
 If `hop list` is empty or lacks the machine, see [Pair a machine](#pair-a-machine).
 
 ## Run a command
@@ -69,6 +72,7 @@ hop stop box "$job"
 
 Servers belong in a job too: `hop start box "npm run dev"`. Stop those that nobody needs any more.
 Don't add `--timeout`, unless the user wants a limit: hop has none by itself.
+To wait for a job, use `wait_for_job` or `hop logs -f` rather than `hop watch`, which is the news of all jobs.
 
 ## Work on the project here
 
