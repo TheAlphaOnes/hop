@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -17,7 +18,7 @@ func agentCommand() *cobra.Command {
 	var a proto.Agent
 	var detach bool
 	c := &cobra.Command{Use: "agent <machine> <claude|codex> <task>", Short: "Give a task to a coding agent on a machine", Args: cobra.MinimumNArgs(3),
-		Example: "  hop agent --dir myapp --branch box claude \"fix the failing tests\"\n  hop agent -d box codex \"update the docs\"     in the background",
+		Example: "  hop agent --here box claude \"fix the failing tests\"     on the project here, on a branch of its own\n  hop agent --dir myapp --branch box claude \"fix the failing tests\"\n  hop agent -d box codex \"update the docs\"     in the background",
 		Long:    "Give a task to a coding agent that runs on a machine, without questions.\nIn the sandbox, the owner prepares it there once with `hop login claude`.\nWith full rights, it can also use the login that the agent has there already.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t, err := client.FindMachine(args[0])
@@ -29,19 +30,55 @@ func agentCommand() *cobra.Command {
 				return err
 			}
 			a.Name, a.Task = args[1], strings.Join(args[2:], " ")
-			req := proto.Request{Op: "start", ID: proto.LongID(), Agent: &a, Dir: o.dir, Env: env, Timeout: int(o.timeout.Seconds()), Keep: client.Forever}
-			if detach {
-				id, err := client.StartJob(cmd.Context(), args[0], req)
-				if err == nil {
-					fmt.Println(id)
-					fmt.Fprintf(os.Stderr, "It works on its own now. Watch it: hop logs -f %s %s\n", t.Name, id)
-				}
+			if err := hereAlone(o, a.Continue); err != nil {
 				return err
+			}
+			req := proto.Request{Op: "start", ID: proto.LongID(), Agent: &a, Dir: o.dir, Env: env, Timeout: int(o.timeout.Seconds()), Keep: client.Forever}
+			here, err := takeHere(cmd.Context(), o.here)
+			if err != nil {
+				return err
+			}
+			if here != nil {
+				a.Branch = true
+				if err := bring(cmd.Context(), here, t, &req); err != nil {
+					return err
+				}
+			}
+			if detach {
+				var id string
+				if here != nil {
+					id, err = here.StartAgent(cmd.Context(), t, req)
+				} else {
+					id, err = client.StartJob(cmd.Context(), args[0], req)
+				}
+				if err != nil {
+					return err
+				}
+				fmt.Println(id)
+				fmt.Fprintf(os.Stderr, "It works on its own now. Watch it: hop logs -f %s %s\n", t.Name, id)
+				if here != nil {
+					fmt.Fprintf(os.Stderr, "Get its work: hop fetch %s %s\n", t.Name, id)
+				}
+				return nil
+			}
+			if here != nil {
+				if err := here.Remember(cmd.Context(), req.ID); err != nil {
+					return err
+				}
 			}
 			fmt.Fprintf(os.Stderr, "hop: job %s; it goes on when the connection is lost\n", req.ID)
 			err = follow(t, req, o, nil)
 			var code exitCode
-			if a.Branch && (err == nil || errors.As(err, &code)) {
+			switch {
+			case err != nil && !errors.As(err, &code):
+			case here != nil:
+				// An interrupt ends the context of the command, not the wish for the work.
+				text, problem := client.FetchWork(context.WithoutCancel(cmd.Context()), t.Name, req.ID, ".", false)
+				if problem != nil {
+					text = fmt.Sprintf("%s\nget its work with: hop fetch %s %s\n", proto.Printable(problem.Error()), t.Name, req.ID)
+				}
+				fmt.Fprint(os.Stderr, "hop: ", text)
+			case a.Branch:
 				fmt.Fprintf(os.Stderr, "hop: get its work with: git fetch hop://%s/%s %s\n", t.Name, strings.Trim(o.dir, "/"), proto.BranchOf(req.ID))
 			}
 			return err
@@ -49,6 +86,7 @@ func agentCommand() *cobra.Command {
 	c.Flags().SetInterspersed(false)
 	c.Flags().BoolVarP(&detach, "detach", "d", false, "don't wait for it, only print its id")
 	c.Flags().StringVar(&o.dir, "dir", "", "folder in the shared folder to work in")
+	c.Flags().BoolVar(&o.here, "here", false, hereUsage+", on a branch of its own")
 	c.Flags().BoolVar(&a.Branch, "branch", false, "work on a git branch of its own, and commit there at the end")
 	c.Flags().StringVar(&a.Continue, "continue", "", "go on with the talk of an earlier job, by its id")
 	c.Flags().StringVar(&a.Model, "model", "", "model for the agent")

@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/TheAlphaOnes/hop/internal/api"
+	"github.com/TheAlphaOnes/hop/internal/client"
 	"github.com/TheAlphaOnes/hop/internal/mcpserver"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/store"
@@ -29,7 +30,7 @@ func (e exitCode) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
 func Main() {
 	runInSandbox()
 	root := rootCommand()
-	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == gitHelper { // git gives a name and an address
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == client.GitHelper { // git gives a name and an address
 		root.SetArgs(append([]string{"git-remote"}, os.Args[1:]...))
 	}
 	err := root.Execute()

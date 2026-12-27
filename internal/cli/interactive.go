@@ -312,6 +312,35 @@ func workOn(ctx context.Context, l *lines, name string) error {
 		fmt.Printf("\n%s, %s/%s, %s. Type a command, :help or :back.\n\n", name, proto.Printable(i.System), proto.Printable(i.Arch), proto.Printable(i.Mode))
 	}
 	dir := i.Folder
+	asked, along := false, false
+	// ask about the folder here once, before the first command or task. Not of
+	// somebody who went elsewhere with cd, and not in a pipe, where the next line
+	// would be taken for the answer.
+	ask := func() {
+		if asked || dir != i.Folder || l.screen == nil {
+			return
+		}
+		asked = true
+		repository, found := client.RepositoryName(ctx, ".")
+		if !found {
+			return
+		}
+		if yes, err := l.yes("Take " + proto.Printable(repository) + " along, with what is not committed?"); err != nil || !yes {
+			return
+		}
+		p, err := client.TakeProject(ctx, ".")
+		if err != nil {
+			tell(err)
+			return
+		}
+		sent, err := p.Send(ctx, t)
+		if err != nil {
+			tell(err)
+			return
+		}
+		dir, along = path.Join(i.Folder, sent), true
+		fmt.Println(proto.Printable(p.String()))
+	}
 	for {
 		line, err := l.ask(name + " " + proto.Printable(path.Base(dir)) + " $ ")
 		if errors.Is(err, errCancelled) {
@@ -341,9 +370,14 @@ func workOn(ctx context.Context, l *lines, name string) error {
 		case ":stop":
 			hop("stop", name, rest)
 		case ":start":
+			ask()
 			hop("start", name, inFolder(dir, rest))
 		case ":agent":
 			agent, task, _ := strings.Cut(rest, " ")
+			if ask(); along {
+				hop("agent", "--here", name, agent, task) // sends it as it is now
+				continue
+			}
 			// The folder of an agent is told as one in the shared folder.
 			folder := strings.TrimPrefix(strings.TrimPrefix(dir, i.Folder), "/")
 			if dir != i.Folder && !strings.HasPrefix(dir, i.Folder+"/") {
@@ -361,6 +395,7 @@ func workOn(ctx context.Context, l *lines, name string) error {
 				fmt.Print(shellHelp)
 				continue
 			}
+			ask()
 			req := proto.Request{Op: "start", Command: proto.Shell(inFolder(dir, line)), Keep: int(client.KeepLost.Seconds())}
 			tell(follow(t, req, runOptions{}, nil))
 		}

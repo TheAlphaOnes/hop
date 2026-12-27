@@ -146,8 +146,8 @@ func look(ctx context.Context, names []string) (status, error) {
 		s.Problems = append(s.Problems, trouble{"there is no ssh here, which some of your machines need", "install OpenSSH, or pair them with `hop share --direct`"})
 	}
 	if exe, err := os.Executable(); err == nil {
-		if _, err := os.Lstat(filepath.Join(filepath.Dir(exe), gitHelper)); err == nil {
-			if _, err := exec.LookPath(gitHelper); err != nil {
+		if _, err := os.Lstat(filepath.Join(filepath.Dir(exe), client.GitHelper)); err == nil {
+			if _, err := exec.LookPath(client.GitHelper); err != nil {
 				s.Problems = append(s.Problems, trouble{"git can't find hop, so hop:// addresses don't work", "add " + filepath.Dir(exe) + " to your PATH"})
 			}
 		}

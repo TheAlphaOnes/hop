@@ -35,6 +35,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Taking rights away stops what runs | A | `machine`: `Revoke`, `hop mode` |
 | Lines, waiting input, connections and approvals have a limit. Time, output and sessions have one when the owner sets it, and output never fills the disk | A, B | `hop mode`, `session`: `diskIsFull` |
 | The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
+| `hop fetch` takes one branch. The names of it and of its folder are checked before git gets them, and `--apply` can't write outside of the repository | B | `client`: `FetchWork`, `git apply` |
 | Text from a machine can't control the terminal | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
 | With SSH, nothing new listens in the network | C | |

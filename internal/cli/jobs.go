@@ -45,6 +45,7 @@ func chosenEnv(args []string) (map[string]string, error) {
 
 type runOptions struct {
 	host, verbose, raw bool
+	here               bool
 	timeout, keep      time.Duration
 	dir                string
 	env, logins        []string
@@ -137,8 +138,9 @@ func chosenMachines(names string) ([]client.Target, error) {
 	return targets, nil
 }
 
-// runOnMany runs one command on several machines at the same time.
-func runOnMany(ctx context.Context, targets []client.Target, req proto.Request, raw bool) error {
+// runOnMany runs one command on several machines at the same time. A project that
+// goes along is sent to each first.
+func runOnMany(ctx context.Context, targets []client.Target, req proto.Request, raw bool, here *client.Project) error {
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer cancel()
 	var mu sync.Mutex
@@ -152,6 +154,14 @@ func runOnMany(ctx context.Context, targets []client.Target, req proto.Request, 
 			defer all.Done()
 			o := &prefixWriter{mu: &mu, w: out, prefix: t.Name + " | "}
 			e := &prefixWriter{mu: &mu, w: errOut, prefix: t.Name + " | "}
+			req := req
+			if here != nil {
+				var err error
+				if req.Dir, err = here.Send(ctx, t); err != nil {
+					results[i] = err.Error()
+					return
+				}
+			}
 			r := client.NewRemote(t, req, func(f proto.Frame) error {
 				o.Write(f.Out)
 				e.Write(f.Err)
@@ -194,9 +204,13 @@ func jobCommands() []*cobra.Command {
 		c.Flags().StringArrayVar(&o.env, "env", nil, "variable for the command: NAME, NAME=value or a pattern such as 'APP_*'")
 		c.Flags().StringSliceVar(&o.logins, "login", nil, "let the command use a login of the machine, without seeing the key: claude or codex")
 		c.Flags().BoolVar(&o.raw, "raw", false, "let the output control this terminal, such as colors")
+		c.Flags().BoolVar(&o.here, "here", false, hereUsage)
 		return c
 	}
 	request := func(o runOptions, command []string) (proto.Request, error) {
+		if err := hereAlone(o, ""); err != nil {
+			return proto.Request{}, err
+		}
 		env, err := chosenEnv(o.env)
 		return proto.Request{Op: "start", Command: command, Dir: o.dir, Env: env, Host: o.host, Logins: o.logins,
 			Timeout: int(o.timeout.Seconds()), Keep: int(o.keep.Seconds())}, err
@@ -205,7 +219,7 @@ func jobCommands() []*cobra.Command {
 	// Each command has options of its own, because they have other defaults.
 	var ro, eo, so, lo runOptions
 	run := flags(&ro, &cobra.Command{Use: "run <machine>[,<machine>...]|all <command>", Short: "Run a shell command and wait for it",
-		Example: "  hop run box \"npm test\"\n  hop run --dir myapp box \"make\"\n  hop run pi,mac \"uname -a\"     on several at once, or on \"all\"", Args: cobra.MinimumNArgs(2),
+		Example: "  hop run box \"npm test\"\n  hop run --dir myapp box \"make\"\n  hop run pi,mac \"uname -a\"     on several at once, or on \"all\"\n  hop run --here box \"npm test\"  on the files here, also those not committed", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := request(ro, proto.Shell(strings.Join(args[1:], " ")))
 			if err != nil {
@@ -215,14 +229,21 @@ func jobCommands() []*cobra.Command {
 			if err != nil {
 				return err
 			}
+			here, err := takeHere(cmd.Context(), ro.here)
+			if err != nil {
+				return err
+			}
 			if len(targets) != 1 {
-				return runOnMany(cmd.Context(), targets, req, ro.raw)
+				return runOnMany(cmd.Context(), targets, req, ro.raw, here)
+			}
+			if err := bring(cmd.Context(), here, targets[0], &req); err != nil {
+				return err
 			}
 			return follow(targets[0], req, ro, nil)
 		}})
 
 	execute := flags(&eo, &cobra.Command{Use: "exec <machine> -- <program> [arguments]", Short: "Run a program as if it were here, also through a lost connection",
-		Example: "  hop exec box -- python3 -i\n  hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose", Args: cobra.MinimumNArgs(2),
+		Example: "  hop exec box -- python3 -i\n  hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose\n  hop exec --here box -- python3 check.py", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t, err := client.FindMachine(args[0])
 			if err != nil {
@@ -237,6 +258,9 @@ func jobCommands() []*cobra.Command {
 				return err
 			}
 			req.Input = true
+			if err := takeAlong(cmd.Context(), eo.here, t, &req); err != nil {
+				return err
+			}
 			return follow(t, req, eo, os.Stdin)
 		}})
 	run.Flags().DurationVar(&ro.keep, "keep", client.KeepLost, "how long it lives on when the connection is lost")
@@ -247,11 +271,20 @@ func jobCommands() []*cobra.Command {
 	execute.Flags().BoolVar(&eo.verbose, "verbose", false, "tell when the connection is lost")
 
 	start := flags(&so, &cobra.Command{Use: "start <machine> <command>", Short: "Start a job that goes on by itself",
-		Example: "  hop start box \"make release\"\n  hop logs -f box <job>", Args: cobra.MinimumNArgs(2),
+		Example: "  hop start box \"make release\"\n  hop start --here box \"npm test\"\n  hop logs -f box <job>", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := request(so, proto.Shell(strings.Join(args[1:], " ")))
 			if err != nil {
 				return err
+			}
+			if so.here {
+				t, err := client.FindMachine(args[0])
+				if err != nil {
+					return err
+				}
+				if err := takeAlong(cmd.Context(), true, t, &req); err != nil {
+					return err
+				}
 			}
 			id, err := client.StartJob(cmd.Context(), args[0], req)
 			if err == nil {
@@ -331,5 +364,5 @@ func jobCommands() []*cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return client.AskMachine(cmd.Context(), args[0], proto.Request{Op: "stop", Session: args[1]}, nil)
 		}}
-	return []*cobra.Command{run, execute, start, jobs, logs, stop}
+	return []*cobra.Command{run, execute, start, jobs, logs, stop, fetchCommand()}
 }
