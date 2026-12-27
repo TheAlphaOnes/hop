@@ -43,6 +43,7 @@ func AddMachine(ctx context.Context, text, name string) (string, error) {
 		if !ok {
 			os.Remove(keyPath(name))
 			os.Remove(knownHostPath(name))
+			forgetRoute(name)
 		}
 	}()
 	if err := keys.WritePrivateKey(once, ed25519.NewKeyFromSeed(code.Seed)); err != nil {
@@ -57,6 +58,9 @@ func AddMachine(ctx context.Context, text, name string) (string, error) {
 	client, _ := os.Hostname()
 	client, _, _ = strings.Cut(client, ".")
 	m := Machine{Address: code.Address, Port: code.Port, User: code.User, Via: code.Via}
+	if err := m.setAddresses(append(m.Addresses(), code.Also...)); err != nil {
+		return "", err
+	}
 	if _, err := Ask(ctx, Target{Name: name, key: once, hostFile: knownHostPath(name), Machine: m}, proto.Request{Op: "pair", Key: pub, Client: client}, nil); err != nil {
 		if p := proto.AsProblem(err); p.Code == proto.NoAccess {
 			return "", proto.NewProblem(proto.NoAccess, "%s. A code works once and for a short time; if it has expired or was used, run `hop share` again", p.Message)
@@ -127,6 +131,8 @@ func RenameMachine(old, name string) error {
 			os.Rename(keyPath(name), keyPath(old))
 			return err
 		}
+		os.Rename(routePath(old), routePath(name)) // only a memory: it may be gone
+		os.Remove(routeLockPath(old))
 		delete(all, old)
 		all[name] = m
 		return nil

@@ -16,6 +16,10 @@ changed is here. Computers with different versions of hop work together, see
   programs with `--json` and `hop api`.
 - Where you start something, `@any`, `@linux`, `@darwin`, `@arm64` or `@linux/arm64` can stand for a machine: hop takes
   the least busy one that fits.
+- A machine can have several addresses, and hop takes one that works: at home the local one, elsewhere that of
+  Tailscale. A running session goes on through the other one. `hop address box` shows them, and `--add`, `--first`
+  and `--remove` change them.
+- `hop share` puts both the Tailscale name and the local IP into the code, and `--address` takes several with commas.
 
 ### Better
 

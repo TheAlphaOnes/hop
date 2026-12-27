@@ -99,9 +99,10 @@ func (w *watcher) tell(ctx context.Context, n News) {
 
 // machine watches one until ctx is over, or an error that waiting does not cure.
 func (w *watcher) machine(ctx context.Context, name string) {
-	wait, lost, fresh := firstWait, false, false
+	wait, begun, lost, fresh := firstWait, false, false, false
 	for ctx.Err() == nil {
 		err := w.connection(ctx, name, fresh, func() {
+			begun = true
 			if lost {
 				w.tell(ctx, News{Machine: name, Link: "back"})
 			}
@@ -114,7 +115,7 @@ func (w *watcher) machine(ctx context.Context, name string) {
 		if w.every && p.Code == proto.NotFound {
 			return // it was removed just now
 		}
-		if !mayPass(p) {
+		if !mayPass(p) && !(begun && onTheWay(name, p)) {
 			w.tell(ctx, News{Machine: name, Error: p})
 			w.mu.Lock()
 			w.last = p
@@ -141,6 +142,13 @@ func mayPass(p *proto.Problem) bool {
 		return true
 	}
 	return false
+}
+
+// onTheWay says whether only another computer answered, and the machine may still do
+// so at another of its addresses. That computer was told nothing.
+func onTheWay(name string, p *proto.Problem) bool {
+	t, err := FindMachine(name)
+	return err == nil && len(t.Also) > 0 && p.Code == proto.WrongHost
 }
 
 // connection passes on the news of one connection, until it is over. It calls met

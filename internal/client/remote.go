@@ -153,6 +153,9 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 			return *end, nil
 		case ctx.Err() != nil:
 			return proto.End{}, ctx.Err()
+		case why.Code == proto.WrongHost && r.begun && len(r.target.Also) > 0:
+			// On the way, another computer can have one of its addresses. Nothing
+			// is sent to it, and the machine may answer at another one soon.
 		case why.Code != proto.Unreachable:
 			return proto.End{}, why
 		}

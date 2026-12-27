@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,8 +37,8 @@ var SettingList = []setting{
 		}
 		return nil
 	}},
-	{"address", "", "IP or domain of this machine in new codes (empty: found by itself)", func(v string) error {
-		if v != "" && !keys.AddrRe.MatchString(v) {
+	{"address", "", "IP or domain of this machine in new codes, or several with commas (empty: found by itself)", func(v string) error {
+		if v != "" && !GoodAddresses(v) {
 			return errors.New("use an IP or a domain, without the port")
 		}
 		return nil
@@ -179,4 +180,11 @@ func updateSettings(name string, change func(settings, setting) error) error {
 		return err
 	}
 	return store.SaveJSON(settingsPath(), all)
+}
+
+// GoodAddresses says whether a list with commas has at least one address, and
+// nothing else.
+func GoodAddresses(v string) bool {
+	all := SplitAddresses(v)
+	return len(all) > 0 && !slices.ContainsFunc(all, func(a string) bool { return !keys.AddrRe.MatchString(a) })
 }

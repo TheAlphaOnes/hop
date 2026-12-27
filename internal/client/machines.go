@@ -20,13 +20,20 @@ type MachineEntry struct {
 	Port    int    `json:"port"`
 	User    string `json:"user"`
 	Via     string `json:"via"` // direct or ssh
+	// Also has the other addresses of the machine, as host:port.
+	Also []string `json:"also,omitempty"`
+}
+
+// Entry is the machine as a list has it.
+func (t Target) Entry() MachineEntry {
+	return MachineEntry{Name: t.Name, Address: t.Address, Port: t.Port, User: t.User, Via: cmp.Or(t.Via, "ssh"), Also: t.Also}
 }
 
 func MachineList() ([]MachineEntry, error) {
 	all, err := loadMachines()
 	list := []MachineEntry{}
 	for name, m := range all {
-		list = append(list, MachineEntry{name, m.Address, m.Port, m.User, cmp.Or(m.Via, "ssh")})
+		list = append(list, Target{Name: name, Machine: m}.Entry())
 	}
 	slices.SortFunc(list, func(a, b MachineEntry) int {
 		if a.Name < b.Name {
@@ -68,6 +75,8 @@ func forgetMachine(name string) error {
 		delete(all, name)
 		os.Remove(keyPath(name))
 		os.Remove(knownHostPath(name))
+		forgetRoute(name)
+		os.Remove(routeLockPath(name))
 		return nil
 	})
 }
@@ -78,6 +87,9 @@ type Machine struct {
 	Port    int    `json:"port"`
 	User    string `json:"user"`
 	Via     string `json:"via,omitempty"` // direct, or nothing for SSH
+	// Also has more addresses of the same machine, as host:port, in the order
+	// in which they are tried. All have the same key and the same way in.
+	Also []string `json:"also,omitempty"`
 }
 
 func machinesPath() string { return filepath.Join(store.Home, "machines.json") }

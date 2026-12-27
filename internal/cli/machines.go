@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"os"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -19,42 +17,101 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
-// addressCommand is for a machine that moved. Its key stays the same, so a wrong
-// address can't lead to somebody else.
+// addressCommand is for a machine that moved, or that is at different addresses
+// in different places. Its key stays the same, so a wrong address can't lead to
+// somebody else.
 func addressCommand() *cobra.Command {
-	return &cobra.Command{Use: "address <machine> <address[:port]>", Short: "Tell hop that a machine has a new address", Args: cobra.ExactArgs(2),
+	var add, remove string
+	var first, asJSON bool
+	c := &cobra.Command{Use: "address <machine> [<address[:port]>]", Short: "Show or change the addresses at which hop looks for a machine",
+		Long: "Show or change the addresses at which hop looks for a machine. With several, it\ntakes the first one that answers with the key of the machine.\n\nAn address alone replaces all of them.",
+		Example: "  hop address box                          which ones it has, and which answer\n  hop address box 192.168.1.9              only this one from now on\n" +
+			"  hop address box --add box.example.com    one more, tried after the others\n  hop address box --add 192.168.1.5 --first\n  hop address box --remove 192.168.1.5",
+		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			address, port := args[1], 0
-			if h, p, err := net.SplitHostPort(address); err == nil {
-				if port, err = strconv.Atoi(p); err != nil || port < 1 || port > 65535 {
-					return fmt.Errorf("bad port %q", p)
+			name, changes := args[0], add != "" || remove != ""
+			switch {
+			case changes && len(args) == 2:
+				return errors.New("give the address either alone, or with --add or --remove")
+			case first && add == "":
+				return errors.New("--first is for --add")
+			case asJSON && (changes || len(args) == 2):
+				return errors.New("--json is for the list")
+			case add != "":
+				host, port, err := client.ParseAddress(add)
+				if err != nil {
+					return err
 				}
-				address = h
+				if err := client.AddAddress(name, host, port, first); err != nil {
+					return err
+				}
+				return tellAddresses(name)
+			case remove != "":
+				host, port, err := client.ParseAddress(remove)
+				if err != nil {
+					return err
+				}
+				if err := client.RemoveAddress(name, host, port); err != nil {
+					return err
+				}
+				return tellAddresses(name)
+			case len(args) == 1:
+				return showAddresses(cmd.Context(), name, asJSON)
 			}
-			if !keys.AddrRe.MatchString(address) {
-				return fmt.Errorf("bad address %q", address)
-			}
-			err := client.UpdateMachines(func(all map[string]client.Machine) error {
-				m, ok := all[args[0]]
-				if !ok {
-					return proto.NewProblem(proto.NotFound, "there is no machine %q; see `hop list`", args[0])
-				}
-				m.Address = address
-				if port != 0 {
-					m.Port = port
-				}
-				all[args[0]] = m
-				return nil
-			})
+			address, port, err := client.ParseAddress(args[1])
 			if err != nil {
 				return err
 			}
-			if err := client.AskMachine(cmd.Context(), args[0], proto.Request{Op: "info"}, nil); err != nil {
+			if err := client.ReplaceAddresses(name, address, port); err != nil {
+				return err
+			}
+			if err := client.AskMachine(cmd.Context(), name, proto.Request{Op: "info"}, nil); err != nil {
 				return fmt.Errorf("saved, but it doesn't answer there: %w", err)
 			}
-			fmt.Printf("%s answers there\n", args[0])
+			fmt.Printf("%s answers there\n", name)
 			return nil
 		}}
+	c.Flags().StringVar(&add, "add", "", "one more address, tried after the others")
+	c.Flags().BoolVar(&first, "first", false, "with --add: try it before the others")
+	c.Flags().StringVar(&remove, "remove", "", "take this address out of the list")
+	c.MarkFlagsMutuallyExclusive("add", "remove")
+	jsonFlag(c, &asJSON)
+	return c
+}
+
+// tellAddresses shows the list after a change, without asking at any of them: an
+// address can be for another place than this one.
+func tellAddresses(name string) error {
+	t, err := client.FindMachine(name)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s is looked for at, in this order: %s\n`hop address %s` shows which of them answer\n", name, strings.Join(t.Addresses(), ", "), name)
+	return nil
+}
+
+// showAddresses asks at each address, so it takes as long as the slowest one.
+func showAddresses(ctx context.Context, name string, asJSON bool) error {
+	list, err := client.CheckAddresses(ctx, name)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return printJSON(list)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, a := range list {
+		how := a.Error
+		if a.Answers {
+			how = fmt.Sprintf("answers, %d ms", a.Milliseconds)
+		}
+		used := ""
+		if a.Used {
+			used = "used"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\n", a.Address, how, used)
+	}
+	return w.Flush()
 }
 
 func renameCommand() *cobra.Command {
@@ -177,7 +234,11 @@ func listCommand() *cobra.Command {
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 			for _, m := range list {
-				fmt.Fprintf(w, "%s\t%s@%s:%d\n", m.Name, m.User, m.Address, m.Port)
+				more := ""
+				if len(m.Also) > 0 {
+					more = fmt.Sprintf(" +%d", len(m.Also))
+				}
+				fmt.Fprintf(w, "%s\t%s@%s:%d%s\n", m.Name, m.User, m.Address, m.Port, more)
 			}
 			return w.Flush()
 		}}

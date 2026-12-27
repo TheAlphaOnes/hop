@@ -98,6 +98,8 @@ export interface MachineEntry {
   address: string
   port: number
   user: string
+  /** More addresses of the same machine, as host:port. */
+  also?: string[]
 }
 
 export interface MachineInfo {

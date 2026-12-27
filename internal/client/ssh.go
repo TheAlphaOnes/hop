@@ -44,10 +44,21 @@ func sshConfigQuote(p string) string {
 	return `"` + strings.ReplaceAll(filepath.ToSlash(p), "%", "%%") + `"`
 }
 
+// sshWait is how many seconds ssh has to connect.
+const sshWait = 10
+
 func dial(ctx context.Context, t Target, req proto.Request) (*link, error) {
-	if t.Via == keys.Direct {
+	switch {
+	case t.Via == keys.Direct:
 		return dialDirect(ctx, t, req)
+	case len(t.Also) > 0:
+		return dialAnySSH(ctx, t, req)
 	}
+	return dialSSH(ctx, t, req, sshWait)
+}
+
+// dialSSH starts ssh to the first address of the target.
+func dialSSH(ctx context.Context, t Target, req proto.Request, wait int) (*link, error) {
 	l := &link{target: t}
 	share, used := shared(t)
 	args := append([]string{"-T", "-a", "-x",
@@ -57,7 +68,7 @@ func dial(ctx context.Context, t Target, req proto.Request) (*link, error) {
 		"-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlias=hop-" + t.Name, "-o", "HostKeyAlgorithms=ssh-ed25519",
 		"-o", "UserKnownHostsFile=" + sshConfigQuote(t.hostFile), "-o", "GlobalKnownHostsFile=" + os.DevNull, "-o", "UpdateHostKeys=no", "-o", "VerifyHostKeyDNS=no",
 		"-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no",
-		"-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"}, share...)
+		"-o", "ConnectTimeout=" + strconv.Itoa(wait), "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"}, share...)
 	// The gate starts whatever stands here. But ssh may also try the user's
 	// own keys, and with those the machine would run this and not the gate.
 	args = append(args, "--", t.Address, "exit 1")

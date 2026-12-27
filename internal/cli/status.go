@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,6 +31,7 @@ type machineStatus struct {
 	Mode         string `json:"mode,omitempty"`
 	Running      int    `json:"running"`
 	Error        string `json:"error,omitempty"`
+	At           string `json:"at,omitempty"`   // the address that answered, of several
 	Code         string `json:"code,omitempty"` // of the error, see docs/protocol.md
 }
 
@@ -78,13 +78,20 @@ func askStatus(ctx context.Context, m client.MachineEntry) machineStatus {
 	if err != nil {
 		p := proto.AsProblem(err)
 		if ctx.Err() != nil {
-			p = proto.NewProblem(proto.Unreachable, "no answer from %s", m.Address)
+			from := m.Address
+			if len(m.Also) > 0 {
+				from = "any of its addresses"
+			}
+			p = proto.NewProblem(proto.Unreachable, "no answer from %s", from)
 		}
 		s.Error, s.Code = p.Message, p.Code
 		return s
 	}
 	s.Online, s.Milliseconds = true, time.Since(began).Milliseconds()
 	s.Hop, s.Mode, s.Running = i.Hop, i.Mode, i.Sessions
+	if len(m.Also) > 0 {
+		s.At = client.UsedAddress(m.Name)
+	}
 	return s
 }
 
@@ -97,6 +104,8 @@ func fixFor(m machineStatus) string {
 		return "if you set the machine up again, pair it again; if not, somebody may be in between"
 	case strings.Contains(m.Error, "hop serve"):
 		return "run `hop serve` on it"
+	case len(m.Also) > 0:
+		return "see that it is on; `hop address " + m.Name + "` shows which of its addresses answer"
 	case m.Via == keys.Direct:
 		return "see that it is on, in the same network or Tailscale, and that `hop serve` runs there; `hop address " + m.Name + " <address>` if it moved"
 	}
@@ -118,7 +127,7 @@ func look(ctx context.Context, names []string) (status, error) {
 		}
 		list = nil
 		for _, t := range targets {
-			list = append(list, client.MachineEntry{Name: t.Name, Address: t.Address, Port: t.Port, User: t.User, Via: cmp.Or(t.Via, "ssh")})
+			list = append(list, t.Entry())
 		}
 	}
 	var all sync.WaitGroup
@@ -193,6 +202,9 @@ func (s status) print() {
 		detail := ""
 		if m.Online {
 			detail = fmt.Sprintf("%s, %d running, hop %s", m.Mode, m.Running, m.Hop)
+			if m.At != "" {
+				detail += ", at " + m.At
+			}
 		}
 		fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", m.Name, how, m.Via, proto.Printable(detail))
 	}
