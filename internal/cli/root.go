@@ -98,7 +98,7 @@ For any other machine: hop share --direct there, and hop add <code> here.`, Vers
 	add("machine", machineCommands()...)
 	add("agent", addCommand(), listCommand(), statusCommand(), renameCommand(), addressCommand(), infoCommand(), removeCommand(), updateCommand())
 	add("work", jobCommands()...)
-	add("work", shellCommand(), terminalCommand(), copyCommand(), filesCommand(), portsCommand(), openCommand(), agentCommand(), gitCommand())
+	add("work", shellCommand(), terminalCommand(), copyCommand(), filesCommand(), portsCommand(), openCommand(), agentCommand(), gitCommand(), watchCommand())
 
 	add("program", setupCommand(), skillCommand())
 	add("program", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,

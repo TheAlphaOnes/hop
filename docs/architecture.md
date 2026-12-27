@@ -38,7 +38,7 @@ All are the same program.
 
 | Part | Does | Trusts |
 |---|---|---|
-| **client** (`run`, `exec`, `mcp`, `api`) | Finds the machine, speaks the protocol, connects again after a loss | The pinned key of the machine. Never what comes back: that is data |
+| **client** (`run`, `exec`, `watch`, `mcp`, `api`) | Finds the machine, speaks the protocol, connects again after a loss | The pinned key of the machine. Never what comes back: that is data |
 | **gate** | Starts for each connection. Checks the peer, the grant and the approval, writes the log | sshd, for which key was used. Nothing that the client says |
 | **keeper** | One per session. Owns the process, its output on disk and its limits. Lives on without a connection | The gate, as the same user, through a socket in a private folder |
 | **proxy** | In the keeper. The only way out of a sandbox without network. Knows the hosts of the grant, and adds the key of the owner to requests for the model | Nothing that comes from the sandbox |
@@ -87,7 +87,7 @@ A screen needs no daemon of ours either. See [below](#screen-control-planned).
       api/                the way in for the SDKs (hop api)
       mcpserver/          the way in for agents (hop mcp)
       client/             your side: machines, connections, connecting again
-      machine/            the controlled side: pairing, rights, approvals, the gate
+      machine/            the controlled side: pairing, rights, approvals, the gate and its news (watch)
       session/            the keeper, and what stays of a session on disk
       sandbox/            bubblewrap, Seatbelt, the built-in one for Linux, and the proxy
       agents/             how to start Claude Code and Codex, their keys, and what hop setup changes

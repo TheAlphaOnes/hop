@@ -9,6 +9,29 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
+// The waits between two tries to reach a machine: doubling from one to the other.
+const (
+	firstWait   = 500 * time.Millisecond
+	longestWait = 15 * time.Second
+)
+
+// showLife sends a sign of life until gone is closed, so that the machine sees
+// when this computer is gone.
+func showLife(out *proto.Lines, gone <-chan struct{}) {
+	t := time.NewTicker(proto.PingEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-gone:
+			return
+		case <-t.C:
+			if out.Send(struct{}{}) != nil {
+				return
+			}
+		}
+	}
+}
+
 // remoteSession is a session on another machine that looks like one process, also
 // when the connection is lost and made again.
 type remoteSession struct {
@@ -104,7 +127,7 @@ func (r *remoteSession) change(fn func()) {
 // Run stays until the session is over, or until ctx is.
 func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	defer r.change(func() { r.over = true })
-	contact, wait, lost, tries := time.Now(), 500*time.Millisecond, false, 0
+	contact, wait, lost, tries := time.Now(), firstWait, false, 0
 	for {
 		req := r.req
 		if r.Session != "" {
@@ -134,7 +157,7 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 			return proto.End{}, why
 		}
 		if met {
-			contact, wait, lost = time.Now(), 500*time.Millisecond, false
+			contact, wait, lost = time.Now(), firstWait, false
 		}
 		tries++
 		r.target.fresh = true
@@ -162,7 +185,7 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 			return proto.End{}, ctx.Err()
 		case <-time.After(wait):
 		}
-		wait = min(wait*2, 15*time.Second)
+		wait = min(wait*2, longestWait)
 	}
 }
 
@@ -267,20 +290,7 @@ func (r *remoteSession) confirm(took int64) {
 
 func (r *remoteSession) sendInput(l *link, next int64, gone chan struct{}) {
 	out := &proto.Lines{W: l.in}
-	go func() { // so that the machine sees when this computer is gone
-		t := time.NewTicker(proto.PingEvery)
-		defer t.Stop()
-		for {
-			select {
-			case <-gone:
-				return
-			case <-t.C:
-				if out.Send(struct{}{}) != nil {
-					return
-				}
-			}
-		}
-	}()
+	go showLife(out, gone)
 	eofSent := false
 	var sent proto.Size
 	for {

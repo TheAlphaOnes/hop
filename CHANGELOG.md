@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor ve
 changed is here. Computers with different versions of hop work together, see
 [compatibility](docs/protocol.md#compatibility).
 
+## Unreleased
+
+### New
+
+- `hop watch` tells what starts and ends on your machines, what waits for a yes and which are offline, also for
+  programs with `--json` and `hop api`.
+
 ## 0.5.0
 
 ### New
