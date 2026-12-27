@@ -71,7 +71,7 @@ func guidedShare(ctx context.Context, l *lines) error {
 		}
 		fmt.Println("Use letters, digits, dots and dashes, such as build-server.")
 	}
-	found := cmp.Or(o.Address, machine.OwnAddress())
+	found := cmp.Or(o.Address, strings.Join(machine.OwnAddresses(), ","))
 	if sandbox.InContainer() {
 		fmt.Println("This is a container, so give the address of its host, which must pass the port on.")
 	}
@@ -80,7 +80,7 @@ func guidedShare(ctx context.Context, l *lines) error {
 		if err != nil {
 			return err
 		}
-		if address = cmp.Or(address, found); keys.AddrRe.MatchString(address) {
+		if address = cmp.Or(address, found); machine.GoodAddresses(address) {
 			o.Address = address
 			break
 		}

@@ -5,6 +5,7 @@ package cli
 import (
 	"cmp"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -38,7 +39,7 @@ func share(o machine.ShareOptions, asJSON bool) (keys.Code, error) {
 			_, err := machine.Autostart(o.Listen)
 			autostart = err == nil
 		}
-		return code, printJSON(map[string]any{"code": code.String(), "id": code.ID, "name": code.Name, "address": code.Address, "port": code.Port,
+		return code, printJSON(map[string]any{"code": code.String(), "id": code.ID, "name": code.Name, "address": code.Address, "port": code.Port, "also": code.Also,
 			"via": cmp.Or(code.Via, "ssh"), "mode": cmp.Or(o.Mode, s.Mode), "folder": s.Workspace, "seconds": int(o.Life.Seconds()), "autostart": autostart})
 	}
 	way := "SSH"
@@ -49,7 +50,12 @@ func share(o machine.ShareOptions, asJSON bool) (keys.Code, error) {
 	if o.Mode != "" {
 		mode = o.Mode + " (only for who uses this code)"
 	}
-	fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n", code.Address, code.Port, way, mode, s.Workspace)
+	addresses := []string{code.Address}
+	for _, a := range code.Also {
+		host, _, _ := keys.SplitAddress(a) // the code was checked
+		addresses = append(addresses, host)
+	}
+	fmt.Printf("Reachable at:  %s (port %d, %s)\nMode:          %s\nShared folder: %s\n", strings.Join(addresses, ", "), code.Port, way, mode, s.Workspace)
 	tellSandbox(cmp.Or(o.Mode, s.Mode))
 	if code.Via == keys.Direct {
 		fmt.Println("hop listens in the background now, until `hop serve --stop`.")
@@ -75,7 +81,7 @@ func shareCommand() *cobra.Command {
 			return err
 		}}
 	jsonFlag(c, &asJSON)
-	c.Flags().StringVar(&o.Address, "address", "", "IP, domain or Tailscale name (found by itself)")
+	c.Flags().StringVar(&o.Address, "address", "", "IP, domain or Tailscale name, or several with commas (found by itself)")
 	c.Flags().IntVar(&o.Port, "port", 0, "port of SSH, or of hop with --direct (default from hop config)")
 	c.Flags().BoolVar(&o.Direct, "direct", false, "without SSH: hop itself listens, and lets in only paired computers")
 	c.Flags().StringVar(&o.Mode, "mode", "", "rights of the computer that uses this code: read-only, sandbox, host, or full (default that of `hop mode`)")
