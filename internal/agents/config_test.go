@@ -10,20 +10,24 @@ func TestWithServerKeepsTheRest(t *testing.T) {
 	server := map[string]string{"command": "/bin/hop"}
 	for in, want := range map[string]string{
 		"": `{
-  "mcpServers": {
+  "servers": {
     "hop": {
       "command": "/bin/hop"
     }
   }
 }
 `,
-		`{"z":1,"mcpServers":{"other":{"b":2,"a":"é<"}},"a":1.50}`: `{
+		`{
   "z": 1,
-  "mcpServers": {
-    "other": {
-      "b": 2,
-      "a": "é<"
-    },
+  "servers": {
+    "other": {"b": 2, "a": "é<"}
+  },
+  "a": 1.50
+}
+`: `{
+  "z": 1,
+  "servers": {
+    "other": {"b": 2, "a": "é<"},
     "hop": {
       "command": "/bin/hop"
     }
@@ -31,17 +35,51 @@ func TestWithServerKeepsTheRest(t *testing.T) {
   "a": 1.50
 }
 `,
-		`{"mcpServers":{"hop":{"command":"/old"}}}`: `{
-  "mcpServers": {
+		// Zed begins with such a file.
+		`// Zed settings
+{
+  // big
+  "size": 16,
+  "theme": {
+    "dark": "One Dark", // mine
+  }, // the last
+}
+`: `// Zed settings
+{
+  // big
+  "size": 16,
+  "theme": {
+    "dark": "One Dark", // mine
+  }, // the last
+  "servers": {
+    "hop": {
+      "command": "/bin/hop"
+    }
+  },
+}
+`,
+		`{
+  "a": 1 // no comma
+}
+`: `{
+  "a": 1, // no comma
+  "servers": {
     "hop": {
       "command": "/bin/hop"
     }
   }
 }
-`} {
-		got, err := withServer([]byte(in), server)
+`,
+		`{"servers":{"hop":{"command":"/old"}}}`: `{"servers":{"hop":{
+      "command": "/bin/hop"
+    }}}`,
+	} {
+		got, err := withServer([]byte(in), "servers", server)
 		if err != nil || string(got) != want {
 			t.Errorf("%s:\n%s\n%v", in, got, err)
+		}
+		if again, err := withServer(got, "servers", server); err != nil || string(again) != string(got) {
+			t.Errorf("the second time:\n%s\n%v", again, err)
 		}
 	}
 }
@@ -49,9 +87,9 @@ func TestWithServerKeepsTheRest(t *testing.T) {
 func TestEditConfigLeavesWhatItCantRead(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "mcp.json")
-	for _, text := range []string{"{ // mine\n}", `[1]`, `{"mcpServers":[]}`, `{} {}`, `{"a":1`} {
+	for _, text := range []string{`[1]`, `{"servers":[]}`, `{} {}`, `{"a":1`} {
 		os.WriteFile(path, []byte(text), 0o600)
-		if err := editConfig(path, 1); err == nil {
+		if err := editConfig(path, "servers", 1); err == nil {
 			t.Error(text, "was changed")
 		}
 		if b, _ := os.ReadFile(path); string(b) != text {
@@ -59,15 +97,18 @@ func TestEditConfigLeavesWhatItCantRead(t *testing.T) {
 		}
 	}
 	// A link stays one.
-	os.WriteFile(path, []byte("{}"), 0o644)
+	os.WriteFile(path, []byte("{ // mine\n}"), 0o644)
 	link := filepath.Join(dir, "link.json")
 	if err := os.Symlink(path, link); err != nil {
 		t.Skip(err)
 	}
-	if err := editConfig(link, map[string]string{}); err != nil {
+	if hasServer(link, "servers") {
+		t.Fatal("it is not there yet")
+	}
+	if err := editConfig(link, "servers", map[string]string{}); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := os.Lstat(link); st.Mode()&os.ModeSymlink == 0 || !hasServer(path) {
+	if st, _ := os.Lstat(link); st.Mode()&os.ModeSymlink == 0 || !hasServer(path, "servers") {
 		t.Fatal("the link was replaced")
 	}
 }

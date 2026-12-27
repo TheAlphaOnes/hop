@@ -1,0 +1,63 @@
+name: Other systems
+
+# hop on systems that GitHub has no machines for, in virtual ones. The machine that
+# it controls is the Linux around them. By hand and each month, because it is slow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 1 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [freebsd, openbsd, netbsd, dragonfly, illumos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build, and a machine to control
+        run: |
+          go build -o hop-here .
+          export CGO_ENABLED=0 GOOS=${{ matrix.system }}
+          go build -o hop-there .
+          for p in agents client direct keys proto store; do
+            go test -c -o "unit/$p.test" "./internal/$p"
+          done
+          # This is what the host is called in the virtual machine.
+          share() { ./hop-here share --name box --mode full --address 10.0.2.2 "$@" | grep -o 'hop_[A-Za-z0-9_-]*' | head -1; }
+          { share --direct; share --port 22; } >codes
+          [ "$(wc -l <codes)" -eq 2 ]
+          cat >there.sh <<'END'
+          set -eu
+          for t in unit/*.test; do
+            [ -e "$t" ] || continue
+            p=$(basename "$t" .test)
+            (cd "internal/$p" && "../../$t")
+          done
+          scripts/test-system.sh ./hop-there $(cat codes)
+          END
+      - if: matrix.system == 'freebsd'
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with: { usesh: true, run: sh there.sh }
+      - if: matrix.system == 'openbsd'
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with: { usesh: true, run: sh there.sh }
+      - if: matrix.system == 'netbsd'
+        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with: { usesh: true, run: sh there.sh }
+      - if: matrix.system == 'dragonfly'
+        uses: vmactions/dragonflybsd-vm@84881684c8771163f1dd37820a358aa3cd8bc2f2 # v1.3.5
+        with: { usesh: true, run: sh there.sh }
+      - if: matrix.system == 'illumos'
+        uses: vmactions/omnios-vm@aeee92416495d9685b2997d954f6b063ae5b832d # v1.3.8
+        with: { usesh: true, run: sh there.sh }
