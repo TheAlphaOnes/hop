@@ -1,18 +1,18 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 PackageIdentifier: TheAlphaOnes.hop
-PackageVersion: 0.6.0
+PackageVersion: 0.6.1
 InstallerType: portable
 Commands:
 - hop
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-windows-amd64.exe
-  InstallerSha256: 76fe37ce1f2589132fcab009f07fff23a388b2ac3ed5857496d8e51be8ebb263
+  InstallerUrl: https://github.com/TheAlphaOnes/hop/releases/download/v0.6.1/hop-windows-amd64.exe
+  InstallerSha256: 0e5184fc4558a98cbaf38924db80bd4088186ee4ed059eb210ff6cf34bc83a86
 - Architecture: arm64
-  InstallerUrl: https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-windows-arm64.exe
-  InstallerSha256: b18744a80e352d59813523110a59923ab3beecfe59d48970e2a483bfb2a5e1ee
+  InstallerUrl: https://github.com/TheAlphaOnes/hop/releases/download/v0.6.1/hop-windows-arm64.exe
+  InstallerSha256: 0ea3a98d51d8348c1c550a8f812c54d2fdfda0be347215de3ecc00af32ee3bf9
 - Architecture: x86
-  InstallerUrl: https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-windows-386.exe
-  InstallerSha256: 3b2130bd2b8e463cfb9512399e93d58dcd6032abb199cc6086827a4be97367b0
+  InstallerUrl: https://github.com/TheAlphaOnes/hop/releases/download/v0.6.1/hop-windows-386.exe
+  InstallerSha256: 6966c737aac206d339dc1bc6d901b521b3ac3cab75a7b11fec45a48c25f724f3
 ManifestType: installer
 ManifestVersion: 1.10.0
