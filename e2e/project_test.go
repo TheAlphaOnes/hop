@@ -289,6 +289,7 @@ func TestHereAgent(t *testing.T) {
 	sub := filepath.Join(top, "sub")
 	_, said = r.okAt(sub, "agent", "--here", "box", "claude", "cat c > first")
 	job = jobID.FindStringSubmatch(said)[1]
+	r.okAt(sub, "fetch", "--apply", "box", job)
 	_, said, err := r.at(sub, "agent", "--continue", job, "box", "claude", "echo more > second")
 	if err != nil {
 		t.Fatal(err, said)
@@ -298,6 +299,11 @@ func TestHereAgent(t *testing.T) {
 	r.okAt(sub, "fetch", "box", next)
 	if got := r.git(top, "show", proto.BranchOf(job)+":sub/first", proto.BranchOf(job)+":sub/second"); got != "c\nmore\n" {
 		t.Fatalf("%q", got)
+	}
+	// Only what is new comes on top of what was applied before.
+	out, _ = r.okAt(sub, "fetch", "--apply", "box", next)
+	if strings.Contains(out, "first") || read("sub/first") != "c\n" || read("sub/second") != "more\n" {
+		t.Fatalf("%q", out)
 	}
 	// Also when the folder that it worked in is not there any more.
 	r.files(top, map[string]string{"sub/c": ""})

@@ -90,12 +90,32 @@ func fetchBranch(ctx context.Context, top, machine, there, branch string) error 
 	return err
 }
 
+// appliedRef is where this computer keeps how far the files here have a branch.
+func appliedRef(branch string) string {
+	return "refs/hop/applied/" + strings.TrimPrefix(branch, "hop/")
+}
+
+// afterApplied leaves out what the files here got before, when the agent went on
+// since then. Without anything new, all of it can be applied once more.
+func afterApplied(ctx context.Context, top, base, ref, branch string) string {
+	applied, err := line(ctx, top, nil, "rev-parse", "-q", "--verify", appliedRef(branch)+"^{commit}")
+	if err != nil {
+		return base
+	}
+	if tip, err := line(ctx, top, nil, "rev-parse", ref); err != nil || tip == applied {
+		return base
+	}
+	return applied
+}
+
 // report tells what the branch changed since the agent began, and applies it.
 func report(ctx context.Context, top, machine, job, branch string, apply bool) (string, error) {
 	ref := "refs/heads/" + branch
 	sent := true
 	base, err := line(ctx, top, nil, "rev-parse", "-q", "--verify", sentRef(branch)+"^{commit}")
-	if err != nil {
+	if err == nil {
+		base = afterApplied(ctx, top, base, ref, branch)
+	} else {
 		sent = false
 		if base, err = line(ctx, top, nil, "merge-base", "HEAD", ref); err != nil {
 			return "", fmt.Errorf("fetched %s, but it has nothing in common with this repository", branch)
@@ -125,6 +145,9 @@ func report(ctx context.Context, top, machine, job, branch string, apply bool) (
 	}
 	if _, err := gitWith(ctx, top, nil, []byte(patch), "apply", "--whitespace=nowarn", "-"); err != nil {
 		return "", fmt.Errorf("the changes of %s don't fit the files here, %s\n%w", branch, byHand, err)
+	}
+	if _, err := git(ctx, top, nil, "update-ref", appliedRef(branch), ref); err != nil {
+		return "", err
 	}
 	return fmt.Sprintf("changed the files here as %s did; nothing is committed:\n%s", branch, stat), nil
 }
