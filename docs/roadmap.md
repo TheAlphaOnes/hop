@@ -34,6 +34,9 @@ what a remote agent needs comes first.
   sending a project (`--here`, `hop fetch`), terminals, ports, and the container image
 - Homebrew and Scoop
 - [The protocol](../spec/README.md) for others: schema, a kit that checks a gate, and a second gate in Python
+- News from all machines: `hop watch`, and `watch` in `hop api` and the SDKs, for the sidebar of a harness
+- Several addresses for one machine, and the one that works: at home, Tailscale, a domain
+- A machine picked by itself: `hop run @linux/arm64 "npm test"`, the least busy one that fits
 
 ## Next: a machine that feels like your own
 
@@ -43,37 +46,34 @@ every agent and every program, without an account.
 
 1. **More packages** (winget, apt), and the SDKs on npm and crates.io.
 2. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
-3. **One stream of news from all machines**, for the sidebar of a harness: what started, ended, or waits for you.
-4. **Several addresses for one machine**, the best that works: at home, Tailscale, SSH. And one connection for all
-   requests when direct, as with SSH already.
-5. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back.
-6. **Pick a machine by itself.** `hop run --on linux/arm64 "npm test"`, or the one with the least load.
+3. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back.
+4. **One connection for all requests** when direct, as with SSH already.
 
 ## Then
 
-7. **A way back.** A remote agent uses tools of the harness on your computer,
+5. **A way back.** A remote agent uses tools of the harness on your computer,
    such as its MCP server. One channel in the session, only to what you name.
-8. **Prepared places.** Save a folder with all that is installed, and start each
+6. **Prepared places.** Save a folder with all that is installed, and start each
    task from a copy. Take a snapshot before, and undo after.
-9. **A screen on real desktops**: macOS, then Linux
-10. Limits for memory and processes (cgroups on Linux)
-11. More logins that stay outside, first GitHub
+7. **A screen on real desktops**: macOS, then Linux
+8. Limits for memory and processes (cgroups on Linux)
+9. More logins that stay outside, first GitHub
 
 ## Later
 
 Servers and containers with full rights don't need these, so they wait.
 
-12. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
+10. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
     not be able to press the button.
-13. seccomp and Landlock on Linux, from bubblewrap or a library and not our own
-14. A second copy of the log on the client, so that nobody can clean it up
-15. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
-16. **Other sandboxes.** The same commands with Docker or a small virtual machine
+11. seccomp and Landlock on Linux, from bubblewrap or a library and not our own
+12. A second copy of the log on the client, so that nobody can clean it up
+13. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
+14. **Other sandboxes.** The same commands with Docker or a small virtual machine
     in place of bubblewrap, for work that needs containers or a harder wall.
-17. **Windows as the machine to control.** The library of the Linux sandbox can do it,
+15. **Windows as the machine to control.** The library of the Linux sandbox can do it,
     but with it programs could not open `NUL`, which breaks most shells
-18. Watching files, for editors
-19. Wake a machine that sleeps, and start work at a time
+16. Watching files, for editors
+17. Wake a machine that sleeps, and start work at a time
 
 ## Not planned
 

@@ -25,14 +25,13 @@ owner approves, send the same request again.
 
 ## Install and use
 
-All three SDKs are source-ready. The npm and crates.io packages are being
-prepared and are not published yet; the Go module becomes available through the
-Go module proxy after it is pushed.
+The npm and crates.io packages are being prepared and are not published yet.
+Go gets its module straight from this repository.
 
 | Language | Package | Requirements | Use from this checkout |
 |---|---|---|---|
 | TypeScript | npm `hop-client` | Node 22 or newer, ESM, no runtime dependencies | `cd sdk/typescript && pnpm install && pnpm build`, then `pnpm add <path-to-sdk/typescript>` in your project |
-| Go | module `github.com/TheAlphaOnes/hop/sdk/go` | Go 1.24, no dependencies | `go get github.com/TheAlphaOnes/hop/sdk/go` after the module is pushed, or a `replace` directive to `sdk/go` |
+| Go | module `github.com/TheAlphaOnes/hop/sdk/go` | Go 1.24, no dependencies | `go get github.com/TheAlphaOnes/hop/sdk/go@master` |
 | Rust | crate `hop-client` | Rust 1.88, edition 2024, `serde` and `serde_json` only | `hop-client = { path = ".../sdk/rust" }` |
 
 Language guides:
