@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto"
+import { setTimeout as sleep } from "node:timers/promises"
 import { ask, Call, withCall, type Frame } from "./call.ts"
 import { readEnd, Session } from "./session.ts"
 import {
@@ -126,8 +127,17 @@ class Machine {
     } catch (error) {
       // The machine may have started it, although the answer never came here.
       // With an `id` of your own, you can find it and decide.
-      if (signal?.aborted && !options.id) await this.stop(id, { signal: AbortSignal.timeout(stopTime) }).catch(() => {})
+      if (signal?.aborted && !options.id) await this.#giveUp(id)
       throw error
+    }
+  }
+
+  /** Stops a session that nobody waits for any more. The stop can overtake the start, or get lost, so it asks again for a moment. */
+  async #giveUp(id: string): Promise<void> {
+    const signal = AbortSignal.timeout(stopTime)
+    for (let tries = 0; tries < 4; tries++) {
+      if (tries > 0) await sleep(300)
+      if (await this.stop(id, { signal }).then(() => true, () => false)) return
     }
   }
 

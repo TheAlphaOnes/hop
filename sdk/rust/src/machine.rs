@@ -428,6 +428,12 @@ pub struct Info {
     pub limits: Limits,
     /// For people.
     pub load: String,
+    /// 0 when unknown.
+    pub cores: u32,
+    /// The load of the last minute for each core: 1 is all in use.
+    pub busy: Option<f64>,
+    /// The requests and features it knows, such as `watch`. Empty with an older hop.
+    pub can: Vec<String>,
 }
 
 /// The limits in [`Info`].

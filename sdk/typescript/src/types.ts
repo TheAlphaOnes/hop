@@ -121,6 +121,11 @@ export interface MachineInfo {
   /** 0 is no limit. */
   limits: { sessions: number; seconds: number; output: number }
   load: string
+  cores?: number
+  /** The load of the last minute for each core: 1 is all in use. */
+  busy?: number
+  /** The requests and features it knows, such as `watch` or `terminal`. Missing with an older hop. */
+  can?: string[]
 }
 
 export interface SessionInfo {

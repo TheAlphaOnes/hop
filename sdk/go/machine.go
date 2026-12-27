@@ -105,11 +105,21 @@ func (m *Machine) Start(ctx context.Context, command []string, o Options) (*Sess
 }
 
 // giveUp stops a command that nobody waits for any more. It is best-effort and
-// does not wait long: the caller is already on its way out.
+// does not wait long: the caller is already on its way out. The stop can overtake
+// the start, or get lost, so it asks again for a moment.
 func (m *Machine) giveUp(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), stopTime)
 	defer cancel()
-	m.Stop(ctx, id)
+	for range 4 {
+		if m.Stop(ctx, id) == nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
 }
 
 // Attach goes on with a session, also one that has ended, from 0 or a Position.
@@ -221,6 +231,9 @@ type Info struct {
 	Sessions           int      // that run now
 	Limits             Limits   // 0 is no limit
 	Load               string   // for people
+	Cores              int      // 0 when unknown
+	Busy               *float64 // load of the last minute for each core, 1 is all in use; nil when unknown
+	Can                []string // the requests and features it knows, such as "watch"; nil with an older hop
 }
 
 // Limits are how many sessions this computer can have at once, and the time and

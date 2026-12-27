@@ -60,6 +60,7 @@ func fake() {
 	if len(os.Args) > 3 { // hop --home NAME api
 		home = os.Args[2]
 	}
+	home, file, _ := strings.Cut(home, ":")
 	switch home {
 	case "example":
 		say(begin, `{"out":"`+b64("hello from box\n")+`","pos":9}`, end)
@@ -85,6 +86,18 @@ func fake() {
 		default:
 			say(`{"error":{"code":"not_found","message":"wrong machine"}}`)
 		}
+	case "overtaken": // the first stop comes before the machine knows the session
+		if !strings.Contains(first, `"op":"stop"`) {
+			io.Copy(io.Discard, in)
+			return
+		}
+		if _, err := os.Stat(file); err == nil {
+			os.WriteFile(file, []byte("stopped"), 0o600)
+			say(`{"ok":{}}`)
+			return
+		}
+		os.WriteFile(file, []byte("not yet"), 0o600)
+		say(`{"error":{"code":"not_found","message":"no session"}}`)
 	case "news":
 		say(`{"news":1}`, `{}`, `{"v":1,"session":"ab","color":"red"}`, `{"news":[1,{}]}`, `{"link":"shaky"}`,
 			`{"out":"aGk=","pos":5,"color":"red"}`, `{"end":{"reason":"melted","code":1,"color":"red"},"pos":5}`)
@@ -369,6 +382,19 @@ func TestBadInput(t *testing.T) {
 	_, err := fakeMachine(t, "greedy").Run(t.Context(), nil, Options{Stdin: r})
 	if err == nil || !strings.Contains(err.Error(), "can't read the input") {
 		t.Fatal(err)
+	}
+}
+
+func TestStopOvertakesStart(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "stop")
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	if _, err := fakeMachine(t, "overtaken:"+file).Start(ctx, []string{"x"}, Options{}); err != context.DeadlineExceeded {
+		t.Fatal(err)
+	}
+	if said, err := os.ReadFile(file); string(said) != "stopped" {
+		t.Fatalf("%q %v", said, err)
 	}
 }
 

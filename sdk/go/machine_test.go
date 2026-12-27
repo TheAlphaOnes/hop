@@ -349,7 +349,7 @@ func TestMachineApproval(t *testing.T) {
 func TestMachineInfo(t *testing.T) {
 	m := box(t)
 	i, err := m.Info(t.Context())
-	if err != nil || i.Name == "" || i.Folder != os.Getenv("HOP_FOLDER") || i.Limits != (Limits{}) {
+	if err != nil || i.Name == "" || i.Folder != os.Getenv("HOP_FOLDER") || i.Limits != (Limits{}) || i.Cores == 0 || i.Busy == nil || !slices.Contains(i.Can, "watch") {
 		t.Fatalf("%+v %v", i, err)
 	}
 	v, err := m.hop.Version(t.Context())
