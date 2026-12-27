@@ -2,28 +2,28 @@
 class Hop < Formula
   desc "Machines for coding agents: run commands, jobs and agents on your servers"
   homepage "https://github.com/TheAlphaOnes/hop"
-  version "0.5.0"
+  version "0.6.0"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-darwin-arm64"
-      sha256 "d27a28dcc580109455d79e1dd1f9021eee1ff2ab7b29a0dfe085cfe3b2cd5465"
+      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-darwin-arm64"
+      sha256 "bfe8bd43ed8ccfb494e57a28beb7a2e4de5bab710303358fd82623c46e61fe30"
     end
     on_intel do
-      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-darwin-amd64"
-      sha256 "139d8a6fb19107536fca3e9ae9b45ac875d8cf8b83d4577dd95d5af3631fa15e"
+      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-darwin-amd64"
+      sha256 "c44d64a3b74b1efd927f8626571c538f35d100013955da59eaf8e7ede087d4e4"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-linux-arm64"
-      sha256 "5d19187089e8e945b9b81ec5721ebaccaf568a09c6520f997585449976d89903"
+      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-linux-arm64"
+      sha256 "16f8518535107d89fb2ee8fb5a176b21cb1c19d3187c9afe4baf667239c5f1db"
     end
     on_intel do
-      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-linux-amd64"
-      sha256 "ec9d1530ca2305917f1b14e15759ac5f324ffa2d0a50c37ea942bd3d83bd8056"
+      url "https://github.com/TheAlphaOnes/hop/releases/download/v0.6.0/hop-linux-amd64"
+      sha256 "661c3fa6a0a1cc74c6cf8b3cfebe95d14add68893032fcb29bd95eda71aec69e"
     end
   end
 
