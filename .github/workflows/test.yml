@@ -131,10 +131,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         sdk: [typescript, go, rust]
+        include: # one Mac for all, because GitHub has few and a job that gets none fails
+          - { os: macos-latest, sdk: typescript go rust }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,22 +146,22 @@ jobs:
           go-version-file: go.mod
       - *sandbox
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: matrix.sdk == 'typescript'
+        if: contains(matrix.sdk, 'typescript')
         with:
           version: 12
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: matrix.sdk == 'typescript'
+        if: contains(matrix.sdk, 'typescript')
         with:
           node-version: 24
       - name: TypeScript
-        if: matrix.sdk == 'typescript'
+        if: contains(matrix.sdk, 'typescript')
         working-directory: sdk/typescript
         run: pnpm install --frozen-lockfile && pnpm build && ../testing/machine.sh pnpm test
       - name: Go
-        if: matrix.sdk == 'go'
+        if: contains(matrix.sdk, 'go')
         working-directory: sdk/go
         run: go vet ./... && ../testing/machine.sh go test -race ./...
       - name: Rust
-        if: matrix.sdk == 'rust'
+        if: contains(matrix.sdk, 'rust')
         working-directory: sdk/rust
         run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && ../testing/machine.sh cargo test
