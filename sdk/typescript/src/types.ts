@@ -135,6 +135,31 @@ export interface SessionInfo {
   branch: string | undefined
 }
 
+export interface WatchOptions extends RequestOptions {
+  /** Names of machines. Default: all, also those that are added later. */
+  machines?: readonly string[] | undefined
+}
+
+/** A command that waits for the owner of the machine, who runs `hop approve <id>` there. */
+export interface Approval {
+  id: string
+  command: string[]
+  expires: Date
+}
+
+/**
+ * One thing that `watch` tells about a machine. `state` comes first, and again after a lost connection: the sessions
+ * that live, and what waits. A newer hop can add types, which this version leaves out.
+ */
+export type News = { machine: string } & (
+  | { type: "state"; sessions: SessionInfo[]; approvals: Approval[] }
+  | { type: "started" | "ended"; session: SessionInfo }
+  | { type: "approval" | "answered"; approval: Approval }
+  | { type: "link"; state: "lost" | "back" }
+  /** Waiting does not help, and nothing more comes from this machine. */
+  | { type: "error"; error: HopError }
+)
+
 export interface FileInfo {
   name: string
   kind: "file" | "folder" | "link" | "other" | (string & {})

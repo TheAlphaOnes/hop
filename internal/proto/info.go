@@ -25,7 +25,9 @@ type Info struct {
 		Seconds  int   `json:"seconds"`
 		Output   int64 `json:"output"`
 	} `json:"limits"`
-	Load string `json:"load"` // for people
+	Load  string   `json:"load"` // for people
+	Cores int      `json:"cores,omitempty"`
+	Busy  *float64 `json:"busy,omitempty"` // load of one minute for each core; missing when unknown
 }
 
 // DescribeRights is how people see rights, on both computers.

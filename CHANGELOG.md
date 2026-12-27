@@ -12,10 +12,18 @@ changed is here. Computers with different versions of hop work together, see
   checks a gate, and a second, small gate in Python. [GOVERNANCE.md](GOVERNANCE.md) says how it changes.
 - `info` says what a machine can, in `can`, so that a client need not look at its version.
 - Homebrew and Scoop.
+- `hop watch` tells what starts and ends on your machines, what waits for a yes and which are offline, also for
+  programs with `--json` and `hop api`.
+- Where you start something, `@any`, `@linux`, `@darwin`, `@arm64` or `@linux/arm64` can stand for a machine: hop takes
+  the least busy one that fits.
 
 ### Better
 
 - Without SSH, one address can't take all places of those who did not prove who they are, and `hop log` counts who was refused.
+
+### Fixed
+
+- `hop jobs` no longer shows steps of hop itself for a moment, such as sending your files.
 
 ## 0.5.0
 

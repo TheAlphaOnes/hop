@@ -35,6 +35,9 @@ type frame struct {
 	End      *End
 	OK       json.RawMessage
 	Error    *Error
+	// Of news, or the machine that a selector chose.
+	Machine string
+	Event   *event
 }
 
 func failed(format string, a ...any) *Error {
@@ -87,7 +90,7 @@ func (h *Hop) start(ctx context.Context, r request, enough func(frame) bool) (*p
 	p.send(r) // a failure shows when reading
 	for {
 		f, err := p.read()
-		if err == nil && f.Error == nil {
+		if err == nil && (f.Error == nil || f.Machine != "") {
 			if enough(f) {
 				return p, f, nil
 			}

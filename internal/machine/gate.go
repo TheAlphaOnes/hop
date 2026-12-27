@@ -65,7 +65,7 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 	}
 	peer, known := s.Peers[peerID]
 	if !known {
-		return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
+		return noAccess()
 	}
 	c := &visit{state: s, peer: peerID, grant: s.GrantOf(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
 	handler, known := c.handlers()[req.Op]
@@ -86,7 +86,7 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 func (c *visit) handlers() map[string]func(proto.Request) error {
 	return map[string]func(proto.Request) error{
 		"unpair": c.unpair, "info": c.info, "list": c.files, "read": c.files, "write": c.files,
-		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect, "ports": c.ports,
+		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect, "ports": c.ports, "watch": c.watch,
 	}
 }
 
@@ -96,6 +96,10 @@ func (c *visit) can() []string {
 	all := append(slices.Collect(maps.Keys(c.handlers())), "agent", "terminal")
 	slices.Sort(all)
 	return all
+}
+
+func noAccess() error {
+	return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
 }
 
 func describe(req proto.Request) string {
@@ -178,8 +182,15 @@ func (c *visit) attach(req proto.Request) error {
 	return session.Attach(req.Session, from, req.Watch, c.in, c.out.W)
 }
 
-func (c *visit) sessions(proto.Request) error {
+// own gives the sessions of this computer that somebody started, and not the steps of
+// hop itself, such as sending files.
+func (c *visit) own() ([]proto.Record, error) {
 	all, err := session.All(c.peer)
+	return slices.DeleteFunc(all, func(r proto.Record) bool { return r.Aside }), err
+}
+
+func (c *visit) sessions(proto.Request) error {
+	all, err := c.own()
 	if err != nil {
 		return err
 	}

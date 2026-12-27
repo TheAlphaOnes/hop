@@ -15,7 +15,7 @@ use std::{
 };
 
 use hop_client::{
-    Agent, EndReason, ErrorCode, Event, FileKind, Hop, Input, Lines, Link, Machine, Options,
+    Agent, EndReason, ErrorCode, Event, FileKind, Hop, Input, Lines, Link, Machine, News, Options,
     Session, SessionState, Signal,
 };
 
@@ -468,4 +468,27 @@ fn an_agent_with_a_task() {
     let codex = Agent { name: "codex".into(), ..agent("x") };
     let error = machine.run(codex, Options::default()).unwrap_err();
     assert_eq!(*error.code(), ErrorCode::Forbidden);
+}
+
+#[test]
+fn a_watch_tells_of_a_job() {
+    let Some(hop) = hop() else { return };
+    let machine = hop.machine("box");
+    let (mut id, mut seen) = (String::new(), Vec::new());
+    for news in hop.watch(&["box"]).unwrap() {
+        match news.unwrap() {
+            News::State { .. } => {
+                id = machine.start("exit 3", Options::default()).unwrap().id().to_owned();
+            }
+            News::Started { session, .. } if session.id == id => seen.push("started"),
+            News::Ended { session, .. } if session.id == id => seen.push("ended"),
+            _ => {}
+        }
+        if seen.last() == Some(&"ended") {
+            break;
+        }
+    }
+    assert_eq!(seen, ["started", "ended"]);
+    let error = hop.watch(&["nothing"]).unwrap().next().unwrap().unwrap_err();
+    assert_eq!(*error.code(), ErrorCode::NotFound);
 }

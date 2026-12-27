@@ -20,6 +20,8 @@ export function readEnd(end: RawEnd): End {
  */
 export class Session implements AsyncIterable<SessionEvent>, AsyncDisposable {
   readonly id: string
+  /** The machine that runs it, also when a selector such as `@linux` chose it. */
+  readonly machine: string
   /** The input. A write waits while the command doesn't read. After the end, writes only fail through their callback. */
   readonly stdin: Writable
   #stop: (options?: RequestOptions) => Promise<void>
@@ -36,10 +38,11 @@ export class Session implements AsyncIterable<SessionEvent>, AsyncDisposable {
   #stderr: ReadableStream<Uint8Array> | undefined
 
   /** @internal */
-  constructor(call: Call, id: string, position: number, noInput: string | undefined, stop: (options?: RequestOptions) => Promise<void>) {
+  constructor(call: Call, id: string, machine: string, position: number, noInput: string | undefined, stop: (options?: RequestOptions) => Promise<void>) {
     this.#stop = stop
     this.#call = call
     this.id = id
+    this.machine = machine
     this.#position = position
     this.#ended.promise.catch(() => {}) // not everybody calls wait
     const send = (data: Buffer, done: (error?: Error | null) => void): void => {

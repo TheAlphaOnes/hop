@@ -67,6 +67,32 @@
         "branch": { "type": "string" }
       }
     },
+    "approval": {
+      "type": "object",
+      "required": ["id", "command"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{8,64}$" },
+        "command": { "$ref": "#/$defs/strings" },
+        "expires": { "type": "string" }
+      }
+    },
+    "event": {
+      "description": "News of a watch. A reader ignores a type that it does not know",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string" },
+        "sessions": { "type": "array", "items": { "$ref": "#/$defs/record" } },
+        "approvals": { "type": "array", "items": { "$ref": "#/$defs/approval" } },
+        "session": { "$ref": "#/$defs/record" },
+        "approval": { "$ref": "#/$defs/approval" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "state" } } }, "then": { "required": ["sessions", "approvals"] } },
+        { "if": { "properties": { "type": { "enum": ["started", "ended"] } } }, "then": { "required": ["session"] } },
+        { "if": { "properties": { "type": { "enum": ["approval", "answered"] } } }, "then": { "required": ["approval"] } }
+      ]
+    },
     "file": {
       "type": "object",
       "required": ["name", "kind"],
@@ -95,7 +121,9 @@
         "read": { "$ref": "#/$defs/strings" },
         "sandbox": { "type": "string" },
         "sessions": { "type": "integer", "minimum": 0 },
-        "load": { "type": "string" }
+        "load": { "type": "string" },
+        "cores": { "type": "integer", "minimum": 1 },
+        "busy": { "type": "number", "minimum": 0 }
       }
     },
     "request": {
@@ -158,6 +186,7 @@
         "out": { "$ref": "#/$defs/bytes" },
         "err": { "$ref": "#/$defs/bytes" },
         "pos": { "$ref": "#/$defs/position" },
+        "event": { "$ref": "#/$defs/event" },
         "end": { "$ref": "#/$defs/end" },
         "ok": { "type": "object" },
         "error": { "$ref": "#/$defs/error" }

@@ -29,7 +29,7 @@ type machineArgs struct {
 }
 
 type runArgs struct {
-	Machine        string `json:"machine" jsonschema:"name from list_machines"`
+	Machine        string `json:"machine" jsonschema:"name from list_machines, or @any, @linux, @darwin, @arm64 or @linux/arm64 for the least busy one that fits"`
 	Command        string `json:"command" jsonschema:"shell command"`
 	Folder         string `json:"folder,omitempty" jsonschema:"folder in the shared folder to start in; the shared folder itself by default"`
 	OutsideSandbox bool   `json:"outside_sandbox,omitempty" jsonschema:"run on the real system, in the home folder; the owner must approve each command on that machine. Not needed when machine_info says full"`
@@ -38,7 +38,7 @@ type runArgs struct {
 }
 
 type jobArgs struct {
-	Machine        string `json:"machine" jsonschema:"name from list_machines"`
+	Machine        string `json:"machine" jsonschema:"name from list_machines, or @any, @linux, @darwin, @arm64 or @linux/arm64 for the least busy one that fits"`
 	Command        string `json:"command" jsonschema:"shell command"`
 	Folder         string `json:"folder,omitempty" jsonschema:"folder in the shared folder to start in"`
 	OutsideSandbox bool   `json:"outside_sandbox,omitempty" jsonschema:"run on the real system; the owner must approve it"`
@@ -47,7 +47,7 @@ type jobArgs struct {
 }
 
 type agentArgs struct {
-	Machine        string  `json:"machine" jsonschema:"name from list_machines"`
+	Machine        string  `json:"machine" jsonschema:"name from list_machines, or @any, @linux, @darwin, @arm64 or @linux/arm64 for the least busy one that fits"`
 	Agent          string  `json:"agent" jsonschema:"claude or codex; machine_info shows the logins that the machine has"`
 	Task           string  `json:"task" jsonschema:"what to do, complete, because the agent knows nothing of this talk"`
 	Folder         string  `json:"folder,omitempty" jsonschema:"folder in the shared folder to work in"`
@@ -106,6 +106,28 @@ func tool[A any](s *mcp.Server, name, description string, fn func(context.Contex
 		})
 }
 
+// startOn finds the machine of a tool that starts something. For a selector such
+// as @linux, the note says which one it chose.
+func startOn(ctx context.Context, name string) (t client.Target, note string, err error) {
+	if client.IsSelector(name) {
+		if name, err = client.Pick(ctx, name); err != nil {
+			return t, "", err
+		}
+		note = "on " + name + "\n"
+	}
+	t, err = client.FindMachine(name)
+	return t, note, err
+}
+
+// onChosen says in an error which machine a selector chose, because what follows,
+// such as an approval, is for that one.
+func onChosen(note string, t client.Target, err error) error {
+	if note == "" || err == nil {
+		return err
+	}
+	return fmt.Errorf("on %s: %w", t.Name, err)
+}
+
 // bring takes a folder of this computer along, and lets the request start in the
 // copy. It gives a line that says what went along.
 func bring(ctx context.Context, t client.Target, localFolder string, req *proto.Request) (*client.Project, string, error) {
@@ -147,15 +169,16 @@ func Serve(ctx context.Context) error {
 		return i.String(), err
 	})
 	tool(s, "run_command", "Runs a shell command on a machine and waits for it. When it takes longer than 5 minutes, it goes on as a job and you get its id. It runs in a sandbox that can only change the shared folder, unless machine_info says full.", func(ctx context.Context, a runArgs) (string, error) {
-		t, err := client.FindMachine(a.Machine)
+		t, chosen, err := startOn(ctx, a.Machine)
 		if err != nil {
 			return "", err
 		}
 		req := proto.Request{Op: "start", Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds, Keep: client.Forever}
 		_, note, err := bring(ctx, t, a.LocalFolder, &req)
 		if err != nil {
-			return "", err
+			return "", onChosen(chosen, t, err)
 		}
+		note = chosen + note
 		short, cancel := context.WithTimeout(ctx, usualWait)
 		defer cancel()
 		out := &clipped{}
@@ -169,23 +192,23 @@ func Serve(ctx context.Context) error {
 		case short.Err() != nil && r.Session != "":
 			return fmt.Sprintf("%sstill running as job %s; go on with wait_for_job from position %d, or end it with stop_job\n%s", note, r.Session, r.Pos, out), nil
 		}
-		return "", err
+		return "", onChosen(chosen, t, err)
 	})
 	tool(s, "start_job", "Starts a shell command on a machine and returns at once with its id. It goes on when the connection is lost.", func(ctx context.Context, a jobArgs) (string, error) {
-		t, err := client.FindMachine(a.Machine)
+		t, chosen, err := startOn(ctx, a.Machine)
 		if err != nil {
 			return "", err
 		}
 		req := proto.Request{Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds}
 		_, note, err := bring(ctx, t, a.LocalFolder, &req)
 		if err != nil {
-			return "", err
+			return "", onChosen(chosen, t, err)
 		}
-		id, err := client.StartJob(ctx, a.Machine, req)
-		return note + "job " + id + " runs; read it with job_output", err
+		id, err := client.StartJob(ctx, t.Name, req)
+		return chosen + note + "job " + id + " runs; read it with job_output", onChosen(chosen, t, err)
 	})
 	tool(s, "start_agent", "Gives a task to a coding agent (claude or codex) that runs on a machine by itself, and returns at once with the id of its job. It works in the sandbox and can't ask questions, so give it all that it needs to know.", func(ctx context.Context, a agentArgs) (string, error) {
-		t, err := client.FindMachine(a.Machine)
+		t, chosen, err := startOn(ctx, a.Machine)
 		if err != nil {
 			return "", err
 		}
@@ -193,24 +216,24 @@ func Serve(ctx context.Context) error {
 		req := proto.Request{ID: proto.LongID(), Dir: a.Folder, Timeout: a.TimeoutSeconds, Agent: agent}
 		here, note, err := bring(ctx, t, a.LocalFolder, &req)
 		if err != nil {
-			return "", err
+			return "", onChosen(chosen, t, err)
 		}
 		var id string
 		if here != nil {
 			agent.Branch = true
 			id, err = here.StartAgent(ctx, t, req)
 		} else {
-			id, err = client.StartJob(ctx, a.Machine, req)
+			id, err = client.StartJob(ctx, t.Name, req)
 		}
 		if err != nil {
-			return "", err
+			return "", onChosen(chosen, t, err)
 		}
-		text := note + "job " + id + " runs; use wait_for_job"
+		text := chosen + note + "job " + id + " runs; use wait_for_job"
 		switch {
 		case here != nil:
 			text += fmt.Sprintf("\nits work will be on the branch %s; get it with fetch_work when it is over", proto.BranchOf(id))
 		case a.OwnBranch:
-			text += fmt.Sprintf("\nits work will be on the branch %s; get it with: git fetch hop://%s/%s %s", proto.BranchOf(id), a.Machine, strings.Trim(a.Folder, "/"), proto.BranchOf(id))
+			text += fmt.Sprintf("\nits work will be on the branch %s; get it with: git fetch hop://%s/%s %s", proto.BranchOf(id), t.Name, strings.Trim(a.Folder, "/"), proto.BranchOf(id))
 		}
 		return text, nil
 	})

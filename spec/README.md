@@ -48,6 +48,7 @@ client should look there and not at the name or the version of the program.
 |---|---|---|
 | **core** | `info`, `start` | Commands with input, output and exit code, that end with the connection |
 | **sessions** | and `attach`, `sessions`, `logs`, `stop` | Work that goes on without a connection, and loses no byte |
+| **news** | `watch` | One stream of what starts, ends, and waits for the owner |
 | **files** | `list`, `read`, `write` | Small files, without a shell |
 | **terminal** | `terminal` | A real terminal |
 

@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto"
-import { ask, withCall, type Frame } from "./call.ts"
+import { ask, Call, withCall, type Frame } from "./call.ts"
 import { readEnd, Session } from "./session.ts"
-import type {
-  AttachOptions, Command, FileInfo, HopOptions, Logs, MachineEntry, MachineInfo, RequestOptions, RunOptions, RunResult, SessionInfo, StartOptions,
+import {
+  HopError, type Approval, type AttachOptions, type Command, type FileInfo, type HopOptions, type Logs, type MachineEntry, type MachineInfo,
+  type News, type RequestOptions, type RunOptions, type RunResult, type SessionInfo, type StartOptions, type WatchOptions,
 } from "./types.ts"
 
 export * from "./types.ts"
@@ -34,6 +35,33 @@ export class Hop {
 
   async remove(name: string, { signal }: RequestOptions = {}): Promise<void> {
     await ask(this.#options, { op: "remove", machine: name }, signal)
+  }
+
+  /**
+   * What starts, ends and waits for a yes on the machines, or on all of them, until you leave the loop. It comes back
+   * after a lost connection by itself. An `error` of a machine ends the news of that machine only.
+   */
+  async *watch({ machines, signal }: WatchOptions = {}): AsyncGenerator<News, void> {
+    signal?.throwIfAborted()
+    const call = await Call.open(this.#options, { op: "watch", machines })
+    const abort = () => void call.leave(signal?.reason, true)
+    signal?.addEventListener("abort", abort)
+    if (signal?.aborted) abort()
+    try {
+      for (;;) {
+        const frame = await call.next()
+        if (frame.ok) return
+        const news = readNews(frame)
+        if (news) yield news
+      }
+    } catch (error) {
+      // Leaving took the reason away when nobody was waiting for a line.
+      signal?.throwIfAborted()
+      throw error
+    } finally {
+      signal?.removeEventListener("abort", abort)
+      await call.leave(new HopError("detached", "this program has left the watch"))
+    }
   }
 
   /** Does not connect, and does not check the name. */
@@ -111,8 +139,10 @@ class Machine {
   #session(request: object, from: number, signal: AbortSignal | undefined, noInput: string | undefined): Promise<Session> {
     return withCall(this.#hop, { machine: this.name, ...request }, signal, async call => {
       for (;;) {
-        const { session } = await call.next()
-        if (session) return new Session(call, session, from, noInput, options => this.stop(session, options))
+        const { session, machine = this.name } = await call.next()
+        // A selector as the name chose a machine, which all that follows is for.
+        const on = machine === this.name ? this : new Machine(this.#hop, machine)
+        if (session) return new Session(call, session, on.name, from, noInput, options => on.stop(session, options))
       }
     })
   }
@@ -163,4 +193,25 @@ function what(command: Command): object {
 
 function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch }: any): SessionInfo {
   return { id, command, dir, host, agent, task, branch, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
+}
+
+/** A line of a watch. What this version does not know gives nothing. */
+function readNews({ machine, link, error, event }: Frame): News | undefined {
+  if (!machine) return
+  if (error) return { machine, type: "error", error: new HopError(error.code, error.message, error.approval) }
+  if (link) return link === "lost" || link === "back" ? { machine, type: "link", state: link } : undefined
+  switch (event?.type) {
+    case "state":
+      return { machine, type: event.type, sessions: (event.sessions ?? []).map(sessionInfo), approvals: (event.approvals ?? []).map(approval) }
+    case "started":
+    case "ended":
+      return { machine, type: event.type, session: sessionInfo(event.session) }
+    case "approval":
+    case "answered":
+      return { machine, type: event.type, approval: approval(event.approval) }
+  }
+}
+
+function approval({ id, command, expires }: any): Approval {
+  return { id, command, expires: new Date(expires) }
 }
