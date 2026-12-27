@@ -35,6 +35,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Taking rights away stops what runs | A | `machine`: `Revoke`, `hop mode` |
 | Lines, waiting input, connections and approvals have a limit. Time, output and sessions have one when the owner sets it, and output never fills the disk | A, B | `hop mode`, `session`: `diskIsFull` |
 | The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
+| Of several addresses, one counts only when the other side proves that key, because another computer can have the same address in another network. It gets no request and no login | C | `client`: `probe`, `direct`: `Connect` |
 | `hop fetch` takes one branch. The names of it and of its folder are checked before git gets them, and `--apply` can't write outside of the repository | B | `client`: `FetchWork`, `git apply` |
 | Text from a machine can't control the terminal, except in `hop terminal` and with `--raw` | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
@@ -141,6 +142,11 @@ Please read this before you give an agent rights.
   ports, `hop ports`.
 - **A notice goes through a service of others,** if you set `hop config notify`. It has the name of the machine, the id of
   the job and how it ended, and never the command or the task.
+- **Several addresses mean more knocking.** hop connects to each, so a computer that has one of them in
+  another network learns that somebody looks for an SSH server or hop there, and no more: hop checks its key before
+  it shows its own. To find the address for SSH, hop ends the connection before it logs in.
+  OpenSSH counts that, and turns away for a while a computer that does it often, also its real logins. So hop
+  asks rarely, and remembers the answer for a minute.
 - **Tailscale SSH skips `authorized_keys`.** hop doesn't work with it, and warns.
 - **The log is on the machine.** Who gets out of the sandbox can change it.
 
