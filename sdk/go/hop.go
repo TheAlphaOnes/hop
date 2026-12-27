@@ -38,6 +38,7 @@ const (
 	CodeLimit            = "limit"
 	CodeUnavailable      = "unavailable"
 	CodeInternal         = "internal"
+	CodeTakenOver        = "taken_over" // another client attached to the session
 	CodeUnreachable      = "unreachable"
 	CodeWrongHostKey     = "wrong_host_key"
 	CodeHopFailed        = "hop_failed" // hop is missing or broke, on this computer

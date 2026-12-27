@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bufio"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -40,6 +41,36 @@ func SendOutput(id string, from, max int64, send func(any) error) (int64, error)
 		}
 		pos = fr.Pos
 	}
+}
+
+// LastOutput gives the position from which about the last n bytes begin.
+func LastOutput(id string, n int64) (int64, error) {
+	f, err := os.Open(outputPath(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil // it never started
+	}
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return 0, err
+	}
+	// From the beginning, because only a piece says where the next one is.
+	pos, all := int64(0), bufio.NewReader(io.NewSectionReader(f, 0, st.Size()))
+	for st.Size()-pos > n {
+		var h [pieceHead]byte
+		if _, err := io.ReadFull(all, h[:]); err != nil {
+			break
+		}
+		length := int(binary.BigEndian.Uint32(h[1:]))
+		if _, err := all.Discard(length); err != nil {
+			break
+		}
+		pos += pieceHead + int64(length)
+	}
+	return pos, nil
 }
 
 // Output is saved in pieces: one byte for the kind, four for the length, and

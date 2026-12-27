@@ -92,8 +92,14 @@ func describe(req proto.Request) string {
 		if req.Agent != nil {
 			d = fmt.Sprintf("%s: %q", req.Agent.Name, req.Agent.Task)
 		}
+		if req.Terminal != nil && len(req.Command) == 0 {
+			d = "the shell"
+		}
 		if len(req.Logins) > 0 {
 			d += " [logins: " + strings.Join(req.Logins, " ") + "]"
+		}
+		if req.Terminal != nil {
+			d = "[terminal] " + d
 		}
 		if req.Host {
 			d = "[host] " + d
@@ -149,7 +155,14 @@ func (c *visit) attach(req proto.Request) error {
 	if _, err := c.mine(req.Session); err != nil {
 		return err
 	}
-	return session.Attach(req.Session, req.From, req.Watch, c.in, c.out.W)
+	from := req.From
+	if req.Tail > 0 {
+		var err error
+		if from, err = session.LastOutput(req.Session, req.Tail); err != nil {
+			return err
+		}
+	}
+	return session.Attach(req.Session, from, req.Watch, c.in, c.out.W)
 }
 
 func (c *visit) sessions(proto.Request) error {

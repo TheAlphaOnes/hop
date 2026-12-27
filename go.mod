@@ -3,6 +3,7 @@ module github.com/TheAlphaOnes/hop
 go 1.26.12
 
 require (
+	github.com/creack/pty v1.1.24
 	github.com/greatliontech/sandbox v0.11.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/spf13/cobra v1.10.2

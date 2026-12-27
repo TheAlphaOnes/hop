@@ -24,6 +24,7 @@ type remoteSession struct {
 	eof     bool
 	eofSent bool
 	signals []string
+	size    proto.Size // of the terminal; a new connection tells it again
 	over    bool
 
 	Session string
@@ -37,13 +38,19 @@ func NewRemote(t Target, req proto.Request, show func(proto.Frame) error) *remot
 	if req.Op == "start" && r.req.ID == "" {
 		r.req.ID = proto.LongID()
 	}
+	if req.Terminal != nil {
+		r.size = req.Terminal.Size
+	}
 	if req.Op == "attach" {
 		r.Session, r.Pos = req.Session, req.From
 	}
 	return r
 }
 
-var errOver = errors.New("the session is over")
+var (
+	errOver       = errors.New("the session is over")
+	errNoTerminal = errors.New("the session has no terminal")
+)
 
 // Write waits while too much input is on its way.
 func (r *remoteSession) Write(p []byte) (int, error) {
@@ -72,6 +79,9 @@ func (r *remoteSession) Signal(name string) {
 	r.change(func() { r.signals = append(r.signals, name) })
 }
 
+// Resize tells the machine the new size of the terminal.
+func (r *remoteSession) Resize(s proto.Size) { r.change(func() { r.size = s }) }
+
 // Drain waits until the machine has all input, but not for ever.
 func (r *remoteSession) Drain(atMost time.Duration) {
 	late := false
@@ -99,6 +109,9 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 		req := r.req
 		if r.Session != "" {
 			req = proto.Request{Op: "attach", Session: r.Session, From: r.Pos, Watch: r.req.Watch}
+			if r.Pos == 0 {
+				req.Tail = r.req.Tail
+			}
 		}
 		l, err := dial(ctx, r.target, req)
 		if err != nil {
@@ -107,6 +120,10 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 		met, end, err := r.talk(l, lost)
 		why := l.close()
 		switch {
+		case errors.Is(err, errNoTerminal):
+			return proto.End{}, r.noTerminal()
+		case r.oldShell(err):
+			return proto.End{}, tooOld(r.target.Name)
 		case err != nil:
 			return proto.End{}, err
 		case end != nil:
@@ -149,6 +166,27 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	}
 }
 
+// noTerminal is for a session that was to have a terminal and has none. A new
+// one means that the machine is too old for it, so it must not run on.
+func (r *remoteSession) noTerminal() error {
+	if r.req.Op != "start" {
+		return proto.NewProblem(proto.BadRequest, "session %s has no terminal; watch it with `hop logs -f %s %s`", r.Session, r.target.Name, r.Session)
+	}
+	if err := r.Stop(); err != nil {
+		return err
+	}
+	return tooOld(r.target.Name)
+}
+
+// oldShell is how an older machine says no to a start without a command.
+func (r *remoteSession) oldShell(err error) bool {
+	if err == nil || r.req.Terminal == nil || len(r.req.Command) > 0 {
+		return false
+	}
+	p := proto.AsProblem(err)
+	return p.Code == proto.BadRequest && p.Message == "there is no command"
+}
+
 // Stop ends the session after Run, when nobody wants it any more. Without it, the
 // machine would keep the session for a client that comes back.
 func (r *remoteSession) Stop() error {
@@ -188,8 +226,11 @@ func (r *remoteSession) talk(l *link, again bool) (met bool, end *proto.End, err
 				}
 				r.confirm(*f.Took)
 			})
+			if r.req.Terminal != nil && !f.Terminal {
+				return met, nil, errNoTerminal
+			}
 			go r.sendInput(l, *f.Took, gone)
-			hello := proto.Frame{V: proto.Version, Session: f.Session, Pos: r.Pos}
+			hello := proto.Frame{V: proto.Version, Session: f.Session, Pos: r.Pos, Terminal: f.Terminal}
 			if again {
 				hello = proto.Frame{Link: "back"}
 			}
@@ -241,6 +282,7 @@ func (r *remoteSession) sendInput(l *link, next int64, gone chan struct{}) {
 		}
 	}()
 	eofSent := false
+	var sent proto.Size
 	for {
 		r.mu.Lock()
 		var signals []string
@@ -257,12 +299,19 @@ func (r *remoteSession) sendInput(l *link, next int64, gone chan struct{}) {
 			rest := r.input[min(max(next-r.at, 0), int64(len(r.input))):]
 			piece = append([]byte(nil), rest[:min(len(rest), proto.ChunkSize)]...)
 			eof = r.eof && len(rest) == len(piece) && !eofSent
-			if len(signals) > 0 || len(piece) > 0 || eof {
+			if len(signals) > 0 || len(piece) > 0 || eof || r.size != sent {
 				break
 			}
 			r.cond.Wait()
 		}
+		size := r.size
 		r.mu.Unlock()
+		if size != sent {
+			if out.Send(proto.InputFrame{Size: &size}) != nil {
+				return
+			}
+			sent = size
+		}
 		for _, s := range signals {
 			if out.Send(proto.InputFrame{Signal: s}) != nil {
 				return

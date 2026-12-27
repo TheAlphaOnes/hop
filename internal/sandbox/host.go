@@ -79,6 +79,9 @@ func onHost(s Spec) *exec.Cmd {
 			env[name] = v
 		}
 	}
+	if s.Terminal != nil {
+		env["TERM"] = s.Terminal.Name
+	}
 	command := s.Command
 	if s.Full {
 		// The programs of the owner too, where nobody checks each command.

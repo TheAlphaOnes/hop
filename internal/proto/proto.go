@@ -76,6 +76,11 @@ type Request struct {
 	Quick   bool              `json:"quick,omitempty"`  // info without the load, which takes a moment
 	Agent   *Agent            `json:"agent,omitempty"`  // in place of command
 	Logins  []string          `json:"logins,omitempty"` // keys of the owner to use, unseen
+
+	Tail  int64 `json:"tail,omitempty"`  // with attach: only about the last bytes, in place of from
+	Aside bool  `json:"aside,omitempty"` // with start: a step of hop itself, forgotten once its end was seen
+
+	Terminal *Terminal `json:"terminal,omitempty"` // with start: a terminal in place of pipes
 }
 
 // Frame is one line of the answer. End, OK or Error is the last one.
@@ -91,6 +96,8 @@ type Frame struct {
 	End     *End            `json:"end,omitempty"`
 	OK      json.RawMessage `json:"ok,omitempty"`
 	Error   *Problem        `json:"error,omitempty"`
+
+	Terminal bool `json:"terminal,omitempty"` // with the first answer: the session has one
 }
 
 func (f *Frame) Last() bool { return f.End != nil || f.OK != nil || f.Error != nil }
@@ -101,6 +108,7 @@ type InputFrame struct {
 	At     *int64 `json:"at,omitempty"`
 	EOF    bool   `json:"eof,omitempty"`
 	Signal string `json:"signal,omitempty"`
+	Size   *Size  `json:"size,omitempty"` // of the terminal, when it changed
 }
 
 // End tells how a session ended.

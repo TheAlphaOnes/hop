@@ -38,6 +38,11 @@ type Spec struct {
 	Hosts     []string // what it can reach without Network
 	Logins    []string
 
+	Aside bool // forget it once a client saw its end
+
+	Terminal *proto.Terminal
+	TTY      string // the device of the terminal, which the keeper made
+
 	Machine     string        // its name, for a notice
 	Notify      string        // where to tell that it is over; empty for nowhere
 	NotifyAfter time.Duration // only if it ran for longer
@@ -70,6 +75,9 @@ func Build(s Spec) (*exec.Cmd, error) {
 		return onHost(s), nil
 	}
 	env := map[string]string{"PATH": sandboxPath(s.Read), "HOME": s.Folder, "LANG": "C.UTF-8", "TERM": "dumb"}
+	if s.Terminal != nil {
+		env["TERM"] = s.Terminal.Name
+	}
 	if runtime.GOOS == "darwin" {
 		env["LANG"] = "en_US.UTF-8"
 	}

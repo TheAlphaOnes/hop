@@ -25,7 +25,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | The machine checks the rights, not the client | A | `machine`: `gate` |
 | No record, no action. The keeper writes how it ended | A | `audit` |
 | Only the owner approves and changes rights. MCP, `hop api` and the SDKs can't | A | `docs/protocol.md` |
-| An approval is for one computer, these arguments, this folder, with or without input, once, for 10 minutes | A | `machine`: `Approval.same` |
+| An approval is for one computer, these arguments, this folder, with or without input and terminal, once, for 10 minutes | A | `machine`: `Approval.same` |
 | Commands are lists of arguments and never go through a shell of hop. None begins with a dash | A | `machine`: `startOnce` |
 | Variables never reach what makes the sandbox. `LD_*` and `DYLD_*` are refused | A | `sandbox`: `CheckEnv`, `bubblewrap` |
 | A sandbox without network has one way out, a proxy of hop. It lets through the hosts that the owner named, and checks the address behind the name, so a name can't lead to your home network | A | `sandbox`: `reach` |
@@ -36,7 +36,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Lines, waiting input, connections and approvals have a limit. Time, output and sessions have one when the owner sets it, and output never fills the disk | A, B | `hop mode`, `session`: `diskIsFull` |
 | The key of the machine is in the pairing code and pinned | B, C | `StrictHostKeyChecking=yes` |
 | `hop fetch` takes one branch. The names of it and of its folder are checked before git gets them, and `--apply` can't write outside of the repository | B | `client`: `FetchWork`, `git apply` |
-| Text from a machine can't control the terminal | B | `proto`: `Printable`, `cli`: `safeWriter` |
+| Text from a machine can't control the terminal, except in `hop terminal` and with `--raw` | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
 | With SSH, nothing new listens in the network | C | |
 | With `--direct`, hop listens. TLS 1.3 only, and both sides prove an exact key from the pairing. Who has none gets no answer, and at most 32 of them can try at once, for 10 seconds each | C | `machine`: `ServeDirect` |
@@ -70,10 +70,22 @@ The library could also work on systems that allow no namespaces, with Landlock. 
 that. A command could still talk to systemd or Docker over their Unix sockets, and so start
 programs outside of the sandbox.
 
+### Terminals
+
+`hop terminal` and `hop exec --tty` give the command a terminal of its own, which the keeper makes for this session
+and gives to nothing else. With bubblewrap, hop then leaves out `--new-session`, which would take that terminal
+away. The option guards against `TIOCSTI`, by which a program types into the terminal that started it. Here that
+terminal is the one of the session, and nothing outside reads from it, so it could only type to itself. Seatbelt
+allows the device of this one terminal, `/dev/tty`, and reading the list of names in `/dev`. The built-in Linux
+sandbox has no terminals.
+
 ## Where it ends
 
 Please read this before you give an agent rights.
 
+- **A terminal shows what the machine sends.** `hop terminal` passes all of it on, as `ssh` does, because
+  programs need that. A machine that was taken over can then write to your terminal what it likes, and some
+  terminals answer it with input. Use it for machines that you trust. `hop logs` stays filtered.
 - **Full mode has no walls.** Agents, and whoever tricks them, can do all that your user can:
   read every key and file, change hop's log and rules, and stay after you revoke them.
   Give it only on a machine or in a container that you could throw away, with no

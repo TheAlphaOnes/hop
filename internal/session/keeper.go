@@ -39,13 +39,17 @@ type keeper struct {
 	output *os.File
 	size   int64
 
+	terminal *os.File // the master side, if the session has a terminal
+
 	input    []byte // not yet given to the process
 	received int64
 	eof      bool
 	deaf     bool // the process takes no input
 
 	client   net.Conn // the one that can give input
+	dismiss  func()   // tells that client that another one took its place
 	watchers map[net.Conn]bool
+	seen     bool // a client got the end
 	met      bool // a client was here
 	idle     *time.Timer
 
@@ -134,7 +138,7 @@ func RunKeeper(id string, in io.Reader) error {
 	l.Close()
 	<-k.told
 	os.RemoveAll(filepath.Join(store.SessionPath(id), "tmp"))
-	if k.spec.Keep == 0 {
+	if k.spec.Keep == 0 || k.spec.Aside && k.seen {
 		return os.RemoveAll(store.SessionPath(id))
 	}
 	return nil
@@ -152,6 +156,15 @@ func (k *keeper) start() error {
 	if k.spec.Proxy, err = sandbox.StartProxy(&k.spec); err != nil {
 		return err
 	}
+	var master, slave *os.File
+	if k.spec.Terminal != nil {
+		if master, slave, err = openTerminal(k.spec.Terminal.Size); err != nil {
+			return err
+		}
+		k.spec.TTY = slave.Name()
+		// Also when it can't start: the master ends with the keeper.
+		defer slave.Close()
+	}
 	cmd, err := sandbox.Build(k.spec)
 	if err != nil {
 		return err
@@ -167,27 +180,34 @@ func (k *keeper) start() error {
 			f.Close()
 		}
 	}()
-	pipe := func() (r, w *os.File, err error) { return os.Pipe() }
 	var stdin *os.File
-	if k.spec.Input {
-		r, w, err := pipe()
+	var outputs []output
+	if master != nil {
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
+		cmd.SysProcAttr.Setctty = true // of its stdin
+		stdin, outputs = master, []output{{master, 'o'}}
+	} else {
+		if k.spec.Input {
+			r, w, err := os.Pipe()
+			if err != nil {
+				return err
+			}
+			cmd.Stdin, stdin, theirs = r, w, append(theirs, r)
+		} else {
+			k.deaf = true
+		}
+		outR, outW, err := os.Pipe()
 		if err != nil {
 			return err
 		}
-		cmd.Stdin, stdin, theirs = r, w, append(theirs, r)
-	} else {
-		k.deaf = true
+		errR, errW, err := os.Pipe()
+		if err != nil {
+			return err
+		}
+		theirs = append(theirs, outW, errW)
+		cmd.Stdout, cmd.Stderr = outW, errW
+		outputs = []output{{outR, 'o'}, {errR, 'e'}}
 	}
-	outR, outW, err := pipe()
-	if err != nil {
-		return err
-	}
-	errR, errW, err := pipe()
-	if err != nil {
-		return err
-	}
-	theirs = append(theirs, outW, errW)
-	cmd.Stdout, cmd.Stderr = outW, errW
 	if err := procs.AdoptOrphans(); err != nil {
 		return err
 	}
@@ -197,8 +217,11 @@ func (k *keeper) start() error {
 	for _, f := range cmd.ExtraFiles {
 		f.Close()
 	}
+	if slave != nil {
+		slave.Close() // so that reading ends when the command and its leftovers did
+	}
 	var stopped *proto.End
-	k.change(func() { k.pid, stopped = cmd.Process.Pid, k.stopping })
+	k.change(func() { k.pid, k.terminal, stopped = cmd.Process.Pid, master, k.stopping })
 	if stopped != nil { // while it started
 		procs.Kill(cmd.Process.Pid, k.spec.ID)
 	}
@@ -210,21 +233,28 @@ func (k *keeper) start() error {
 		return err
 	}
 	var readers sync.WaitGroup
-	readers.Add(2)
-	go func() { defer readers.Done(); k.collect(outR, 'o') }()
-	go func() { defer readers.Done(); k.collect(errR, 'e') }()
+	for _, o := range outputs {
+		readers.Go(func() { k.collect(o.from, o.kind) })
+	}
 	if stdin != nil {
 		go k.feed(stdin)
 	}
 	go func() {
 		err := cmd.Wait()
 		procs.Kill(cmd.Process.Pid, k.spec.ID) // whatever it left running
-		outR.SetReadDeadline(time.Now().Add(2 * time.Second))
-		errR.SetReadDeadline(time.Now().Add(2 * time.Second))
+		for _, o := range outputs {
+			o.from.SetReadDeadline(time.Now().Add(2 * time.Second))
+		}
 		readers.Wait()
 		k.finish(endOf(err))
 	}()
 	return nil
+}
+
+// output is where the keeper reads what the command says.
+type output struct {
+	from *os.File
+	kind byte
 }
 
 func endOf(err error) proto.End {
@@ -314,7 +344,7 @@ func (k *keeper) collect(r *os.File, kind byte) {
 		if n > 0 {
 			k.save(kind, buf[:n])
 		}
-		if err != nil {
+		if err != nil { // on Linux, a terminal ends with EIO
 			return
 		}
 	}
@@ -346,7 +376,10 @@ func diskIsFull() bool {
 }
 
 func (k *keeper) feed(w *os.File) {
-	defer w.Close()
+	// A terminal is read and written through one file, which collect closes.
+	if k.spec.Terminal == nil {
+		defer w.Close()
+	}
 	for {
 		k.mu.Lock()
 		for len(k.input) == 0 && !k.eof && k.end == nil {
@@ -424,21 +457,29 @@ func (k *keeper) serve(c net.Conn) {
 			defer k.change(func() { delete(k.watchers, c) })
 		} else {
 			if k.client != nil {
-				k.client.Close()
+				go k.dismiss()
 			}
-			k.client, k.met = c, true
+			k.client, k.met, k.dismiss = c, true, func() { dismiss(c, l) }
 			k.idle.Stop()
 			defer k.leave(c)
 		}
 		took := k.received
 		k.cond.Broadcast()
 		k.mu.Unlock()
-		l.Send(proto.Frame{V: proto.Version, Session: k.spec.ID, Took: &took, Keep: int(k.spec.Keep.Seconds())})
+		l.Send(proto.Frame{V: proto.Version, Session: k.spec.ID, Took: &took, Keep: int(k.spec.Keep.Seconds()), Terminal: k.spec.Terminal != nil})
 		go k.show(c, l, req.From, took)
 		if err := k.listen(c, r, req.Watch); err != nil {
 			l.Send(proto.Frame{Error: proto.AsProblem(err)})
 		}
 	}
+}
+
+// dismiss ends the connection of a client. Without a word, it would take the
+// connection for lost, come back, and the two would push each other out for ever.
+func dismiss(c net.Conn, l *proto.Lines) {
+	c.SetWriteDeadline(time.Now().Add(time.Second)) // most often, nobody is there any more
+	l.Send(proto.Frame{Error: proto.NewProblem(proto.TakenOver, "it was opened somewhere else, so it goes on there")})
+	c.Close()
 }
 
 // show sends the output, what was taken of the input, and the end.
@@ -472,7 +513,9 @@ func (k *keeper) show(c net.Conn, l *proto.Lines, pos, took int64) {
 				l.Send(proto.Frame{Error: proto.AsProblem(err)})
 			}
 		} else if err == nil && end != nil {
-			l.Send(proto.Frame{End: end, Pos: pos})
+			if l.Send(proto.Frame{End: end, Pos: pos}) == nil {
+				k.change(func() { k.seen = true })
+			}
 			c.(*net.UnixConn).CloseWrite()
 			c.SetReadDeadline(time.Now().Add(2 * time.Second))
 			return
@@ -510,18 +553,19 @@ func (k *keeper) listen(c net.Conn, r *bufio.Reader, watch bool) error {
 		switch f.Signal {
 		case "":
 		case "interrupt", "terminate":
-			k.mu.Lock()
-			runs, pid := k.end == nil && k.pid != 0, k.pid
-			k.mu.Unlock()
-			if runs {
-				sig := syscall.SIGINT
-				if f.Signal == "terminate" {
-					sig = syscall.SIGTERM
-				}
-				procs.SignalCommand(pid, k.spec.Host, sig)
+			sig := syscall.SIGINT
+			if f.Signal == "terminate" {
+				sig = syscall.SIGTERM
 			}
+			k.signal(sig)
 		default:
 			return proto.NewProblem(proto.BadRequest, "unknown signal %q", f.Signal)
+		}
+		if f.Size != nil {
+			if !f.Size.Valid() {
+				return proto.NewProblem(proto.BadRequest, "a terminal has 1 to 1000 columns and rows")
+			}
+			k.resize(*f.Size)
 		}
 		if f.At == nil {
 			continue
@@ -529,6 +573,33 @@ func (k *keeper) listen(c net.Conn, r *bufio.Reader, watch bool) error {
 		if err := k.take(c, f); err != nil {
 			return err
 		}
+	}
+}
+
+// signal goes to the command. In a terminal, that is the program in front, as
+// with ctrl+c, and not the shell that waits for it.
+func (k *keeper) signal(sig syscall.Signal) {
+	k.mu.Lock()
+	runs, pid, terminal := k.end == nil && k.pid != 0, k.pid, k.terminal
+	k.mu.Unlock()
+	if !runs {
+		return
+	}
+	if terminal != nil {
+		if group := foreground(terminal); group > 1 {
+			syscall.Kill(-group, sig)
+			return
+		}
+	}
+	procs.SignalCommand(pid, k.spec.Host, sig)
+}
+
+func (k *keeper) resize(size proto.Size) {
+	k.mu.Lock()
+	terminal := k.terminal
+	k.mu.Unlock()
+	if terminal != nil {
+		setSize(terminal, size) // one that is closed keeps its size
 	}
 }
 
@@ -547,7 +618,8 @@ func (k *keeper) take(c net.Conn, f proto.InputFrame) error {
 			k.input = append(k.input, fresh...)
 		}
 	}
-	if f.EOF {
+	// A terminal has no end of input, and the next client can type again.
+	if f.EOF && k.spec.Terminal == nil {
 		k.eof = true
 	}
 	k.cond.Broadcast()

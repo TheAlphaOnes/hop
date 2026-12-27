@@ -54,6 +54,9 @@ func showQuestions(asJSON bool) error {
 		if q.Input {
 			typing = ", and to type into it"
 		}
+		if q.Terminal {
+			typing = ", in a terminal that it types into"
+		}
 		fmt.Printf("%s  %s wants to run: %s in %q%s\n", q.ID, q.Name, proto.QuoteCommand(q.Command), q.Dir, typing)
 	}
 	if len(all) == 0 {
@@ -76,6 +79,9 @@ func approve(id string) error {
 	}
 	// Quoted, so hidden characters can't disguise the command.
 	fmt.Printf("%s wants to run this once, outside the sandbox and with all your rights. It could also change the rules of hop itself:\n\n  %s\n\nin %q\n", s.Peers[a.Peer].Name, proto.QuoteCommand(a.Command), a.Dir)
+	if a.Terminal {
+		fmt.Println("It wants a terminal for it, as if it sat there.")
+	}
 	if a.Input {
 		fmt.Println("The agent can also type into it while it runs. If it is a shell, that allows everything.")
 	}

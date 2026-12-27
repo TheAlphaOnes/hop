@@ -37,6 +37,8 @@ type Record struct {
 	Task    string     `json:"task,omitempty"`
 	Branch  string     `json:"branch,omitempty"`
 	Thread  string     `json:"thread,omitempty"` // first job of the same talk
+
+	Terminal bool `json:"terminal,omitempty"`
 }
 
 const (

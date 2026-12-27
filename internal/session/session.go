@@ -183,7 +183,7 @@ func Attach(id string, from int64, watch bool, in *bufio.Reader, out io.Writer) 
 func replay(r proto.Record, from int64, out io.Writer) error {
 	l := &proto.Lines{W: out}
 	var took int64
-	if err := l.Send(proto.Frame{V: proto.Version, Session: r.ID, Took: &took}); err != nil {
+	if err := l.Send(proto.Frame{V: proto.Version, Session: r.ID, Took: &took, Terminal: r.Terminal}); err != nil {
 		return err
 	}
 	pos, err := SendOutput(r.ID, from, 0, l.Send)

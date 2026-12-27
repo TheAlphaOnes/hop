@@ -49,6 +49,11 @@ func seatbelt(s Spec, tmp string) string {
 (allow file-read* (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/autofs_nowait"))
 (allow file-read* file-write-data (literal "/dev/stdin") (literal "/dev/stdout") (literal "/dev/stderr") (subpath "/dev/fd"))
 `)
+	if s.TTY != "" {
+		// The terminal of this session and no other: /dev/tty means the own one.
+		// To tell its name, a program looks through the list in /dev.
+		fmt.Fprintf(&b, "(allow file-read* file-write* file-ioctl (literal %s) (literal \"/dev/tty\"))\n(allow file-read-data (literal \"/dev\"))\n", sbString(s.TTY))
+	}
 	seen := map[string]bool{}
 	for _, dir := range append([]string{s.Folder, tmp}, s.Read...) {
 		for p := filepath.Dir(dir); p != "/" && !seen[p]; p = filepath.Dir(p) {
