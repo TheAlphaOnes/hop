@@ -116,13 +116,19 @@ fn a_program_that_never_reads_still_ends() {
     let options = Options { stdin: Input::Data(vec![7; 5 << 20]), ..Options::default() };
     assert_eq!(machine.run("sleep 0.3; exit 6", options).unwrap().end.code, 6);
 
-    // The same with a writer of our own. The end sets it free.
+    // The same with a writer of our own. The end sets it free, but not at once: what it
+    // writes just then can still go into the pipe, and nobody reads that.
     let session = machine.start("sleep 0.3; exit 6", open()).unwrap();
     let mut stdin = session.take_stdin().unwrap();
-    let writer = thread::spawn(move || stdin.write_all(&vec![7; 5 << 20]));
+    let writer = thread::spawn(move || {
+        loop {
+            if let Err(error) = stdin.write_all(&[7; 100_000]) {
+                return error;
+            }
+        }
+    });
     assert_eq!(session.wait().unwrap().code, 6);
-    let error = writer.join().unwrap().unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
+    assert_eq!(writer.join().unwrap().kind(), std::io::ErrorKind::BrokenPipe);
 }
 
 #[test]
