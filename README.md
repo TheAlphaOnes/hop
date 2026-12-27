@@ -221,7 +221,7 @@ Only the owner decides, on the machine itself.
 | Linux, macOS | ✓ | ✓ |
 | Windows | ✓ | [in WSL 2](docs/guide.md#windows) |
 | Android (Termux) | ✓ | [without a sandbox](docs/guide.md#android) |
-| FreeBSD, OpenBSD, NetBSD, DragonFly, illumos | built, not tested | – |
+| FreeBSD, OpenBSD, NetBSD, DragonFly, illumos | ✓ | – |
 
 ## Documentation
 

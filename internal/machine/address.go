@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -63,10 +64,16 @@ func localIP() string {
 // Tailscale, which works from anywhere, and then in the local network.
 func OwnAddresses() []string {
 	name, ips := tailscaleSelf()
-	return ownAddresses(name, ips, localIP())
+	return ownAddresses(name, ips, localIP(), inWSL())
 }
 
-func ownAddresses(tailscaleName string, tailscaleIPs []string, local string) []string {
+// inWSL says whether this Linux runs inside Windows.
+func inWSL() bool {
+	b, err := os.ReadFile("/proc/sys/kernel/osrelease")
+	return err == nil && strings.Contains(strings.ToLower(string(b)), "microsoft")
+}
+
+func ownAddresses(tailscaleName string, tailscaleIPs []string, local string, wsl bool) []string {
 	var all []string
 	if tailscaleName != "" {
 		all = append(all, tailscaleName)
@@ -74,6 +81,11 @@ func ownAddresses(tailscaleName string, tailscaleIPs []string, local string) []s
 	// The local one can be that of Tailscale, when all traffic goes through it.
 	if local != "" && !(tailscaleName != "" && slices.Contains(tailscaleIPs, local)) {
 		all = append(all, local)
+	}
+	// Its address is new after a restart, but Windows passes this one on. It comes
+	// last, because large transfers get stuck on that way: github.com/TheAlphaOnes/hop/issues/7
+	if wsl {
+		all = append(all, "127.0.0.1")
 	}
 	return all
 }

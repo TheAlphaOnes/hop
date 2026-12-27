@@ -256,6 +256,11 @@ The firewall may ask whether hop may accept connections when you share directly.
 and run `hop share --direct` there. Other computers must be able to reach WSL, for example with
 Tailscale in it. Open WSL once after a restart.
 
+The same Windows can use that WSL without anything else. Leave out `--address 127.0.0.1`: hop finds the address of WSL
+by itself. Large transfers through 127.0.0.1 [get stuck in Windows](https://github.com/TheAlphaOnes/hop/issues/7) at times,
+so hop uses it only when the other address is gone. For a machine from before, run on Windows
+`hop address <machine> --first --add <address>`, with what `hostname -I` prints in WSL.
+
 ### Android
 
 In Termux, share with `hop share --direct --mode full`. Android has no sandbox for hop, so agents get
