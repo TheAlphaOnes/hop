@@ -120,7 +120,7 @@ func Share(o ShareOptions) (keys.Code, error) {
 	// What the user said is all that goes in the code.
 	addresses := SplitAddresses(o.Address)
 	if len(addresses) == 0 {
-		addresses = ownAddresses(tsName, tsIPs, localIP())
+		addresses = ownAddresses(tsName, tsIPs, localIP(), inWSL())
 	}
 	if len(addresses) == 0 {
 		return c, errors.New("can't find this machine's address; give one with --address")

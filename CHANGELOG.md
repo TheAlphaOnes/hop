@@ -10,7 +10,13 @@ changed is here. Computers with different versions of hop work together, see
 
 - `hop setup zed`. Settings with comments are no trouble any more, for no agent, and the comments stay.
 - A second small gate to read, in [JavaScript](spec/examples/gate.mjs).
+- FreeBSD, OpenBSD, NetBSD, DragonFly and illumos are tested now, in virtual machines each month. They can control others.
 - On Windows, `hop update` says what to run when Scoop or winget installed hop.
+
+### Fixed
+
+- From Windows to its own WSL, large transfers without SSH could stop for 47 seconds, because Windows gets stuck passing
+  them on. `hop share` in WSL now gives the address of WSL first, and 127.0.0.1 only for when that one is gone.
 
 ## 0.6.0
 

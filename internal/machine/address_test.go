@@ -17,9 +17,12 @@ func TestOwnAddresses(t *testing.T) {
 		{"", "192.168.1.5", []string{"192.168.1.5"}},
 		{"", "", nil},
 	} {
-		if got := ownAddresses(c.name, ts, c.local); !slices.Equal(got, c.want) {
+		if got := ownAddresses(c.name, ts, c.local, false); !slices.Equal(got, c.want) {
 			t.Errorf("%q %q: %q", c.name, c.local, got)
 		}
+	}
+	if got := ownAddresses("", nil, "172.20.1.2", true); !slices.Equal(got, []string{"172.20.1.2", "127.0.0.1"}) {
+		t.Errorf("in WSL: %q", got)
 	}
 }
 

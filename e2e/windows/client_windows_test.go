@@ -179,9 +179,10 @@ func testMachine(t *testing.T, c computer) {
 	})
 }
 
-// address is where the machine is, from "box  user@address:port".
+// address is where the machine is, from "box  user@address:port", or with " +1"
+// after it when it has another one.
 func (c computer) address() (address, port string) {
-	list := strings.TrimSpace(c.ok("list"))
+	list, _, _ := strings.Cut(strings.TrimSpace(c.ok("list")), " +")
 	address, port, _ = strings.Cut(list[strings.LastIndex(list, "@")+1:], ":")
 	return address, port
 }
