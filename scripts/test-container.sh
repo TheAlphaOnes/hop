@@ -1,5 +1,5 @@
 #!/bin/sh
-# A real container as the machine, with Docker: one code, then no questions.
+# The container image as the machine: one code, then no questions.
 set -eu
 cd "$(dirname "$0")/.."
 dir=$(mktemp -d)
@@ -8,12 +8,16 @@ clean() {
   code=$?
   [ $code -eq 0 ] || docker logs "$box" >&2 || true
   docker rm -f "$box" >/dev/null 2>&1 || true
+  docker rmi "$box" >/dev/null 2>&1 || true
   rm -rf "$dir"
   exit $code
 }
 trap clean EXIT
 CGO_ENABLED=0 go build -o "$dir/hop" .
-docker run -d --init --name "$box" -p 127.0.0.1:4670:4670 -v "$dir/hop:/usr/local/bin/hop:ro" debian:stable-slim hop serve >/dev/null
+mkdir "$dir/image"
+cp "$dir/hop" "$dir/image/hop-linux-$(go env GOARCH)"
+docker build -q -f Dockerfile -t "$box" "$dir/image" >/dev/null
+docker run -d --init --name "$box" -p 127.0.0.1:4670:4670 "$box" >/dev/null
 here() { "$dir/hop" --home "$dir/home" "$@"; }
 expect() {
   want=$1
