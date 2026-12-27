@@ -13,21 +13,21 @@ naming table, see [docs/sdk.md](../docs/sdk.md). For the wire protocol, see
 
 | | TypeScript | Go | Rust |
 |---|---|---|---|
-| Package | npm `hop-client` | module `github.com/TheAlphaOnes/hop/sdk/go` | crate `hop-client` |
+| Package | npm `@thealphaones/hop` | module `github.com/TheAlphaOnes/hop/sdk/go` | crate `hop-client` |
 | Requirements | Node 22 or newer, ESM | Go 1.24 | Rust 1.88, edition 2024 |
 | Dependencies | none | none | `serde`, `serde_json` |
 | Style | async/await, `AbortSignal` | blocking calls with `context.Context` | blocking, no async runtime |
-| Status | source-ready; npm package being prepared | source-ready; module proxy after push | source-ready; crates.io package being prepared |
+| Status | source-ready; npm package being prepared | `go get …/sdk/go@master` | from this repository |
 
 ## TypeScript
 
 ```sh
-npm install hop-client   # once published on npm
+npm install @thealphaones/hop   # once published on npm
 # from this checkout: cd sdk/typescript && pnpm install && pnpm build
 ```
 
 ```ts
-import { Hop } from "hop-client"
+import { Hop } from "@thealphaones/hop"
 
 const box = new Hop().machine("box")
 const { end, stdout } = await box.run("npm test", { dir: "myapp" })
@@ -68,7 +68,7 @@ func main() {
 ## Rust
 
 ```sh
-cargo add hop-client   # once published on crates.io
+cargo add hop-client --git https://github.com/TheAlphaOnes/hop
 # from this checkout: hop-client = { path = ".../sdk/rust" }
 ```
 

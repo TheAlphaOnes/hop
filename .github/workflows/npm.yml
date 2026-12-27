@@ -1,7 +1,7 @@
 name: npm
 
 # npm trusts this workflow itself, so there is no token to steal. The owner of
-# hop-client has to allow it on npmjs.com (Trusted Publisher: this repository,
+# @thealphaones/hop has to allow it on npmjs.com (Trusted Publisher: this repository,
 # npm.yml), and then set the variable NPM of this repository to "yes".
 on:
   release:
@@ -38,4 +38,4 @@ jobs:
       - run: |
           this="$(node -p 'const p = require("./package.json"); p.name + "@" + p.version')"
           if npm view "$this" version >/dev/null 2>&1; then echo "$this is there already"; exit 0; fi
-          npm publish --access public
+          npm publish

@@ -1,4 +1,4 @@
-# hop-client
+# @thealphaones/hop
 
 Run commands, coding agents, and long-lived processes on your other computers
 from Node.js 22 or newer, through the [hop](../../README.md) program. Zero
@@ -7,7 +7,7 @@ dependencies.
 ## Install
 
 ```sh
-npm install hop-client
+npm install @thealphaones/hop
 ```
 
 Until it is published, or to work on it, build from this folder:
@@ -29,7 +29,7 @@ the machine. See [Install](../../README.md#install) and
 ## Quick start
 
 ```ts
-import { Hop } from "hop-client"
+import { Hop } from "@thealphaones/hop"
 
 const hop = new Hop() // or { program: "/opt/homebrew/bin/hop", home: "..." }
 const box = hop.machine("box")
@@ -141,7 +141,7 @@ Only the owner can approve a command outside the sandbox, at the machine.
 `host: true` runs outside the sandbox; with `mode full` it runs without asking.
 
 ```ts
-import { HopError } from "hop-client"
+import { HopError } from "@thealphaones/hop"
 
 async function runOnHost(command: string[]) {
   for (;;) {
