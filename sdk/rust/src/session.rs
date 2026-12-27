@@ -10,7 +10,7 @@ use std::{
 use crate::{
     Error, ErrorCode, Machine, base64,
     error::words,
-    process::{Frames, Process, State, lock},
+    process::{Frame, Frames, Process, State, lock},
 };
 
 /// How much input goes into one line. A signal can go between two lines.
@@ -106,6 +106,28 @@ impl Shared {
         self.state().end.get_or_insert(end);
         self.process.news.changed.notify_all();
         self.process.leave();
+    }
+
+    /// The next line. An end is noted before anybody else can read on, who would
+    /// find nothing there and take that for a hop that broke.
+    fn next(&self) -> Result<Frame, Error> {
+        let mut frames = lock(&self.frames);
+        let next = frames.next();
+        match &next {
+            Ok(Frame { end: Some(end), .. }) => self.end(Ok(end.clone())),
+            Ok(_) => {}
+            Err(error) => self.end(Err(error.clone())),
+        }
+        next
+    }
+
+    /// Finds the end when hop is gone, unless somebody else read it already.
+    fn find_end(&self) {
+        let mut frames = lock(&self.frames);
+        let known = self.state().end.is_some();
+        if !known {
+            self.end(frames.find_end());
+        }
     }
 }
 
@@ -215,8 +237,7 @@ impl Session {
             } else if state.complaint.is_some() {
                 // hop is gone, but whoever has the output may not be reading it.
                 drop(state);
-                let end = lock(&self.shared.frames).find_end();
-                self.shared.end(end);
+                self.shared.find_end();
                 state = self.shared.state();
                 continue;
             }
@@ -309,20 +330,18 @@ impl Output {
 
     /// The next event, and the position after it if it is output.
     fn read(&mut self) -> Option<(Event, Option<u64>)> {
-        while !self.over {
-            let next = lock(&self.shared.frames).next();
-            let frame = match next {
-                Ok(frame) => frame,
-                Err(error) => return self.end(Err(error)),
-            };
+        if self.over {
+            return None;
+        }
+        while let Ok(frame) = self.shared.next() {
             if let Some(data) = frame.out {
                 return Some((Event::Stdout(data.0), frame.pos));
             }
             if let Some(data) = frame.err {
                 return Some((Event::Stderr(data.0), frame.pos));
             }
-            if let Some(end) = frame.end {
-                return self.end(Ok(end));
+            if frame.end.is_some() {
+                break;
             }
             let link = match frame.link.as_deref() {
                 Some("lost") => Link::Lost,
@@ -332,12 +351,7 @@ impl Output {
             self.shared.state().link_lost = link == Link::Lost;
             return Some((Event::Link(link), None));
         }
-        None
-    }
-
-    fn end<T>(&mut self, end: Result<End, Error>) -> Option<T> {
         self.over = true;
-        self.shared.end(end);
         None
     }
 

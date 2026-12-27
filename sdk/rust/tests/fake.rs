@@ -4,7 +4,6 @@
 use std::{
     env, fs,
     io::Write,
-    os::unix::fs::PermissionsExt,
     path::PathBuf,
     process,
     sync::{
@@ -32,8 +31,12 @@ impl Fake {
         let script = format!(
             "#!/bin/sh\nread -r request\nprintf '%s\\n' \"$*\" \"$request\" >\"$0.got\"\n{script}\n"
         );
-        fs::write(folder.join("hop"), script).unwrap();
-        fs::set_permissions(folder.join("hop"), fs::Permissions::from_mode(0o755)).unwrap();
+        // Linux starts no file that is open for writing. If this process wrote it, a program that
+        // another test starts at that moment could hold it open.
+        let write = r#"printf %s "$1" >"$0" && chmod 755 "$0""#;
+        let mut shell = process::Command::new("/bin/sh");
+        shell.args(["-c", write]).arg(folder.join("hop")).arg(script);
+        assert!(shell.status().unwrap().success());
         Self { folder }
     }
 
@@ -89,7 +92,7 @@ fn errors_keep_what_the_sdk_does_not_know() {
         r#"echo '{"error":{"code":"too_late","message":"Go to bed.","approval":"5b8e","x":1}}'"#,
     );
     let error = fake.machine().info().unwrap_err();
-    assert_eq!(*error.code(), ErrorCode::Other("too_late".into()));
+    assert_eq!(*error.code(), ErrorCode::Other("too_late".into()), "{error}");
     assert_eq!((error.code().as_str(), error.message()), ("too_late", "Go to bed."));
     assert_eq!(error.approval(), Some("5b8e"));
     let error: Box<dyn std::error::Error> = Box::new(error);
@@ -323,4 +326,17 @@ fn a_session_knows_the_machine_that_a_selector_chose() {
     assert_eq!(session.machine(), "pi");
     session.wait().unwrap();
     session.stop().unwrap();
+}
+
+/// The error output of hop is over while `wait` waits, so two threads look for the end.
+#[test]
+fn the_end_counts_whoever_reads_it() {
+    let fake = Fake::new(&format!(
+        "{HELLO}\nsleep 0.05\nexec 2>&-\nsleep 0.05\n{}",
+        r#"echo '{"end":{"reason":"exit","code":0}}'"#
+    ));
+    for _ in 0..10 {
+        let session = fake.machine().start(["agent"], Options::default()).unwrap();
+        assert!(session.wait().unwrap().success());
+    }
 }
