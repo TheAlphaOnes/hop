@@ -3,6 +3,9 @@ package keys
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -27,6 +30,10 @@ func TestCodeRefusesOptions(t *testing.T) {
 		func(c *Code) { c.Name = "../../x" },
 		func(c *Code) { c.HostKey = "x\nevil" },
 		func(c *Code) { c.Port = 0 },
+		func(c *Code) { c.Also = []string{"-oProxyCommand=id:22"} },
+		func(c *Code) { c.Also = []string{"box"} },
+		func(c *Code) { c.Also = []string{"box:0"} },
+		func(c *Code) { c.Also = slices.Repeat([]string{"box:22"}, 9) },
 	} {
 		c := good
 		change(&c)
@@ -34,6 +41,26 @@ func TestCodeRefusesOptions(t *testing.T) {
 			t.Errorf("accepted %+v", c)
 		}
 	}
+}
+
+func TestCodeAddresses(t *testing.T) {
+	k, line, _ := genKey()
+	c := Code{ID: "a", Name: "box", User: "me", Address: "box", Port: 22, HostKey: line[len("ssh-ed25519 "):], Seed: k.Seed()}
+	// As a hop before this one wrote it, and as this one reads it.
+	if strings.Contains(string(must(base64.RawURLEncoding.DecodeString(c.String()[4:]))), `"o"`) {
+		t.Fatal("a code with one address changed")
+	}
+	c.Also = []string{"192.168.1.5:22", "[::1]:4670"}
+	if got, err := ParseCode(c.String()); err != nil || !slices.Equal(got.Also, c.Also) {
+		t.Fatal(got, err)
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }
 
 func TestCleanPublicKey(t *testing.T) {
