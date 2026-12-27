@@ -160,6 +160,13 @@ hop agent --continue <job> box claude "now update the docs"
 hop agent --here --browser box claude "fix the login page, and look at it"   # with a browser on the machine
 ```
 
+**Move your agent**, with its chat and your folder, and close the laptop
+
+```sh
+hop move box "finish the tests"     # Claude Code or Codex goes on there
+hop fetch --apply --chat            # the work and the chat are back
+```
+
 **Move code and files**
 
 ```sh

@@ -66,6 +66,9 @@ type Agent struct {
 	Budget   float64 `json:"budget,omitempty"`   // in US dollars, only for claude
 	JSON     bool    `json:"json,omitempty"`     // its events as JSON lines, in place of text
 	Browser  bool    `json:"browser,omitempty"`  // a browser on the machine, to look at the web app that it works on
+	// Chat is a file in the shared folder with a talk of this agent, to go on with
+	// it. The machine takes it away when it was used. Not together with Continue.
+	Chat string `json:"chat,omitempty"`
 }
 
 // keepLost is long enough for a computer that sleeps over a holiday.
@@ -184,6 +187,7 @@ type SessionInfo struct {
 	Started, Ended time.Time
 	Agent, Task    string // when an agent works in place of a command
 	Branch         string // of the agent, if it has its own
+	Talk           string // id that the agent gave its talk, if it is known
 }
 
 // Sessions lists those that this computer started, newest first.

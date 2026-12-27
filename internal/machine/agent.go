@@ -43,7 +43,12 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 	case len(req.Command) > 0:
 		return proto.NewProblem(proto.BadRequest, "an agent or a command, not both")
 	}
-	rec.Agent, rec.Task, rec.Thread = a.Name, a.Task, req.ID
+	rec.Agent, rec.Task, rec.Thread, rec.Talk = a.Name, a.Task, req.ID, agents.TalkID(a.Name, req.ID)
+	if a.Chat != "" {
+		if err := c.findChat(&a, rec, folder); err != nil {
+			return err
+		}
+	}
 	if a.Continue != "" {
 		old, err := c.mine(a.Continue)
 		switch {
@@ -55,6 +60,10 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 			return proto.NewProblem(proto.BadRequest, "%s still works on it", a.Continue)
 		}
 		rec.Thread, rec.Branch, req.Dir = old.Thread, old.Branch, old.Dir
+		rec.Talk = old.Talk
+		if rec.Talk == "" { // a job from before hop 0.7
+			rec.Talk = agents.TalkID(a.Name, old.Thread)
+		}
 		if old.Branch != "" { // the copy of the repository, if git made it
 			if c.grant.Mode == ModeFull {
 				folder = "/"
@@ -81,9 +90,36 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 		}
 		base = "http://" + sandbox.ProxyLater + "/" + a.Name
 	}
-	req.Command = h.Command(a, rec.Thread, base)
+	req.Command = h.Command(a, *rec, base)
+	if a.Chat != "" {
+		req.Command = agents.WithChat(a.Name, a.Chat, req.Command)
+	}
 	if rec.Branch != "" {
 		req.Command = append(append(proto.Shell(agents.OnBranch), "sh", rec.Branch, a.Name), req.Command...)
+	}
+	return nil
+}
+
+// findChat checks the talk that an agent is to go on with, and names it by its whole path.
+func (c *visit) findChat(a *proto.Agent, rec *proto.Record, folder string) error {
+	id := agents.ChatID(a.Name, filepath.Base(a.Chat))
+	switch {
+	case a.Continue != "":
+		return proto.NewProblem(proto.BadRequest, "an agent goes on with a job or with a chat, not both")
+	case id == "" || !filepath.IsLocal(a.Chat):
+		return proto.NewProblem(proto.BadRequest, "%q is not the name of a chat of %s in the shared folder", a.Chat, a.Name)
+	}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if st, err := root.Lstat(a.Chat); err != nil || !st.Mode().IsRegular() {
+		return proto.NewProblem(proto.NotFound, "there is no chat %q in the shared folder", a.Chat)
+	}
+	a.Chat, a.Task = filepath.Join(folder, a.Chat), agents.Moved+a.Task
+	if a.Name != "claude" { // which gives the talk a new id
+		rec.Talk = id
 	}
 	return nil
 }

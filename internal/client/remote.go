@@ -129,7 +129,7 @@ func (r *remoteSession) change(fn func()) {
 // Run stays until the session is over, or until ctx is.
 func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	defer r.change(func() { r.over = true })
-	if err := r.checkBrowser(ctx); err != nil {
+	if err := r.checkAgent(ctx); err != nil {
 		return proto.End{}, err
 	}
 	contact, wait, lost, tries := time.Now(), firstWait, false, 0
@@ -197,10 +197,20 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	}
 }
 
-// checkBrowser asks first, because an older machine would start the agent without
-// its browser and say nothing.
-func (r *remoteSession) checkBrowser(ctx context.Context) error {
-	if r.req.Op != "start" || r.req.Agent == nil || !r.req.Agent.Browser {
+// checkAgent asks first, because an older machine would start the agent without
+// its browser or its chat and say nothing.
+func (r *remoteSession) checkAgent(ctx context.Context) error {
+	if r.req.Op != "start" || r.req.Agent == nil {
+		return nil
+	}
+	var needed []string
+	if r.req.Agent.Browser {
+		needed = append(needed, "browser")
+	}
+	if r.req.Agent.Chat != "" {
+		needed = append(needed, "chat")
+	}
+	if len(needed) == 0 {
 		return nil
 	}
 	b, err := Ask(ctx, r.target, proto.Request{Op: "info", Quick: true}, nil)
@@ -211,8 +221,10 @@ func (r *remoteSession) checkBrowser(ctx context.Context) error {
 	if err := json.Unmarshal(b, &i); err != nil {
 		return err
 	}
-	if !slices.Contains(i.Can, "browser") {
-		return tooOld(r.target.Name)
+	for _, n := range needed {
+		if !slices.Contains(i.Can, n) {
+			return tooOld(r.target.Name)
+		}
 	}
 	return nil
 }

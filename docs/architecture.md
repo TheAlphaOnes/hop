@@ -208,6 +208,21 @@ Real desktops come after that:
 
 For web apps none of this is needed: `hop agent --browser` gives the agent a browser without a window, as below.
 
+## Moving an agent
+
+`hop move` is `--here` with one more file. Claude Code and Codex keep each talk in a file of JSON lines, and can go on with it on
+another computer. The client finds the newest one of the folder, asks the machine if its `can` has `chat`, pushes the project, and writes
+the file to `.hop-chats/<job>/` in the shared folder. `agent.chat` of the `start` names it:
+
+    chat file ── .hop-chats/<job>/ ── keeper ── wrapper ── agent, on a branch of its own
+
+The gate knows how each agent wants it, so a harness does not have to: Claude Code reads the file, makes a talk of its own from it, and
+the copy is deleted. Codex finds a talk only in its own folder, so the file moves there. The id is in the record of the session as
+`talk`. `hop fetch --chat` asks for that file, through a normal session, and `internal/agents/chats.go` puts it in its place here.
+hop never reads what is said in a chat, and there is no new right: who may start an agent may give it a chat.
+
+Not planned: an agent that goes on in both places as one, and a chat of one agent for the other.
+
 ## A browser for agents
 
 An agent on a server that builds a web app has to see it. `agent.browser` of a `start` adds one MCP server to Claude Code or

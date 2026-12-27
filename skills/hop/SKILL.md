@@ -144,6 +144,14 @@ hop agent -d --continue "$job" box claude "Now add a test for it"
 repository. The repository must be there already (`git push hop://...`, see above). What it writes at the end is a claim. Look at the diff and run the tests
 before you tell the user that it is done.
 
+When the user wants a conversation with Claude Code or Codex itself to go on on the machine, use `hop move`. It takes the newest
+chat of the folder and the project along. A chat can have secrets in it, so do this only when the user asks. (MCP: `move_agent`.)
+
+```sh
+job=$(hop move box "Finish the tests, then the docs.")
+hop fetch --apply --chat box "$job"      # brings the work and the chat back
+```
+
 For a web app, add `--browser`: the agent can then open the page there, click and take pictures. The machine needs
 `agent-browser` for it, and hop says so when it is missing.
 

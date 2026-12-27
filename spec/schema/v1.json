@@ -28,7 +28,8 @@
         "continue": { "$ref": "#/$defs/id" },
         "budget": { "type": "number", "minimum": 0 },
         "json": { "type": "boolean" },
-        "browser": { "type": "boolean" }
+        "browser": { "type": "boolean" },
+        "chat": { "type": "string" }
       }
     },
     "end": {
@@ -65,7 +66,8 @@
         "ended": { "type": "string" },
         "agent": { "type": "string" },
         "task": { "type": "string" },
-        "branch": { "type": "string" }
+        "branch": { "type": "string" },
+        "talk": { "type": "string" }
       }
     },
     "approval": {

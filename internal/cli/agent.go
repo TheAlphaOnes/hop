@@ -77,7 +77,7 @@ func agentCommand() *cobra.Command {
 			case err != nil && !errors.As(err, &code):
 			case here != nil:
 				// An interrupt ends the context of the command, not the wish for the work.
-				text, problem := client.FetchWork(context.WithoutCancel(cmd.Context()), t.Name, req.ID, ".", false)
+				text, problem := client.FetchWork(context.WithoutCancel(cmd.Context()), t.Name, req.ID, ".", false, false)
 				if problem != nil {
 					text = fmt.Sprintf("%s\nget its work with: hop fetch %s %s\n", proto.Printable(problem.Error()), t.Name, req.ID)
 				}
