@@ -1,8 +1,8 @@
 # hop-machines
 
-Run commands, coding agents, and long-lived processes on your other computers
-from Node.js 22 or newer, through the [hop](../../README.md) program. Zero
-dependencies.
+Run commands, coding agents and long-lived processes on your servers, containers
+and other computers from Node.js, through [hop](https://github.com/TheAlphaOnes/hop).
+Commands go on when the connection breaks, and no output is lost. No dependencies.
 
 ## Install
 
@@ -10,19 +10,16 @@ dependencies.
 npm install hop-machines
 ```
 
-To work on it, build from this folder:
+It needs Node.js 22 or newer and the `hop` program:
 
 ```sh
-pnpm install
-pnpm build
+curl -fsSL https://raw.githubusercontent.com/TheAlphaOnes/hop/master/install.sh | sh
+hop add root@203.0.113.5     # installs hop there and pairs it, through SSH
 ```
 
-Then add it to your project with `pnpm add <path to sdk/typescript>` or
-`npm install <path to sdk/typescript>`.
-
-`hop` must be installed on both computers and this computer must be paired with
-the machine. See [Install](../../README.md#install) and
-[Quick start](../../README.md#quick-start) in the main README. `hop` must be on
+For Homebrew, Windows and machines without SSH, see
+[Install](https://github.com/TheAlphaOnes/hop#install) and
+[Quick start](https://github.com/TheAlphaOnes/hop#quick-start). `hop` must be on
 `PATH`, or pass its full path as `program`. Desktop apps often have a short
 `PATH`.
 
@@ -168,7 +165,7 @@ approves it.
   - `error.code` is a protocol code such as `not_found`, `forbidden`, `limit`,
     `bad_request`, `unavailable`, `internal`, `approval_required`, `no_access`,
     `version`, `unreachable`, or `wrong_host_key`. See
-    [the protocol](../../docs/protocol.md#answer).
+    [the protocol](https://github.com/TheAlphaOnes/hop/blob/master/docs/protocol.md#answer).
   - `error.code === "hop_failed"` means `hop` is missing, crashed, or sent
     something the SDK could not read.
   - `error.code === "detached"` means this program left the session, for example
@@ -177,9 +174,14 @@ approves it.
 - Passing `signal` rejects with the signal's reason (`AbortError`, or
   `TimeoutError` for `AbortSignal.timeout`) when aborted.
 
-## Tests
+## Work on it
+
+In [this folder](https://github.com/TheAlphaOnes/hop/tree/master/sdk/typescript)
+of the repository:
 
 ```sh
+pnpm install
+pnpm build
 pnpm test
 ```
 
