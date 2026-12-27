@@ -13,7 +13,7 @@ naming table, see [docs/sdk.md](../docs/sdk.md). For the wire protocol, see
 
 | | TypeScript | Go | Rust |
 |---|---|---|---|
-| Package | npm `@thealphaones/hop` | module `github.com/TheAlphaOnes/hop/sdk/go` | crate `hop-client` |
+| Package | npm `hop-machines` | module `github.com/TheAlphaOnes/hop/sdk/go` | crate `hop-client` |
 | Requirements | Node 22 or newer, ESM | Go 1.24 | Rust 1.88, edition 2024 |
 | Dependencies | none | none | `serde`, `serde_json` |
 | Style | async/await, `AbortSignal` | blocking calls with `context.Context` | blocking, no async runtime |
@@ -22,12 +22,12 @@ naming table, see [docs/sdk.md](../docs/sdk.md). For the wire protocol, see
 ## TypeScript
 
 ```sh
-npm install @thealphaones/hop   # once published on npm
+npm install hop-machines   # once published on npm
 # from this checkout: cd sdk/typescript && pnpm install && pnpm build
 ```
 
 ```ts
-import { Hop } from "@thealphaones/hop"
+import { Hop } from "hop-machines"
 
 const box = new Hop().machine("box")
 const { end, stdout } = await box.run("npm test", { dir: "myapp" })
