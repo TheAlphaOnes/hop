@@ -99,6 +99,7 @@ The names follow the language: `readFile`, `ReadFile`, `read_file`.
 | Machines | `hop.machines()` | `hop.Machines(ctx)` | `hop.machines()` |
 | Pair | `hop.add(code, { name })` returns `Machine` | `hop.Add(ctx, code, name)` returns `(*Machine, error)` | `hop.add(code, Some(name))` returns `Result<Machine, Error>` |
 | Unpair | `hop.remove(name)` | `hop.Remove(ctx, name)` | `hop.remove(name)` |
+| News | `hop.watch({ machines, signal })` | `hop.Watch(ctx, machines...)` | `hop.watch(&[machines])` |
 | Machine handle | `hop.machine(name)` | `hop.Machine(name)` | `hop.machine(name)` |
 | Info | `machine.info()` | `machine.Info(ctx)` | `machine.info()` |
 | Run | `machine.run(command, options)` | `machine.Run(ctx, command, options)` | `machine.run(command, options)` |
@@ -160,6 +161,39 @@ The names follow the language: `readFile`, `ReadFile`, `read_file`.
   (without `full` rights), `env` and `logins` are refused.
 - **Errors:** one error type with `code`, `message` and `approval`;
   `hop_failed` when hop is missing or breaks, with an install hint.
+
+## News from all machines
+
+`watch` is on the client, not on one machine. It tells what starts, ends and waits for a yes, on the named machines or
+on all of them, for the sidebar of a program. To wait for one job, use its session. Leaving ends the `hop api` process.
+
+```ts
+for await (const news of hop.watch()) if (news.type === "ended") console.log(news.machine, news.session.id)
+```
+
+```go
+for news, err := range h.Watch(ctx) {
+	if err != nil {
+		return err
+	}
+	if news.Type == "ended" {
+		fmt.Println(news.Machine, news.Session.ID)
+	}
+}
+```
+
+```rust
+for news in hop.watch(&[])? {
+    if let News::Ended { machine, session } = news? {
+        println!("{machine} {}", session.id);
+    }
+}
+```
+
+The first news of a machine is its state, and again after a lost connection, between a `link` back and what follows.
+An error of one machine is news of type `error` (`News::Error` in Rust) and ends only that one. An error that ends the
+watch is thrown (TypeScript) or is the last item (Go, Rust). Types of news that the SDK does not know are left out.
+In Rust, `next` waits, and dropping the watch ends it. Fields: [protocol.md](protocol.md#watch).
 
 ## Details worth knowing
 

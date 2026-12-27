@@ -289,6 +289,30 @@ func TestMachineWatch(t *testing.T) {
 	}
 }
 
+func TestMachineNews(t *testing.T) {
+	m := box(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	id, seen := "", []string{}
+	for n, err := range m.hop.Watch(ctx, m.Name) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case n.Type == "state":
+			id = begin(t, m, Shell("exit 3"), Options{}).ID
+		case n.Session != nil && n.Session.ID == id:
+			seen = append(seen, n.Type)
+		}
+		if slices.Contains(seen, "ended") {
+			break
+		}
+	}
+	if !slices.Equal(seen, []string{"started", "ended"}) {
+		t.Fatal(seen)
+	}
+}
+
 func TestMachineErrors(t *testing.T) {
 	m := box(t)
 	_, err := m.hop.Machine("nobody").Info(t.Context())

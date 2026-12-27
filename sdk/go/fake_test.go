@@ -65,6 +65,17 @@ func fake() {
 		say(begin, `{"out":"`+b64("hello from box\n")+`","pos":9}`, end)
 	case "echo": // the request comes back as output
 		say(begin, `{"out":"`+b64(first)+`","pos":9}`, end)
+	case "watch":
+		say(`{"machine":"box","event":{"type":"weather"}}`,
+			`{"machine":"box","event":{"type":"state","sessions":[],"approvals":[],"new":1}}`,
+			`{"machine":"box","link":"shaky"}`, `{"machine":"box","link":"lost"}`,
+			`{"machine":"pi","error":{"code":"no_access","message":"revoked"}}`,
+			`{"machine":"box","event":{"type":"approval","approval":{"id":"5b8e02c1","command":["x"],"expires":"2026-12-27T14:00:00Z"}}}`,
+			`{"error":{"code":"no_access","message":"all are gone"}}`)
+	case "watching": // until its input closes
+		say(`{"machine":"box","event":{"type":"state","sessions":[],"approvals":[]}}`)
+		io.Copy(io.Discard, in)
+		say(`{"ok":{}}`)
 	case "news":
 		say(`{"news":1}`, `{}`, `{"v":1,"session":"ab","color":"red"}`, `{"news":[1,{}]}`, `{"link":"shaky"}`,
 			`{"out":"aGk=","pos":5,"color":"red"}`, `{"end":{"reason":"melted","code":1,"color":"red"},"pos":5}`)
@@ -496,4 +507,45 @@ func TestNothingStays(t *testing.T) {
 	defer cancel()
 	fakeMachine(t, "deaf").Run(ctx, nil, Options{})
 	check("Run with the end of a context")
+}
+
+func TestWatchLines(t *testing.T) {
+	t.Parallel()
+	var got []string
+	var last error
+	for n, err := range fakeMachine(t, "watch").hop.Watch(t.Context()) {
+		if last = err; err == nil {
+			got = append(got, n.Machine+" "+n.Type)
+		}
+		if n.Type == "approval" && n.Approval.Expires.Hour() != 14 {
+			t.Error(n.Approval)
+		}
+	}
+	wantCode(t, last, CodeNoAccess, "all are gone")
+	if want := []string{"box state", "box link", "pi error", "box approval"}; !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+}
+
+func TestLeavingAWatch(t *testing.T) {
+	t.Parallel()
+	h := fakeMachine(t, "watching").hop
+	soon(t, "leaving", func() {
+		for _, err := range h.Watch(t.Context()) {
+			if err != nil {
+				t.Error(err)
+			}
+			break
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var last error
+		for _, err := range h.Watch(ctx) {
+			cancel()
+			last = err
+		}
+		if last != context.Canceled {
+			t.Error(last)
+		}
+	})
 }
