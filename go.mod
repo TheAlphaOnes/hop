@@ -4,11 +4,11 @@ go 1.26.12
 
 require (
 	github.com/creack/pty v1.1.24
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/greatliontech/sandbox v0.11.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.9
+	github.com/spf13/pflag v1.1.0
 	github.com/tailscale/hujson v0.0.0-20261214173757-8cf2fc3ee7af
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
