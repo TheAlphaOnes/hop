@@ -12,6 +12,17 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
+// findAgent fails now, and not in the output of a job that seems to run.
+func (c *visit) findAgent(req proto.Request) error {
+	if req.Agent == nil {
+		return nil
+	}
+	if _, own := req.Env["PATH"]; own || sandbox.HasProgram(req.Agent.Name, c.grant.Read, c.grant.Mode == ModeFull) {
+		return nil
+	}
+	return proto.NewProblem(proto.Unavailable, "%s is not on this machine, or hop can't find it; its owner can install it, and then run `hop allow %s` there", req.Agent.Name, req.Agent.Name)
+}
+
 // useAgent turns what was asked into a command, and fills in the record.
 func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) error {
 	a := *req.Agent
@@ -29,10 +40,6 @@ func (c *visit) useAgent(req *proto.Request, rec *proto.Record, folder string) e
 		return proto.NewProblem(proto.Forbidden, "agents only work in the sandbox")
 	case len(req.Command) > 0:
 		return proto.NewProblem(proto.BadRequest, "an agent or a command, not both")
-	}
-	// Now, and not in the output of a job that seems to run.
-	if _, own := req.Env["PATH"]; !own && !sandbox.HasProgram(a.Name, c.grant.Read, c.grant.Mode == ModeFull) {
-		return proto.NewProblem(proto.Unavailable, "%s is not on this machine, or hop can't find it; its owner can install it, and then run `hop allow %s` there", a.Name, a.Name)
 	}
 	rec.Agent, rec.Task, rec.Thread = a.Name, a.Task, req.ID
 	if a.Continue != "" {

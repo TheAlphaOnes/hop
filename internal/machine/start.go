@@ -85,6 +85,9 @@ func (c *visit) startOnce(req proto.Request) error {
 	if err := c.checkLogins(req.Logins); err != nil {
 		return err
 	}
+	if err := c.findAgent(req); err != nil {
+		return err
+	}
 	if err := sandbox.CheckEnv(req.Env); err != nil {
 		return err
 	}
