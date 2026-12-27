@@ -6,6 +6,12 @@ changed is here. Computers with different versions of hop work together, see
 
 ## Not released yet
 
+### New
+
+- `hop agent --browser`: Claude Code or Codex on a machine can open the web app that it works on, click, type and take
+  pictures. Also in the MCP server and the SDKs. The machine needs `agent-browser` and Chrome, see
+  [the guide](docs/guide.md#a-browser-for-the-agent).
+
 ### Fixed
 
 - Rust SDK: `Session::wait` could say "hop ended too early" for a program that ended well.

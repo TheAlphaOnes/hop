@@ -206,7 +206,21 @@ Real desktops come after that:
 - GNOME and KDE let cua-driver do less in the background than macOS and Windows do.
 - On Windows, hop can't be controlled at all yet.
 
-For web apps, a browser without a window (such as Playwright) with `hop run` and `hop open` is simpler and stays the first choice.
+For web apps none of this is needed: `hop agent --browser` gives the agent a browser without a window, as below.
+
+## A browser for agents
+
+An agent on a server that builds a web app has to see it. `agent.browser` of a `start` adds one MCP server to Claude Code or
+Codex, `agent-browser mcp`, which starts a Chrome without a window. All of it are processes of the session of the agent:
+
+    keeper ── agent ── agent-browser ── Chrome ── the app on localhost, or a website through the proxy of hop
+
+So there is no new service, port or right. The gate looks for the programs before it starts, and gives each session a
+browser of its own. Chrome builds a sandbox for its pages, which is not possible inside that of hop, so there it is off and
+the walls of hop hold it. `hop` does not install the browser, because that is for the owner to decide.
+
+Not planned: tabs that a person and an agent share. `hop open` shows a person the same app in their own browser, and to
+show more is the work of a harness.
 
 Looked at and not chosen: robotgo is a library for input and pictures, with a different part for
 each Linux desktop, and does not read what is in a window. RustDesk is made for people and is under AGPL.

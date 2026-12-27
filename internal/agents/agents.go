@@ -22,6 +22,14 @@ type harness struct {
 	Command func(a proto.Agent, thread, base string) []string
 }
 
+// Browser is the program that gives an agent a browser, as an MCP server.
+const Browser = "agent-browser"
+
+// browserVariables are those that Codex must pass on, because it gives an MCP
+// server only what it is told to. Claude Code gives all.
+const browserVariables = `["AGENT_BROWSER_SESSION","AGENT_BROWSER_EXECUTABLE_PATH","AGENT_BROWSER_ARGS","AGENT_BROWSER_SOCKET_DIR",` +
+	`"AGENT_BROWSER_NO_VERSION_CHECK","HTTP_PROXY","HTTPS_PROXY","NO_PROXY","http_proxy","https_proxy","no_proxy"]`
+
 func under(path, folder string) bool { return path == folder || strings.HasPrefix(path, folder+"/") }
 
 var All = map[string]harness{
@@ -53,6 +61,9 @@ var All = map[string]harness{
 			if a.JSON {
 				c = append(c, "--output-format", "stream-json", "--verbose")
 			}
+			if a.Browser {
+				c = append(c, "--mcp-config", `{"mcpServers":{"browser":{"command":"`+Browser+`","args":["mcp"]}}}`)
+			}
 			if a.Continue != "" {
 				c = append(c, "--resume", threadID(thread))
 			} else {
@@ -82,6 +93,10 @@ var All = map[string]harness{
 			}
 			if a.JSON {
 				c = append(c, "--json")
+			}
+			if a.Browser {
+				c = append(c, "-c", `mcp_servers.browser.command="`+Browser+`"`, "-c", `mcp_servers.browser.args=["mcp"]`,
+					"-c", "mcp_servers.browser.env_vars="+browserVariables)
 			}
 			if base != "" {
 				c = append(c, "-c", `openai_base_url="`+base+`/v1"`)

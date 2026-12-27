@@ -155,6 +155,7 @@ sees the key. Its output is its answer.
 - `Continue` is the ID of an earlier session, to go on with its conversation.
   `Model` is what the agent chooses if empty. `Budget` is in US dollars and only
   for `claude`. `JSON` gives the agent's events as JSON lines instead of text.
+  `Browser` gives it a browser on the machine, to look at the web app it works on.
 - Use `box.Start(ctx, nil, hop.Options{Agent: ...})` to stream the agent's
   output while it works.
 

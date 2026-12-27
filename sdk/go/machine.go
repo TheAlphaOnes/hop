@@ -65,6 +65,7 @@ type Agent struct {
 	Continue string  `json:"continue,omitempty"` // ID of an earlier session, to go on with its talk
 	Budget   float64 `json:"budget,omitempty"`   // in US dollars, only for claude
 	JSON     bool    `json:"json,omitempty"`     // its events as JSON lines, in place of text
+	Browser  bool    `json:"browser,omitempty"`  // a browser on the machine, to look at the web app that it works on
 }
 
 // keepLost is long enough for a computer that sleeps over a holiday.

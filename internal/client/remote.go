@@ -2,7 +2,9 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -127,6 +129,9 @@ func (r *remoteSession) change(fn func()) {
 // Run stays until the session is over, or until ctx is.
 func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	defer r.change(func() { r.over = true })
+	if err := r.checkBrowser(ctx); err != nil {
+		return proto.End{}, err
+	}
 	contact, wait, lost, tries := time.Now(), firstWait, false, 0
 	for {
 		req := r.req
@@ -190,6 +195,26 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 		}
 		wait = min(wait*2, longestWait)
 	}
+}
+
+// checkBrowser asks first, because an older machine would start the agent without
+// its browser and say nothing.
+func (r *remoteSession) checkBrowser(ctx context.Context) error {
+	if r.req.Op != "start" || r.req.Agent == nil || !r.req.Agent.Browser {
+		return nil
+	}
+	b, err := Ask(ctx, r.target, proto.Request{Op: "info", Quick: true}, nil)
+	if err != nil {
+		return err
+	}
+	var i proto.Info
+	if err := json.Unmarshal(b, &i); err != nil {
+		return err
+	}
+	if !slices.Contains(i.Can, "browser") {
+		return tooOld(r.target.Name)
+	}
+	return nil
 }
 
 // noTerminal is for a session that was to have a terminal and has none. A new

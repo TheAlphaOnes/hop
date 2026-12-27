@@ -144,6 +144,9 @@ hop agent -d --continue "$job" box claude "Now add a test for it"
 repository. The repository must be there already (`git push hop://...`, see above). What it writes at the end is a claim. Look at the diff and run the tests
 before you tell the user that it is done.
 
+For a web app, add `--browser`: the agent can then open the page there, click and take pictures. The machine needs
+`agent-browser` for it, and hop says so when it is missing.
+
 ## When hop says no
 
 | Message | Do |

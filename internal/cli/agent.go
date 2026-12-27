@@ -18,7 +18,7 @@ func agentCommand() *cobra.Command {
 	var a proto.Agent
 	var detach bool
 	c := &cobra.Command{Use: "agent <machine> <claude|codex> <task>", Short: "Give a task to a coding agent on a machine", Args: cobra.MinimumNArgs(3),
-		Example: "  hop agent --here box claude \"fix the failing tests\"     on the project here, on a branch of its own\n  hop agent --dir myapp --branch box claude \"fix the failing tests\"\n  hop agent -d box codex \"update the docs\"     in the background",
+		Example: "  hop agent --here box claude \"fix the failing tests\"     on the project here, on a branch of its own\n  hop agent --dir myapp --branch box claude \"fix the failing tests\"\n  hop agent --here --browser box claude \"make the login page work on a phone, and look at it\"\n  hop agent -d box codex \"update the docs\"     in the background",
 		Long:    "Give a task to a coding agent that runs on a machine, without questions.\nIn the sandbox, the owner prepares it there once with `hop login claude`.\nWith full rights, it can also use the login that the agent has there already.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := chosenEnv(o.env)
@@ -92,6 +92,7 @@ func agentCommand() *cobra.Command {
 	c.Flags().StringVar(&o.dir, "dir", "", "folder in the shared folder to work in")
 	c.Flags().BoolVar(&o.here, "here", false, hereUsage+", on a branch of its own")
 	c.Flags().BoolVar(&a.Branch, "branch", false, "work on a git branch of its own, and commit there at the end")
+	c.Flags().BoolVar(&a.Browser, "browser", false, "give it a browser, to look at the web app that it works on")
 	c.Flags().StringVar(&a.Continue, "continue", "", "go on with the talk of an earlier job, by its id")
 	c.Flags().StringVar(&a.Model, "model", "", "model for the agent")
 	c.Flags().Float64Var(&a.Budget, "budget", 0, "most that it may spend, in US dollars (only claude)")

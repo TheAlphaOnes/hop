@@ -100,6 +100,8 @@ runs without questions, in the sandbox, and never sees the key.
 - `branch: true` needs `dir`. The work lands on a `hop/...` branch in a worktree
   beside the repository, and the branch name is in `sessions()`.
 - `continue: job.id` continues the same conversation in its folder and branch.
+- `browser: true` gives it a browser on the machine, to look at the web app it
+  works on.
 - Other `AgentTask` fields: `model`, `budget` (US dollars, Claude only), and
   `json` (the agent's events as JSON lines instead of text). `agent` can be
   `"claude"`, `"codex"`, or another name the machine knows.

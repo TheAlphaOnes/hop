@@ -54,6 +54,15 @@ jobs:
         run: go test -count=1 -v -run TestAutostart ./e2e
         env:
           HOP_TEST_AUTOSTART: 1
+      - name: An agent with a real browser
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          npm install -g agent-browser@0.45.1
+          go test -count=1 -v -run TestAgentBrowserReal ./e2e
+        env:
+          HOP_TEST_BROWSER: 1
+          HOP_TEST_SANDBOX: 1
+          HOP_TEST_VIA: direct
 
   # Windows controls a Linux in WSL 2.
   windows:
@@ -94,6 +103,16 @@ jobs:
           sudo install -d -o "$USER" /srv/t # not in /tmp and not at home, which the tests look at
       - run: TMPDIR=/srv/t go test -count=1 ./...
         env:
+          HOP_TEST_SANDBOX: built-in
+          HOP_TEST_VIA: direct
+      - name: An agent with a real browser
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          npm install -g agent-browser@0.45.1
+          agent-browser install # the one of the job above is the Chrome of the system
+          TMPDIR=/srv/t go test -count=1 -v -run TestAgentBrowserReal ./e2e
+        env:
+          HOP_TEST_BROWSER: 1
           HOP_TEST_SANDBOX: built-in
           HOP_TEST_VIA: direct
 
