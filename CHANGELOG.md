@@ -4,7 +4,7 @@ Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor ve
 changed is here. Computers with different versions of hop work together, see
 [compatibility](docs/protocol.md#compatibility).
 
-## 0.5.0, not released yet
+## 0.5.0
 
 ### New
 
