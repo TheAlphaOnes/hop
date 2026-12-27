@@ -80,6 +80,20 @@ switch (how) {
   case "approval":
     await line({ error: { code: "approval_required", message: "needs approval", approval: "5b8e02c1" } })
     break
+  case "news":
+    await line({ machine: "box", event: { type: "weather" } })
+    await line({ machine: "box", event: { type: "state", sessions: [], approvals: [], new: 1 } })
+    await line({ machine: "box", link: "shaky" })
+    await line({ machine: "box", link: "lost" })
+    await line({ machine: "pi", error: { code: "no_access", message: "revoked" } })
+    await line({ machine: "box", event: { type: "approval", approval: { id: "5b8e02c1", command: ["x"], expires: "2026-12-27T14:00:00Z" } } })
+    await line({ error: { code: "no_access", message: "all are gone" } })
+    break
+  case "watching": // goes on until its input closes
+    await line({ machine: "box", event: { type: "state", sessions: [], approvals: [] } })
+    for await (const _ of { [Symbol.asyncIterator]: () => input }) continue
+    await line({ ok: {} })
+    break
   case "echo": // tells what it was asked
     await line({ ok: { name: JSON.stringify(request) } })
     break

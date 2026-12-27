@@ -19,6 +19,9 @@ export interface Frame {
   end?: RawEnd
   ok?: any
   error?: { code: string; message: string; approval?: string }
+  /** Of news, or the machine that a selector chose. An error with it ends that machine only, and is not the last line. */
+  machine?: string
+  event?: any
 }
 
 const maxLine = 8 << 20
@@ -93,7 +96,7 @@ export class Call {
       for await (const line of lines(this.#child.stdout)) {
         const frame: Frame | null = JSON.parse(line)
         if (typeof frame !== "object" || !frame) continue
-        if (frame.end || frame.ok || frame.error) {
+        if (frame.end || frame.ok || (frame.error && !frame.machine)) {
           last = frame
           break
         }

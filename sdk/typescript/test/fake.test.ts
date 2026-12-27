@@ -5,7 +5,7 @@ import { after, test } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
-import { Hop, HopError, type Session } from "../src/index.ts"
+import { Hop, HopError, type News, type Session } from "../src/index.ts"
 
 const program = fileURLToPath(new URL("fake-hop.mjs", import.meta.url))
 const box = (how: string) => new Hop({ program, home: how }).machine("box")
@@ -190,4 +190,25 @@ test("nothing keeps the program alive", async () => {
     console.log(Date.now())`
   const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script])
   assert.ok(Date.now() - Number(stdout) < 500)
+})
+
+test("news, also what this version does not know, and errors of one machine or of all", async () => {
+  const got: News[] = []
+  await assert.rejects(async () => {
+    for await (const news of new Hop({ program, home: "news" }).watch()) got.push(news)
+  }, failed("no_access", /all are gone/))
+  assert.deepEqual(got.map(news => `${news.machine} ${news.type}`), ["box state", "box link", "pi error", "box approval"])
+  assert.equal(got[3]?.type === "approval" && got[3].approval.expires.getTime(), Date.parse("2026-12-27T14:00:00Z"))
+})
+
+test("leaving a watch, or an abort, ends hop", async () => {
+  const hop = new Hop({ program, home: "watching" })
+  for await (const news of hop.watch()) {
+    assert.equal(news.type, "state")
+    break
+  }
+  const controller = new AbortController()
+  await assert.rejects(async () => {
+    for await (const _ of hop.watch({ signal: controller.signal })) controller.abort(new Error("enough"))
+  }, /enough/)
 })
