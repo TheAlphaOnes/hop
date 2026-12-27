@@ -11,14 +11,16 @@ import (
 )
 
 // asTerminal runs hop in a terminal. For each pair it waits for a text, and then
-// types the other one. {code} is the code that hop printed in a file.
+// types the other one. {code} is the code that hop printed in a file. Each step has
+// its own time: a busy computer can take long for one, such as the first start of a
+// new program on a Mac, and that must not be missing at the end.
 const asTerminal = `
 import os, pty, re, select, sys, time
 codes, args, steps = sys.argv[1], sys.argv[2].split("|"), sys.argv[3:]
 pid, fd = pty.fork()
 if pid == 0:
     os.execv(args[0], args)
-seen, end = "", time.time() + 25
+seen = ""
 def read():
     global seen
     if select.select([fd], [], [], 0.1)[0]:
@@ -37,7 +39,7 @@ def read():
             open(codes, "w").write(found.group(1))
     return True
 for want, answer in zip(steps[::2], steps[1::2]):
-    at = -1
+    at, end = -1, time.time() + 40
     while (at := seen.find(want)) < 0:
         if not read() or time.time() > end:
             sys.exit("\nnever saw: " + want)
@@ -53,6 +55,7 @@ for want, answer in zip(steps[::2], steps[1::2]):
         time.sleep(2)
     if answer: # hop may have ended already
         os.write(fd, answer.encode())
+end = time.time() + 40
 while read():
     if time.time() > end:
         sys.exit("\nit did not end")
@@ -61,7 +64,7 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 
 func (r *rig) terminal(home string, steps ...string) *exec.Cmd {
 	r.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	r.t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, "python3", append([]string{"-c", asTerminal, filepath.Join(r.dir, "code"), r.bin + "|--home|" + home}, steps...)...)
 	// Without the agents of whoever runs this test: hop would offer to change them.
