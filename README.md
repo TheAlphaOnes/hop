@@ -144,7 +144,9 @@ mount the Docker socket, or folders of the host that agents must not change.
 hop run box "npm test"              # wait for it
 hop run pi,mac "npm test"           # on several machines, or on "all"
 hop start box "make release"        # in the background; prints a job id
+hop run @linux/arm64 "npm test"     # on the least busy machine that fits, or @any
 hop logs -f box <job>               # watch it from anywhere
+hop watch                           # what starts, ends or waits for you, on all machines
 hop config notify https://ntfy.sh/… # on the machine: tells your phone when a job is over
 ```
 
@@ -177,6 +179,13 @@ hop open box:3000                   # also for a database, or any other port
 ```sh
 hop terminal box
 hop terminal --attach <job> box     # go on, also from another computer
+```
+
+**Take the way that works.** A machine can have several addresses: the local one at home, Tailscale or a domain
+elsewhere. hop takes the one that answers with the right key, and running work goes on when you change the network.
+
+```sh
+hop address box --add box.example.com
 ```
 
 **Build on it.** `hop exec` makes a remote program behave like a local process, so a harness can
