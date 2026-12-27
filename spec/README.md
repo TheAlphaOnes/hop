@@ -12,7 +12,7 @@ They fit together. hop is an MCP server for agents, and it carries MCP, ACP or a
 input and output, because a remote program behaves like a local one.
 
 **Status:** version 1. It is in use in hop 0.5, and version 1 stays compatible: see [below](#what-may-change). hop is
-the first implementation. A [second one](examples/gate.py), in Python, shows that the text is enough to write one.
+the first implementation. Two small ones, in [Python](examples/gate.py) and [JavaScript](examples/gate.mjs), show that the text is enough to write one.
 
 ## What is here
 
@@ -21,7 +21,7 @@ the first implementation. A [second one](examples/gate.py), in Python, shows tha
 | [The messages](../docs/protocol.md) | Every request, field, answer and error, in words |
 | [schema/v1.json](schema/v1.json) | The same for programs, as a JSON schema |
 | [conformance](conformance) | A program that checks a gate, also yours |
-| [examples/gate.py](examples/gate.py) | A small gate to read, or to begin with |
+| [examples/](examples) | Two small gates to read, or to begin with: [Python](examples/gate.py), [JavaScript](examples/gate.mjs) |
 
 The messages and the schema say the same. If they don't, that is a bug: the kit and hop decide which one is wrong.
 

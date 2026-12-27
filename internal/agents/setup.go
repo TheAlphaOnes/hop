@@ -2,6 +2,7 @@ package agents
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -27,7 +29,18 @@ type Client struct {
 	has func(ctx context.Context, program, home string) bool
 	// The others have a file:
 	config string
+	list   string // where its servers are, if not in mcpServers
 	server func(exe string) any
+}
+
+func (c Client) servers() string { return cmp.Or(c.list, "mcpServers") }
+
+// zedConfig is in the home folder, where Zed looks on each system.
+func zedConfig() string {
+	if runtime.GOOS == "windows" {
+		return "AppData/Roaming/Zed/settings.json"
+	}
+	return ".config/zed/settings.json"
 }
 
 func knowsHop(ctx context.Context, program, _ string) bool {
@@ -69,6 +82,7 @@ var Clients = []Client{
 	{ID: "windsurf", Name: "Windsurf", skills: ".codeium/windsurf/skills", config: ".codeium/windsurf/mcp_config.json", server: plainServer},
 	{ID: "copilot", Name: "GitHub Copilot", skills: ".copilot/skills", config: ".copilot/mcp-config.json",
 		server: func(exe string) any { return stdio{"stdio", exe, []string{"mcp"}, []string{"*"}} }},
+	{ID: "zed", Name: "Zed", skills: ".agents/skills", config: zedConfig(), list: "context_servers", server: plainServer},
 }
 
 func ClientIDs() []string {
@@ -108,7 +122,7 @@ func (c Client) HasTools(ctx context.Context) bool {
 		return false
 	}
 	if c.add == nil {
-		return hasServer(filepath.Join(home, c.config))
+		return hasServer(filepath.Join(home, c.config), c.servers())
 	}
 	program, err := exec.LookPath(c.ID)
 	if err != nil {
@@ -129,7 +143,7 @@ func (c Client) AddTools(ctx context.Context, exe string) error {
 		if err != nil {
 			return err
 		}
-		return editConfig(filepath.Join(home, c.config), c.server(exe))
+		return editConfig(filepath.Join(home, c.config), c.servers(), c.server(exe))
 	}
 	out, err := exec.CommandContext(ctx, c.ID, c.add(exe)...).CombinedOutput()
 	if err != nil {

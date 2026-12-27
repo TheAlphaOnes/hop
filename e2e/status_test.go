@@ -92,6 +92,22 @@ func TestSetup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".cursor", "skills", "hop", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
+	// Zed begins with a file that has comments.
+	config = filepath.Join(home, ".config", "zed", "settings.json")
+	os.MkdirAll(filepath.Dir(config), 0o755)
+	os.WriteFile(config, []byte("// Zed settings\n{\n  \"size\": 16, // mine\n}\n"), 0o600)
+	var before []byte
+	for i := range 2 {
+		if out, err := setup("zed"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		b, _ := os.ReadFile(config)
+		if text := string(b); !strings.Contains(text, "// Zed settings\n") || !strings.Contains(text, "// mine\n  \"context_servers\": {\n    \"hop\": {") ||
+			i == 1 && text != string(before) {
+			t.Fatal(text)
+		}
+		before = b
+	}
 	if out, err := setup("windsurf"); err == nil || !strings.Contains(out, "not installed") {
 		t.Fatal(out)
 	}

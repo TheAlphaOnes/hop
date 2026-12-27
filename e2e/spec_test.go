@@ -57,25 +57,31 @@ func TestConformanceInTheSandbox(t *testing.T) {
 }
 
 // The protocol is not only for hop: here the machine is a small program in
-// Python, and the client is hop.
+// another language, and the client is hop.
 func TestAnotherGate(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("no python3")
+	for file, program := range map[string]string{"gate.py": "python3", "gate.mjs": "node"} {
+		t.Run(file, func(t *testing.T) { testAnotherGate(t, program, file) })
 	}
-	gate, err := filepath.Abs("../spec/examples/gate.py")
+}
+
+func testAnotherGate(t *testing.T, program, file string) {
+	runs, err := exec.LookPath(program)
+	if err != nil {
+		t.Skip("no " + program)
+	}
+	gate, err := filepath.Abs("../spec/examples/" + file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := newRigVia(t, false)
-	r.conforms("core", python, gate)
+	r.conforms("core", runs, gate)
 
 	r.ok(r.agent, "add", r.share("--mode", "read-only"))
 	lines, err := os.ReadFile(r.authorized)
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs := regexp.MustCompile(`command="[^"]*"`).ReplaceAllLiteralString(string(lines), `command="`+python+" '"+gate+`'"`)
+	theirs := regexp.MustCompile(`command="[^"]*"`).ReplaceAllLiteralString(string(lines), `command="`+runs+" '"+gate+`'"`)
 	if theirs == string(lines) {
 		t.Fatalf("no command in %s", lines)
 	}
@@ -88,7 +94,7 @@ func TestAnotherGate(t *testing.T) {
 	if out := r.ok(r.agent, "info", "box"); !strings.Contains(out, "mode: full") {
 		t.Fatal(out) // hop itself would say read-only
 	}
-	if out := r.ok(r.agent, "run", "box", "echo from python"); out != "from python\n" {
+	if out := r.ok(r.agent, "run", "box", "echo from another"); out != "from another\n" {
 		t.Fatalf("%q", out)
 	}
 	if out, err := r.hop(r.agent, "run", "box", "echo bad >&2; exit 9"); err == nil || !strings.Contains(out, "bad") || err.(*exec.ExitError).ExitCode() != 9 {

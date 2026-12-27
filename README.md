@@ -239,7 +239,7 @@ Only the owner decides, on the machine itself.
 
 MCP connects agents with tools. hop connects them with machines, and how it does that is
 [written down](spec/README.md) for everybody: the messages, a schema, and a kit that checks an implementation.
-hop is the first one, and [130 lines of Python](spec/examples/gate.py) are the second.
+hop is the first one, and there are two small ones to read, in [Python](spec/examples/gate.py) and in [JavaScript](spec/examples/gate.mjs).
 
 ```sh
 go run github.com/TheAlphaOnes/hop/spec/conformance@latest -- <your gate>

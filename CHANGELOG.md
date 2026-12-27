@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor ve
 changed is here. Computers with different versions of hop work together, see
 [compatibility](docs/protocol.md#compatibility).
 
+## Unreleased
+
+### New
+
+- `hop setup zed`. Settings with comments are no trouble any more, for no agent, and the comments stay.
+- A second small gate to read, in [JavaScript](spec/examples/gate.mjs).
+
 ## 0.6.0
 
 ### New
