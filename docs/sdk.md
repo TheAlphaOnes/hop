@@ -25,12 +25,12 @@ owner approves, send the same request again.
 
 ## Install and use
 
-The npm package is being prepared and is not published yet. The Rust crate comes
-straight from this repository, and so does the Go module.
+The TypeScript SDK is on npm. The Rust crate and the Go module come straight from
+this repository.
 
-| Language | Package | Requirements | Use from this checkout |
+| Language | Package | Requirements | Install |
 |---|---|---|---|
-| TypeScript | npm `hop-machines` | Node 22 or newer, ESM, no runtime dependencies | `cd sdk/typescript && pnpm install && pnpm build`, then `pnpm add <path-to-sdk/typescript>` in your project |
+| TypeScript | npm `hop-machines` | Node 22 or newer, ESM, no runtime dependencies | `npm install hop-machines` |
 | Go | module `github.com/TheAlphaOnes/hop/sdk/go` | Go 1.24, no dependencies | `go get github.com/TheAlphaOnes/hop/sdk/go@master` |
 | Rust | crate `hop-client` | Rust 1.88, edition 2024, `serde` and `serde_json` only | `cargo add hop-client --git https://github.com/TheAlphaOnes/hop` |
 
