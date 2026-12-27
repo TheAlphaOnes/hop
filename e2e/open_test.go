@@ -2,14 +2,18 @@ package e2e
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
 func (r *rig) open(port string) string {
@@ -60,11 +64,35 @@ func TestOpen(t *testing.T) {
 		}
 	}
 	r.fails("say which port", r.agent, "open", "box")
+	var ports []proto.Port
+	if err := json.Unmarshal([]byte(r.ok(r.agent, "ports", "--json", "box")), &ports); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for i, p := range ports {
+		if i > 0 && ports[i-1].Port >= p.Port {
+			t.Errorf("not one for each port, in order: %v", ports)
+		}
+		if fmt.Sprint(p.Port) == port {
+			found = p.Address == "127.0.0.1" && p.PID == os.Getpid() && p.Program != ""
+		}
+		if r.direct && fmt.Sprint(p.Port) == r.port {
+			t.Error("the port of hop serve is listed")
+		}
+	}
+	if !found {
+		t.Fatalf("the server on %s is missing: %+v", port, ports)
+	}
+	if out := r.ok(r.agent, "ports", "box"); !strings.Contains(out, port+"  ") {
+		t.Fatal(out)
+	}
 	for _, mode := range []string{"read-only", "host"} {
 		id := strings.Fields(r.ok(r.target, "peers"))[0]
 		if out, err := r.hop(r.target, "mode", mode, "--for", id); err != nil {
 			t.Fatal(out)
 		}
 		r.fails("may not reach the ports", r.agent, "open", "box:"+port)
+		r.fails("may not reach the ports", r.agent, "open", "box")
+		r.fails("may not reach the ports", r.agent, "ports", "box")
 	}
 }

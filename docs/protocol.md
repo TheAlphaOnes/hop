@@ -25,6 +25,8 @@ The client sends one line and keeps its side open.
 | `sessions` | The sessions of this client, newest first | |
 | `logs` | The output so far. Takes the session from nobody | `session`, `from`, `max` |
 | `stop` | Ends a session, and answers when it is over | `session` |
+| `ports` | The TCP ports that listen. Same rights as `connect` | |
+| `connect` | Joins the connection with a port of the machine itself. Full rights or the whole network | `port` |
 
 Fields of `start`:
 
@@ -93,6 +95,7 @@ All others: `logs` first sends output as above. Then one last line.
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
 | `logs` | `session` as above, and `pos` for the next `from` |
+| `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
 
 `info` with `quick` leaves out `load`, which takes a moment to find out.

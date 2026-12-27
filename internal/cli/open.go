@@ -49,13 +49,17 @@ func openBrowser(url string) error {
 func openCommand() *cobra.Command {
 	var here int
 	var quiet bool
-	c := &cobra.Command{Use: "open <machine>:<port>", Short: "See a web app of a machine in your browser, as if it ran here", Args: cobra.ExactArgs(1),
-		Long:    "See a web app of a machine in your browser, as if it ran here. It works for every\nprogram that listens on the machine, such as a database: only this computer can use it,\nand only until you press ctrl+c.",
-		Example: "  hop open box:3000\n  hop open --no-browser --port 15432 box:5432",
+	c := &cobra.Command{Use: "open <machine>[:<port>]", Short: "See a web app of a machine in your browser, as if it ran here", Args: cobra.ExactArgs(1),
+		Long:    "See a web app of a machine in your browser, as if it ran here. It works for every\nprogram that listens on the machine, such as a database: only this computer can use it,\nand only until you press ctrl+c.\nWithout a port, hop asks which one.",
+		Example: "  hop open box\n  hop open box:3000\n  hop open --no-browser --port 15432 box:5432",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name, text, found := strings.Cut(args[0], ":")
 			port, err := strconv.Atoi(text)
-			if !found || err != nil || port < 1 || port > 65535 {
+			if !found {
+				if port, err = choosePort(cmd, name); err != nil {
+					return leaving(err)
+				}
+			} else if err != nil || port < 1 || port > 65535 {
 				return errors.New("say which port, such as hop open box:3000")
 			}
 			t, err := client.FindMachine(name)

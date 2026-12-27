@@ -109,6 +109,8 @@ git fetch hop://box/myapp hop/6eb601e6440d   # what an agent did on its branch
 ## Web apps and other ports
 
 ```sh
+hop ports box                                  # what listens there: port, address, program
+hop open box                                   # asks which one
 hop open box:3000                              # opens http://localhost:3000 here
 hop open --no-browser --port 15432 box:5432    # a database, on another port here
 ```
@@ -116,6 +118,9 @@ hop open --no-browser --port 15432 box:5432    # a database, on another port her
 The program on the machine can listen on `localhost` only, so nobody else reaches it. It needs full access, or
 `hop network all`. A server in a sandbox on Linux has a network of its own, which `hop open` can't reach
 unless the sandbox has the whole network.
+
+`hop ports` needs the same rights. It shows TCP only. On a Mac it shows the programs of your user only, and on Linux
+the program of another user has no name. Android does not let apps see this.
 
 ## For harnesses and scripts
 
