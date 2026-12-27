@@ -90,15 +90,15 @@ winget() {
   cat >"winget/TheAlphaOnes.hop$1.yaml"
 }
 winget "" <<END
-# yaml-language-server: \$schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json
+# yaml-language-server: \$schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json
 PackageIdentifier: TheAlphaOnes.hop
 PackageVersion: $version
 DefaultLocale: en-US
 ManifestType: version
-ManifestVersion: 1.12.0
+ManifestVersion: 1.10.0
 END
 winget .locale.en-US <<END
-# yaml-language-server: \$schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+# yaml-language-server: \$schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 PackageIdentifier: TheAlphaOnes.hop
 PackageVersion: $version
 PackageLocale: en-US
@@ -118,10 +118,10 @@ Tags:
 - ssh
 ReleaseNotesUrl: https://github.com/TheAlphaOnes/hop/releases/tag/v$version
 ManifestType: defaultLocale
-ManifestVersion: 1.12.0
+ManifestVersion: 1.10.0
 END
 winget .installer <<END
-# yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+# yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 PackageIdentifier: TheAlphaOnes.hop
 PackageVersion: $version
 InstallerType: portable
@@ -138,5 +138,5 @@ Installers:
   InstallerUrl: $from/hop-windows-386.exe
   InstallerSha256: $win_32
 ManifestType: installer
-ManifestVersion: 1.12.0
+ManifestVersion: 1.10.0
 END
