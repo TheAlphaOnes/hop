@@ -205,6 +205,17 @@ func Serve(ctx context.Context) error {
 	tool(s, "stop_job", "Stops a job.", func(ctx context.Context, a outputArgs) (string, error) {
 		return "stopped", client.AskMachine(ctx, a.Machine, proto.Request{Op: "stop", Session: a.Job}, nil)
 	})
+	tool(s, "list_ports", "Lists the TCP ports on which programs of a machine listen. `hop open` shows one of them on this computer.", func(ctx context.Context, a machineArgs) (string, error) {
+		ports, err := client.ListPorts(ctx, a.Machine)
+		text := make([]string, len(ports))
+		for i, p := range ports {
+			text[i] = strings.TrimSpace(fmt.Sprintf("%d %s %s", p.Port, p.Address, p.Program))
+		}
+		if len(text) == 0 {
+			text = []string{"nothing listens there"}
+		}
+		return strings.Join(text, "\n"), err
+	})
 	tool(s, "list_files", "Lists a folder in the shared folder of a machine.", func(ctx context.Context, a pathArgs) (string, error) {
 		var l struct {
 			Files []proto.File

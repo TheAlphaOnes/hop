@@ -99,6 +99,7 @@ tar -cz assets | hop exec --dir myapp box -- tar -xz
 
 ```sh
 hop start --dir myapp box "npm run dev"
+hop ports box --json                     # which ports listen there, and which program
 hop open --no-browser box:3000           # prints an address for this computer, and stays until it is stopped
 ```
 

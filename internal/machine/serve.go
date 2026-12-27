@@ -205,6 +205,20 @@ func Serving() (free *os.File, err error) {
 	return nil, err
 }
 
+// servingPID is the process of hop serve, or 0 when it does not run.
+func servingPID() int {
+	free, err := Serving()
+	if err != nil || free != nil {
+		if free != nil {
+			free.Close()
+		}
+		return 0
+	}
+	b, _ := os.ReadFile(ServePidPath())
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	return pid
+}
+
 // ownAddress is where this computer itself reaches what listens there.
 func ownAddress(listen string) string {
 	host, port, _ := net.SplitHostPort(listen)
