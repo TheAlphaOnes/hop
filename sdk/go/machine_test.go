@@ -90,7 +90,15 @@ func TestMachineDeafCommand(t *testing.T) {
 	m := box(t)
 	s := begin(t, m, Shell("sleep 1; exit 4"), Options{Stdin: Pipe})
 	wrote := make(chan error, 1)
-	go func() { _, err := s.Stdin.Write(make([]byte, 32<<20)); wrote <- err }()
+	go func() {
+		// Until it fails: hop takes input that nobody reads from a moment before the
+		// end is here, so any one write can still be fine, as with a pipe.
+		b, err := make([]byte, 1<<20), error(nil)
+		for err == nil {
+			_, err = s.Stdin.Write(b)
+		}
+		wrote <- err
+	}()
 	soon(t, "Wait", func() {
 		if end, err := s.Wait(t.Context()); err != nil || end.Code != 4 {
 			t.Error(end, err)
