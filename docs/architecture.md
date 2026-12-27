@@ -86,7 +86,7 @@ A screen needs no daemon of ours either. See [below](#screen-control-planned).
       cli/                the commands, and what people see
       api/                the way in for the SDKs (hop api)
       mcpserver/          the way in for agents (hop mcp)
-      client/             your side: machines, connections, connecting again
+      client/             your side: machines and their addresses, connections, connecting again
       machine/            the controlled side: pairing, rights, approvals, the gate
       session/            the keeper, and what stays of a session on disk
       sandbox/            bubblewrap, Seatbelt, the built-in one for Linux, and the proxy
