@@ -17,6 +17,7 @@ changed is here. Computers with different versions of hop work together, see
 
 - From Windows to its own WSL, large transfers without SSH could stop for 47 seconds, because Windows gets stuck passing
   them on. `hop share` in WSL now gives the address of WSL first, and 127.0.0.1 only for when that one is gone.
+- The README of `hop-machines` on npm has links that work there, and starts with what you need to use it.
 
 ## 0.6.0
 
