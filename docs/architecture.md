@@ -78,7 +78,7 @@ The price: nothing starts work by itself after a restart of the machine. A
 session is then marked as lost. That is honest, because the process is gone too.
 
 Screen control is the exception. It has to live in the desktop session of the
-user, so it gets a helper of its own, later.
+user, so it gets a helper of its own. See [below](#screen-control-planned).
 
 ## Where the code is
 
@@ -159,6 +159,43 @@ of `hop share --mode` gives its computer another mode.
 A harness and a phone can so have different rights on the same machine. The
 shared folder is one for the machine. More about all this: [security.md](security.md).
 
+## Screen control (planned)
+
+Nothing of this is built yet. The aim: an agent can test an app with a window, or use a program
+that has no command line, on a machine that you own.
+
+    agent ── hop mcp ──┐
+    you ──── browser ──┴─ SSH or TLS ── hop gate ── screen helper ── cua-driver ── apps
+                                        (rights,    (apps, sign,     (sees, clicks,
+                                         log)        stop)            types)
+
+- **[cua-driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) does the clicking**, as a separate
+  program that hop starts and speaks MCP with. It is under MIT and knows macOS, Windows and Linux with
+  X11 and Wayland. hop gets a fixed version and checks its checksum. It sends usage data unless
+  one turns that off, so hop always turns it off.
+- **The screen helper** is hop, started in the desktop session of the owner. It holds the list of allowed
+  apps, lets in one agent at a time, shows that an agent is at work, and stops at once when told.
+- **A server or container has no screen**, so the helper starts a virtual one (Xvfb with a small window
+  manager). It comes first: it is where most agents of hop work, and nothing of yours is on it.
+- **Rights.** A field of its own in the grant: `off`, `view` or `control`. It is off until the owner turns it
+  on at the machine. Control is as strong as `full`, whatever the mode, because an agent can click in a terminal. The
+  list of apps makes that smaller and is no wall. Taking the right away ends what runs.
+- **No time limit**, as for other work. It ends when the agent is done, or when you stop it.
+- **Commands come first.** The skill tells agents to use the screen only when no command does it.
+
+Not solved yet:
+
+- On a Mac, the owner has to allow Accessibility and Screen Recording once, for the app of cua-driver. hop can
+  open the settings, but not press the switch.
+- A key that stops everything, and a sign on the screen, need code for each desktop. hop is
+  one static file without such code. Until then `hop screen stop` and the page in the browser do it.
+- GNOME and KDE let cua-driver do less in the background than macOS and Windows do.
+- On Windows, hop can't be controlled at all yet.
+
+Looked at and not chosen: robotgo is a library for input and pictures, with a different part for
+each Linux desktop, and does not read what is in a window. RustDesk is made for people and is under AGPL.
+VNC alone sees only pixels, and needs a server on each system.
+
 ## SDKs
 
 They start `hop api` and speak JSON lines with it, the same frames as between
@@ -181,4 +218,5 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 | A token, and an address of hop for the model | Opening TLS with a certificate of our own, as others do | Claude Code and Codex let one set the address. So hop never reads other traffic, and no program has to trust a new certificate |
 | JSON files for the state | A database | Small, one writer at a time, and one can read them |
 | Go | Rust | One static file for each system, and quick to build. KrakenCode only starts the program, so its language does not matter |
+| cua-driver for screens, as a program (planned) | robotgo, VNC, code of our own | It reads windows and not only pixels, on three systems. As a program, a crash or a hole in it is not in the gate |
 | No relay | A server for hard networks | Tailscale solves it. A relay would be a target, and a bill |

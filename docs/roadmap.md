@@ -62,7 +62,9 @@ what a remote agent needs comes first.
 
 17. **Windows as the machine to control.** The library of the Linux sandbox can do it,
     but with it programs could not open `NUL`, which breaks most shells
-18. **Screen control**, through cua-driver, off by default, with a stop key
+18. **Screen control**, through cua-driver, off by default. The
+    [plan](architecture.md#screen-control-planned) goes in steps: a virtual desktop on servers and containers,
+    watching it in the browser, real desktops on macOS and Linux, then Windows
 
 ## Not planned
 

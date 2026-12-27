@@ -26,6 +26,7 @@ SDKs, each in its folder, with a machine to talk to:
 - Each thing has one home. [Where the code is](docs/architecture.md#where-the-code-is)
   says which. Rules are in `machine`, not in `cli`.
 - Small code. A comment says why, not what.
+- A new part gets a plan and a drawing first. Agents follow [AGENTS.md](AGENTS.md).
 
 Found a hole? [SECURITY.md](SECURITY.md), not an issue.
 

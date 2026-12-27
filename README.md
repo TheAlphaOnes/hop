@@ -35,6 +35,24 @@ and it goes on when you close the lid.
 - **Fits your tools.** MCP server, agent skill, command line, git remote, and SDKs.
 - **One binary.** It connects directly with TLS 1.3, or through the SSH server that you have.
 
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph yours["Your computer"]
+        agent["Your agent or harness"] --> hop["hop<br/>MCP, SDK, command line"]
+        you["You"] --> hop
+    end
+    subgraph machine["Your server, container or other computer"]
+        gate["Gate<br/>checks rights, writes the log"] --> keeper["Keeper<br/>keeps the work going"]
+        keeper --> work["Commands and agents<br/>in a sandbox, or with full access"]
+    end
+    hop -- "SSH or TLS 1.3" --> gate
+```
+
+The machine decides what is allowed, not the computer that asks. When the connection drops, the keeper
+goes on, and hop continues where it was. More in [Architecture](docs/architecture.md).
+
 ## Install
 
 ```sh
