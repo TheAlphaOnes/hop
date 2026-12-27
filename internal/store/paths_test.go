@@ -3,10 +3,14 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestLasting(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("there is no Homebrew on Windows")
+	}
 	prefix, err := RealPath(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
