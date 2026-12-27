@@ -75,7 +75,7 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 	}
 	if req.Op != "start" && req.Op != "attach" {
 		go func() { io.Copy(io.Discard, in); cancel() }() // the program is gone
-		answer, err := client.Ask(ctx, t, req, func(f proto.Frame) error { return out.Send(f) })
+		answer, err := client.Ask(ctx, t, req, func(f proto.Frame) error { return out.Send(ours(f)) })
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,7 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 	}
 
 	r := client.NewRemote(t, req, func(f proto.Frame) error {
-		if f.Session != "" {
+		if f = ours(f); f.Session != "" {
 			f.Machine = chosen
 		}
 		return out.Send(f)
@@ -135,6 +135,12 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 		return err
 	}
 	return out.Send(proto.Frame{End: &end, Pos: r.Pos})
+}
+
+// ours takes away what only hop may say, because a machine may lie.
+func ours(f proto.Frame) proto.Frame {
+	f.Machine, f.Event = "", nil
+	return f
 }
 
 // watch goes on until the program closes its input, or nothing is left to watch.
