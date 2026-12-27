@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,6 +55,24 @@ func (l *link) read() (proto.Frame, error) {
 		f.Error.Message = proto.Printable(f.Error.Message)
 	}
 	return f, err
+}
+
+// answered waits for the first byte of the gate. Without one, it closes the link
+// and keeps why, so that the caller can still try another address.
+func (l *link) answered() bool {
+	if _, err := l.out.Peek(1); err == nil {
+		return true
+	}
+	l.failed = l.close()
+	return false
+}
+
+// neverReached is for a link with ssh that did not answer. It is true only when
+// ssh says that it stopped before the machine could get the request.
+func (l *link) neverReached() bool {
+	why := l.errors.String()
+	return slices.ContainsFunc([]string{"ssh: connect to host", "Could not resolve hostname", "Host key verification failed",
+		"kex_exchange_identification", "during banner exchange"}, func(sign string) bool { return strings.Contains(why, sign) })
 }
 
 // close ends the connection and says why there was none.

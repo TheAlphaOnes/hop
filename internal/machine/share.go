@@ -12,6 +12,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,14 +71,6 @@ func (o *ShareOptions) Fill(directSaid bool) error {
 	return CheckListen(o.Listen)
 }
 
-// OwnAddress is where others probably reach this machine, or empty.
-func OwnAddress() string {
-	if name, _ := tailscaleSelf(); name != "" {
-		return name
-	}
-	return localIP()
-}
-
 // WaitForPairing waits until somebody uses a code, and gives the name of that
 // computer. The name is empty when the code was not used in time.
 func WaitForPairing(ctx context.Context, code string) (string, error) {
@@ -124,15 +117,17 @@ func Share(o ShareOptions) (keys.Code, error) {
 		}
 	}
 	tsName, tsIPs := tailscaleSelf()
-	if o.Address == "" {
-		if o.Address = OwnAddress(); o.Address == "" {
-			return c, errors.New("can't find this machine's address; give one with --address")
-		}
+	// What the user said is all that goes in the code.
+	addresses := SplitAddresses(o.Address)
+	if len(addresses) == 0 {
+		addresses = ownAddresses(tsName, tsIPs, localIP())
 	}
-	overTailscale := o.Address == tsName || strings.HasSuffix(o.Address, ".ts.net")
-	for _, ip := range tsIPs {
-		overTailscale = overTailscale || ip == o.Address
+	if len(addresses) == 0 {
+		return c, errors.New("can't find this machine's address; give one with --address")
 	}
+	overTailscale := slices.ContainsFunc(addresses, func(a string) bool {
+		return a == tsName || strings.HasSuffix(a, ".ts.net") || slices.Contains(tsIPs, a)
+	})
 	if overTailscale && o.Port == 22 && !o.Direct {
 		var prefs struct{ RunSSH bool }
 		if tailscaleJSON(&prefs, "debug", "prefs") == nil && prefs.RunSSH {
@@ -162,7 +157,10 @@ func Share(o ShareOptions) (keys.Code, error) {
 	if err != nil {
 		return c, err
 	}
-	c = keys.Code{ID: proto.RandomID(), Name: o.Name, User: u.Username, Address: o.Address, Port: o.Port, HostKey: key, Seed: once.Seed(), Via: via}
+	c = keys.Code{ID: proto.RandomID(), Name: o.Name, User: u.Username, Address: addresses[0], Port: o.Port, HostKey: key, Seed: once.Seed(), Via: via}
+	for _, a := range addresses[1:] {
+		c.Also = append(c.Also, net.JoinHostPort(a, strconv.Itoa(o.Port)))
+	}
 	if err := c.Validate(); err != nil {
 		return c, err
 	}

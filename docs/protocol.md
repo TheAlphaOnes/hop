@@ -218,7 +218,7 @@ The differences:
   `not_found`. When all named machines ended with an error, the watch ends with the last one, without `machine`.
   When the program closes its input, the last line is `{"ok":{}}`.
 - More `op`: `version` (`version`, `protocol`), `machines` (`machines`: `name`,
-  `address`, `port`, `user`), `add` (`code`, `name`; gives `name`) and `remove`
+  `address`, `port`, `user`, `via`, and `also`: more addresses of the same machine as `host:port`, if it has any), `add` (`code`, `name`; gives `name`) and `remove`
   (`machine`). They need no `machine` except the last. `pair` and `unpair` don't
   exist here.
 - Input has no `at`, and no `took` comes back. When the program on the machine

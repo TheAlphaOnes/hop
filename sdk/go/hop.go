@@ -65,6 +65,8 @@ type MachineEntry struct {
 	Address string // host or IP
 	Port    int    // SSH port
 	User    string // SSH user
+	// Also has more addresses of the same machine, as host:port.
+	Also []string
 }
 
 // Machines lists the machines paired on this computer.

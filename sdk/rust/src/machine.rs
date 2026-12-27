@@ -391,6 +391,8 @@ pub struct MachineEntry {
     pub port: u16,
     /// The user there.
     pub user: String,
+    /// More addresses of the same machine, as host:port.
+    pub also: Vec<String>,
 }
 
 /// What [`Machine::info`] gives.

@@ -142,5 +142,7 @@ func Invite(ctx context.Context, destination string, o InviteOptions) (keys.Code
 	// The way that just worked, and not how the machine sees itself: it can be
 	// behind a router, or have its address only in the settings of ssh here.
 	code.Address, code.Port, code.User = address, port, user
+	// The machine was told this address, so its code names no other. Should one
+	// name more, they come after it: only the machine with the key is used there.
 	return code, code.Validate()
 }

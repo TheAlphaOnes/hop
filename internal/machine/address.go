@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -56,4 +57,34 @@ func localIP() string {
 	}
 	defer c.Close()
 	return c.LocalAddr().(*net.UDPAddr).IP.String()
+}
+
+// OwnAddresses are where others probably reach this machine: by its name in
+// Tailscale, which works from anywhere, and then in the local network.
+func OwnAddresses() []string {
+	name, ips := tailscaleSelf()
+	return ownAddresses(name, ips, localIP())
+}
+
+func ownAddresses(tailscaleName string, tailscaleIPs []string, local string) []string {
+	var all []string
+	if tailscaleName != "" {
+		all = append(all, tailscaleName)
+	}
+	// The local one can be that of Tailscale, when all traffic goes through it.
+	if local != "" && !(tailscaleName != "" && slices.Contains(tailscaleIPs, local)) {
+		all = append(all, local)
+	}
+	return all
+}
+
+// SplitAddresses reads what a user gave for the addresses, with commas between them.
+func SplitAddresses(s string) []string {
+	var all []string
+	for part := range strings.SplitSeq(s, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			all = append(all, part)
+		}
+	}
+	return all
 }
