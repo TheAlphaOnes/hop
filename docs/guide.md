@@ -97,6 +97,21 @@ hop commits at the end. `--budget 2` stops Claude at two dollars.
 
 ## Git
 
+To work on the project of the folder that you are in, also with what you have not committed, add `--here` to
+`run`, `start`, `exec` or `agent`. Your repository stays as it is. An agent gets a branch of its own, and
+`hop fetch` brings it back.
+
+```sh
+hop run --here box "npm test"
+hop agent --here box claude "fix the tests"
+hop fetch box <job>                      # its branch is now here
+hop fetch --apply box <job>              # its changes are in your files, not committed; all of them or none
+```
+
+Files that git ignores, such as `.env`, don't go along. Untracked files that it does not ignore do, so a secret
+that is not ignored is sent too. Submodules and the content of git-lfs files don't go along. The copy is in `here/`
+in the shared folder, and what git ignores there, such as `node_modules`, stays for the next time.
+
 ```sh
 hop git                                  # once on your computer
 git push hop://box/myapp main            # makes the repository there if it is missing

@@ -68,9 +68,25 @@ hop stop box "$job"
 Servers belong in a job too: `hop start box "npm run dev"`. Stop those that nobody needs any more.
 Don't add `--timeout`, unless the user wants a limit: hop has none by itself.
 
+## Work on the project here
+
+For code, `--here` is the first choice. In a git repository, it takes the project along as it is on disk,
+also what is not committed, and starts in the copy. It works with `run`, `start`, `exec` and `agent`, and
+changes nothing in the repository here. (MCP: `local_folder`, and `fetch_work`.)
+
+```sh
+hop run --here box "npm ci && npm test"
+job=$(hop agent --here -d box claude "Fix the failing tests. Check with npm test.")
+hop fetch box "$job"                     # its branch is now here; look at the diff
+hop fetch --apply box "$job"             # its changes are in the files, without a commit
+```
+
+Ignored files such as `.env` don't come along. Untracked files that are not ignored do, so a secret that
+is not ignored would be sent: look at `git status` first. Submodules and git-lfs content don't come along.
+
 ## Move files
 
-git is best for code, because both sides keep their history:
+For commits that are to stay on the machine, use git:
 
 ```sh
 hop git                                  # once on this computer, makes hop:// work

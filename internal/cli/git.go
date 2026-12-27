@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -17,12 +16,9 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
-// gitHelper is the name under which git starts hop for hop:// addresses.
-const gitHelper = "git-remote-hop"
-
 // The first push to a folder that is not there makes the repository, and shows
-// its files. Only git may write to the standard output.
-const receivePack = `[ -e "$1" ] || { git init -q -- "$1" && git -C "$1" config receive.denyCurrentBranch updateInstead; } >&2 || exit
+// its files. It also takes a push from a shallow clone. Only git may write to the standard output.
+const receivePack = `[ -e "$1" ] || { git init -q -- "$1" && git -C "$1" config receive.denyCurrentBranch updateInstead && git -C "$1" config receive.shallowUpdate true; } >&2 || exit
 git receive-pack "$1"
 code=$?
 git -C "$1" rev-parse -q --verify HEAD >/dev/null 2>&1 || {
@@ -77,22 +73,11 @@ func gitCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			link := filepath.Join(filepath.Dir(exe), gitHelper)
-			if runtime.GOOS == "windows" {
-				// Links to a name need special rights there. This one is to the
-				// file, so it is made again after an update of hop.
-				link += ".exe"
-				if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return err
-				}
-				err = os.Link(exe, link)
-			} else {
-				err = os.Symlink(exe, link)
-			}
-			if err != nil && !errors.Is(err, os.ErrExist) {
+			link, err := client.LinkGitHelper(filepath.Dir(exe))
+			if err != nil {
 				return err
 			}
-			if _, err := exec.LookPath(gitHelper); err != nil {
+			if _, err := exec.LookPath(client.GitHelper); err != nil {
 				return fmt.Errorf("made %s, but its folder is not in your PATH, so git can't find it", link)
 			}
 			fmt.Println("git knows your machines now:\n\n  git push hop://machine/folder main\n  git clone hop://machine/folder")
