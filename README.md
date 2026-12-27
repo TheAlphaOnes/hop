@@ -18,8 +18,8 @@ Pair once. No accounts, no cloud, no time limits.
 
 ```console
 $ hop run box "npm test"
-$ hop agent --dir myapp --branch box claude "fix the failing tests"
-$ git fetch hop://box/myapp hop/6eb601e6440d
+$ hop agent --here box claude "fix the failing tests"
+$ hop fetch
 ```
 
 Your agent stays on your laptop, or runs on the server. The work happens on the server either way,
@@ -135,7 +135,9 @@ hop config notify https://ntfy.sh/… # on the machine: tells your phone when a 
 **Hand over whole tasks** to Claude Code or Codex on the machine, each on a git branch of its own
 
 ```sh
-hop agent -d --dir myapp --branch box claude "fix the failing tests"
+hop agent -d --here box claude "fix the failing tests"   # takes your folder along, also what is not committed
+hop fetch                                                # gets the work back as a branch
+hop fetch --apply                                        # or puts it into your files
 hop agent --continue <job> box claude "now update the docs"
 ```
 
@@ -150,15 +152,15 @@ hop copy box:out/report.pdf .
 **See what it built**, in your own browser
 
 ```sh
+hop ports box                       # what listens there
 hop open box:3000                   # also for a database, or any other port
 ```
 
-**Work there yourself**
+**Work there yourself**, in a real terminal that goes on when you close the window
 
-```console
-$ hop shell box
-box hop-workspace $ cd myapp
-box myapp $ :agent claude fix the failing tests
+```sh
+hop terminal box
+hop terminal --attach <job> box     # go on, also from another computer
 ```
 
 **Build on it.** `hop exec` makes a remote program behave like a local process, so a harness can

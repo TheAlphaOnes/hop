@@ -17,7 +17,7 @@ may do on the machine, and work that goes on without a connection.**
 ### What it is not
 
 - Not a VPN, not a relay, not a cloud service. It never needs a server of ours.
-- Not a terminal multiplexer for people. Use tmux.
+- Not a terminal multiplexer with panes and tabs. A terminal of hop goes on without you, and tmux works in it.
 - Not a fleet manager. It is for the computers of one owner, not for thousands.
 - Not a container platform. The sandbox limits an agent; it does not hold
   a determined attacker with a kernel exploit.
@@ -92,7 +92,7 @@ A screen needs no daemon of ours either. See [below](#screen-control-planned).
       sandbox/            bubblewrap, Seatbelt, the built-in one for Linux, and the proxy
       agents/             how to start Claude Code and Codex, their keys, and what hop setup changes
       direct/             the connection without SSH
-      procs/              finding and ending processes, for each system
+      procs/              finding and ending processes and the ports they listen on, for each system
       audit/              the log
       notify/             tells the owner that a job is over
       keys/               keys and pairing codes
@@ -116,6 +116,8 @@ A session is a command with its input, its output on disk, limits and an end.
   machine knows the options of each agent, so its log says what was asked.
 - **Remote agent** (`hop exec`): a session whose input and output are the protocol of the
   agent (stream-json, `codex app-server`, ACP). hop does not read it.
+- **Terminal** (`hop terminal`): a session with a pseudo-terminal, whose size follows your window. One window has it at a
+  time; a newer one takes it over, and the older one is told. Coming back shows only the end of the output.
 - **Quick command** (`hop run`): a session that ends with the command here. When only the
   connection is lost, it goes on and the client comes back.
 
@@ -132,6 +134,14 @@ The keeper writes each piece of output to disk before it sends it, with its
 position. A client that comes back says the last position that it saw. Input has
 positions too: the keeper says how much it took, and the client sends the rest
 again. So a harness sees one unbroken process. Details: [protocol.md](protocol.md).
+
+### Taking the project along
+
+`--here` needs no protocol of its own. The client makes a commit of the folder as it is, without touching its branch
+or index, and pushes it with git over hop to a folder of its own on the machine. What git ignores stays at home. The work
+of an agent is a branch there, `hop fetch` gets it, and `--apply` merges it into your files. The client remembers in
+`refs/hop/applied` what it applied, so that a second time brings only what is new. The sessions that hop needs for its own
+steps are forgotten as soon as the client saw their end, so `hop jobs` shows only your work.
 
 ### No time limits on work
 
@@ -221,6 +231,8 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 | A Go library for Linux without bubblewrap | Walls of our own, or no sandbox there | One download is enough on most systems. It only steps in when bubblewrap can't, because it is young |
 | SDKs start `hop api` | The protocol in each language | See above. Costs a process for each request |
 | A token, and an address of hop for the model | Opening TLS with a certificate of our own, as others do | Claude Code and Codex let one set the address. So hop never reads other traffic, and no program has to trust a new certificate |
+| creack/pty for terminals | Our own calls to each system | Small, widely used, no C. The rest of a terminal is a normal session |
+| Git for sending a project | rsync, archives | Only sends what changed, knows what to leave out, and brings work back as a branch |
 | JSON files for the state | A database | Small, one writer at a time, and one can read them |
 | Go | Rust | One static file for each system, and quick to build. KrakenCode only starts the program, so its language does not matter |
 | cua-driver in a normal session, for screens (planned) | A helper of ours in the desktop, robotgo, VNC | It reads windows and not only pixels, on three systems. A session has rights, log, stop and connecting again already |
