@@ -39,8 +39,9 @@ func (c *visit) useBrowser(req *proto.Request) error {
 		}
 		// Chrome can't build its own sandbox in that of hop, which holds it already.
 		env["AGENT_BROWSER_ARGS"] = "--no-sandbox,--disable-dev-shm-usage"
-		// The path of a socket must be short, and the shared folder stays clean.
-		env["AGENT_BROWSER_SOCKET_DIR"] = "/tmp/browser"
+		// Both make sockets, and the path of one must be short. /tmp belongs to
+		// the session in each sandbox.
+		env["AGENT_BROWSER_SOCKET_DIR"], env["TMPDIR"] = "/tmp/browser", "/tmp"
 		env["AGENT_BROWSER_NO_VERSION_CHECK"] = "1" // it would ask Google
 	}
 	for name, value := range req.Env {

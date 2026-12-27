@@ -28,7 +28,7 @@ const Browser = "agent-browser"
 // browserVariables are those that Codex must pass on, because it gives an MCP
 // server only what it is told to. Claude Code gives all.
 const browserVariables = `["AGENT_BROWSER_SESSION","AGENT_BROWSER_EXECUTABLE_PATH","AGENT_BROWSER_ARGS","AGENT_BROWSER_SOCKET_DIR",` +
-	`"AGENT_BROWSER_NO_VERSION_CHECK","HTTP_PROXY","HTTPS_PROXY","NO_PROXY","http_proxy","https_proxy","no_proxy"]`
+	`"AGENT_BROWSER_NO_VERSION_CHECK","TMPDIR","HTTP_PROXY","HTTPS_PROXY","NO_PROXY","http_proxy","https_proxy","no_proxy"]`
 
 func under(path, folder string) bool { return path == folder || strings.HasPrefix(path, folder+"/") }
 

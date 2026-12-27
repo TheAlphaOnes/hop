@@ -104,8 +104,8 @@ func TestAgentBrowserReal(t *testing.T) {
 		t.Log(out)
 	}
 	look("ERR_") // example.org is not allowed
-	if out := r.ok(r.agent, "run", "box", "ls -A app; ls -A"); strings.Contains(out, "agent-browser") {
-		t.Fatalf("the browser left files in the shared folder:\n%s", out)
+	if out := r.ok(r.agent, "files", "box", ".agent-browser/tmp/screenshots"); !strings.Contains(out, ".png") {
+		t.Fatalf("the pictures are not where the guide says: %s", out)
 	}
 	r.ok(r.target, "mode", "full")
 	look()

@@ -135,7 +135,8 @@ agent-browser install --with-deps
 hop allow agent-browser                  # only for the sandbox
 ```
 
-The browser belongs to the session of the agent, so it ends with it, and two agents never share one. In the sandbox it reaches
+Pictures that the agent takes without a name are in `.agent-browser/tmp/screenshots` of the shared folder, or of the home
+folder with full access. The browser belongs to the session of the agent, so it ends with it, and two agents never share one. In the sandbox it reaches
 the app that the agent starts, and of the internet only what `hop network` allows. An app that another job
 started is out of its reach there; with full access it is not. The sandbox of a Mac has no browser yet.
 
