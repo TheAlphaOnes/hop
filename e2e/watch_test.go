@@ -252,3 +252,21 @@ func TestWatchOnTheCommandLine(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+// A watch of all machines follows the list: who is added joins, who is removed leaves.
+func TestWatchFollowsTheListOfMachines(t *testing.T) {
+	r := fullRig(t)
+	w := r.watch(r.agent, `{"v":1,"op":"watch"}`)
+	w.event("state")
+	r.ok(r.agent, "rename", "box", "other")
+	if f := w.next(); f.Machine != "other" || f.Event == nil || f.Event.Type != proto.EventState {
+		t.Fatalf("%+v", f)
+	}
+	id := strings.TrimSpace(r.ok(r.agent, "start", "other", "true"))
+	// The old name is gone, so the news of the job comes once.
+	for _, kind := range []string{proto.EventStarted, proto.EventEnded} {
+		if f := w.next(); f.Machine != "other" || f.Event == nil || f.Event.Type != kind || f.Event.Session.ID != id {
+			t.Fatalf("%+v", f)
+		}
+	}
+}
