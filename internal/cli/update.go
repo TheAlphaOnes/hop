@@ -12,6 +12,7 @@ import (
 
 	"github.com/TheAlphaOnes/hop/internal/client"
 	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
 // updateThere replaces the hop that others start on the machine. What runs goes
@@ -20,6 +21,7 @@ const updateThere = client.Install + `
 PATH="$PATH:$HOME/.local/bin:/usr/local/bin" # hop 0.4 did not add its own folder
 hop=$(command -v hop) || { echo "hop can't find itself there; update it on the machine" >&2; exit 1; }
 hop=$(readlink -f "$hop" 2>/dev/null || echo "$hop")
+case $hop in */Cellar/hop/*) echo "Homebrew installed hop there; run brew upgrade hop on that machine" >&2; exit 1 ;; esac
 HOP_INSTALL=$(dirname "$hop")
 export HOP_INSTALL
 install_hop ` + client.InstallScript
@@ -60,6 +62,9 @@ func updateHere(cmd *cobra.Command) error {
 		return errors.New("take the new hop.exe from https://github.com/TheAlphaOnes/hop/releases/latest, and put it in the place of this one")
 	}
 	exe, err := os.Executable()
+	if store.Brewed(exe) {
+		return errors.New("Homebrew installed this hop; run `brew upgrade hop`")
+	}
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}

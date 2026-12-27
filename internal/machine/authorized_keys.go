@@ -23,6 +23,7 @@ func gateLine(kind, id, pub string, expires time.Time) (string, error) {
 	if exe, err = store.RealPath(exe); err != nil {
 		return "", err
 	}
+	exe = store.Lasting(exe)
 	cmd := fmt.Sprintf("%s --home %s gate --%s %s", shellQuote(exe), shellQuote(store.Home), kind, id)
 	if strings.ContainsAny(cmd, "\"\\\n\r") {
 		return "", errors.New("hop's own path has a quote or backslash in it; move hop")
