@@ -190,7 +190,7 @@ func SaveChat(agent, name, folder string, data []byte) (Chat, error) {
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
 		return c, err
-	case !bytes.HasPrefix(data, old):
+	case !bytes.HasPrefix(data, old[:bytes.LastIndexByte(old, '\n')+1]): // as Read, without a half last line
 		return c, fmt.Errorf("this chat went on here too, so hop leaves it as it is: %s", c.Path)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {

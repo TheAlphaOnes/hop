@@ -104,6 +104,11 @@ func TestSaveChat(t *testing.T) {
 	}
 	c, err := SaveChat("codex", codex, project, []byte("{}\n"))
 	if err != nil || c.Path != filepath.Join(codexHome(), "sessions", "2026", "12", "28", codex) {
-		t.Error(c, err)
+		t.Fatal(c, err)
+	}
+	// The agent here ended in the middle of a line, which was not sent either.
+	os.WriteFile(c.Path, []byte("{}\n{\"half"), 0o600)
+	if _, err := SaveChat("codex", codex, project, []byte("{}\n{\"a\":1}\n")); err != nil {
+		t.Error(err)
 	}
 }
