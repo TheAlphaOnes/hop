@@ -7,7 +7,11 @@ $env:GOOS = "linux"; $env:CGO_ENABLED = "0"
 go build -o hop-linux .
 Remove-Item Env:GOOS, Env:CGO_ENABLED
 
-wsl --install --no-launch -d Ubuntu-24.04
+# The list of systems comes from the network, which is not always there.
+foreach ($try in 1..5) {
+  try { wsl --install --no-launch -d Ubuntu-24.04; break }
+  catch { if ($try -eq 5) { throw }; Start-Sleep (15 * $try) }
+}
 # WSL ends with its last program.
 Start-Process -WindowStyle Hidden wsl -ArgumentList "-d Ubuntu-24.04 -u root sleep 3600"
 @'
