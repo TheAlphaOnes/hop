@@ -157,6 +157,7 @@ hop agent -d --here box claude "fix the failing tests"   # takes your folder alo
 hop fetch                                                # gets the work back as a branch
 hop fetch --apply                                        # or puts it into your files
 hop agent --continue <job> box claude "now update the docs"
+hop agent --here --browser box claude "fix the login page, and look at it"   # with a browser on the machine
 ```
 
 **Move code and files**

@@ -37,6 +37,7 @@ what a remote agent needs comes first.
 - News from all machines: `hop watch`, and `watch` in `hop api` and the SDKs, for the sidebar of a harness
 - Several addresses for one machine, and the one that works: at home, Tailscale, a domain
 - A machine picked by itself: `hop run @linux/arm64 "npm test"`, the least busy one that fits
+- A browser for the agent on a machine, to look at the web app that it works on: `hop agent --browser`
 
 ## Next: a machine that feels like your own
 
@@ -44,36 +45,39 @@ hop is the layer below. The pictures, the sidebar and the phone app belong to a 
 what the best remote-machine tools do, but for
 every agent and every program, without an account.
 
-1. **More packages**: winget and apt.
-2. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
-3. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back.
-4. **One connection for all requests** when direct, as with SSH already.
+1. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back.
+2. **An overloaded machine.** Say so, name the session, and limit memory and processes (cgroups on Linux).
+   With full rights nothing else holds an agent that eats a server.
+3. **Work from machine to machine.** An agent on one server gives a task to another, only where the owner of both
+   said so, and with rights that can only get smaller on the way.
+4. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
+5. **One connection for all requests** when direct, as with SSH already.
+6. **More packages**: winget (sent, waits for Microsoft) and apt.
 
 ## Then
 
-5. **A way back.** A remote agent uses tools of the harness on your computer,
+7. **A way back.** A remote agent uses tools of the harness on your computer,
    such as its MCP server. One channel in the session, only to what you name.
-6. **Prepared places.** Save a folder with all that is installed, and start each
+8. **Windows as the machine to control.** The library of the Linux sandbox can do it,
+   but with it programs could not open `NUL`, which breaks most shells
+9. **Prepared places.** Save a folder with all that is installed, and start each
    task from a copy. Take a snapshot before, and undo after.
-7. **A screen on real desktops**: macOS, then Linux
-8. Limits for memory and processes (cgroups on Linux)
-9. More logins that stay outside, first GitHub
+10. **A screen on real desktops**: macOS, then Linux
+11. More logins that stay outside, first GitHub
 
 ## Later
 
 Servers and containers with full rights don't need these, so they wait.
 
-10. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
+12. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
     not be able to press the button.
-11. seccomp and Landlock on Linux, from bubblewrap or a library and not our own
-12. A second copy of the log on the client, so that nobody can clean it up
-13. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
-14. **Other sandboxes.** The same commands with Docker or a small virtual machine
+13. seccomp and Landlock on Linux, from bubblewrap or a library and not our own
+14. A second copy of the log on the client, so that nobody can clean it up
+15. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
+16. **Other sandboxes.** The same commands with Docker or a small virtual machine
     in place of bubblewrap, for work that needs containers or a harder wall.
-15. **Windows as the machine to control.** The library of the Linux sandbox can do it,
-    but with it programs could not open `NUL`, which breaks most shells
-16. Watching files, for editors
-17. Wake a machine that sleeps, and start work at a time
+17. Watching files, for editors
+18. Wake a machine that sleeps, and start work at a time
 
 ## Not planned
 

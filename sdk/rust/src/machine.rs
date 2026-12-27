@@ -120,6 +120,8 @@ pub struct Agent {
     pub budget: f64,
     /// Its own events as JSON lines, in place of text.
     pub json: bool,
+    /// A browser on the machine, to look at the web app that it works on.
+    pub browser: bool,
 }
 
 impl From<Agent> for Command {

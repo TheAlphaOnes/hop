@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/TheAlphaOnes/hop/internal/agents"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
@@ -35,6 +36,9 @@ func ProgramFolders(program string) ([]string, error) {
 		folders = append(folders, root+"/versions") // so that it still works after an update
 	} else {
 		folders = append(folders, filepath.Dir(real))
+	}
+	if st, err := os.Stat(browsersFolder()); err == nil && st.IsDir() && program == agents.Browser {
+		folders = append(folders, browsersFolder())
 	}
 	var needed []string
 	for _, f := range folders {

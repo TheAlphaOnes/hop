@@ -112,6 +112,9 @@ Please read this before you give an agent rights.
 - **A login is a way out too.** What a model gets, its provider gets. And a request
   can ask the provider to open an address for it, such as a picture or a web search.
   So data can leave through the model, also with the network off.
+- **A browser reads what others wrote.** With `hop agent --browser`, a web page can try to trick the agent, and in the
+  sandbox Chrome runs without its own inner sandbox. The walls of hop still hold both: a page that breaks out of Chrome
+  is where the agent is, and gets what the agent has. With full rights that is all of your user. Keep Chrome new.
 - **`hop network all` is all of it:** the internet, your home network, and services
   that listen on the machine itself. An agent with network can send away all
   that it can read. On Linux that includes abstract Unix sockets.

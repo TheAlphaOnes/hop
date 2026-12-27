@@ -117,6 +117,9 @@ func (c *visit) startOnce(req proto.Request) error {
 	if err := c.findAgent(req); err != nil {
 		return err
 	}
+	if err := c.useBrowser(&req); err != nil {
+		return err
+	}
 	if err := sandbox.CheckEnv(req.Env); err != nil {
 		return err
 	}

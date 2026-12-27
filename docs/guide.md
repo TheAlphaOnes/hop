@@ -119,6 +119,30 @@ it. In the mode `host`, you also hear when a command waits for your yes.
 `--branch` gives an agent a branch and a working copy of its own, so several can work on one repository. What it did not commit,
 hop commits at the end. `--budget 2` stops Claude at two dollars.
 
+### A browser for the agent
+
+An agent that works on a web app can look at it: open the page, click, type and take a picture.
+
+```sh
+hop agent --here --browser box claude "make the login page work on a phone, and look at it"
+```
+
+The machine needs [agent-browser](https://github.com/vercel-labs/agent-browser) and Chrome, once:
+
+```sh
+npm install -g agent-browser
+agent-browser install --with-deps
+hop allow agent-browser                  # only for the sandbox
+```
+
+Pictures that the agent takes without a name are in `.agent-browser/tmp/screenshots` of the shared folder, or of the home
+folder with full access. The browser belongs to the session of the agent, so it ends with it, and two agents never share one. In the sandbox it reaches
+the app that the agent starts, and of the internet only what `hop network` allows. An app that another job
+started is out of its reach there; with full access it is not. The sandbox of a Mac has no browser yet.
+
+To see the app yourself, use `hop open`. To give the browser of a machine to the agent on *your* computer, where the
+machine has full access: `claude mcp add box-browser -- hop exec box -- agent-browser mcp`.
+
 ## Git
 
 To work on the project of the folder that you are in, also with what you have not committed, add `--here` to

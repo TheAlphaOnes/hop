@@ -30,6 +30,8 @@ export interface AgentTask {
   budget?: number | undefined
   /** Its own events as JSON lines, in place of text. */
   json?: boolean | undefined
+  /** A browser on the machine, to look at the web app that it works on. */
+  browser?: boolean | undefined
 }
 
 export interface CommandOptions extends RequestOptions {

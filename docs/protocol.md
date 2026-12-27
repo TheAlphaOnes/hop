@@ -60,6 +60,7 @@ Fields of `agent`. The machine knows how to start it, and uses the sandbox, exce
 | `continue` | An earlier session of the same agent that ended. Goes on with its talk, its folder and its branch |
 | `budget` | US dollars, only for `claude` |
 | `json` | true: the events of the agent as JSON lines, in place of text |
+| `browser` | true: a browser for the agent, in the same session and behind the same walls. Only if `can` has `browser`: an older gate would start the agent without it |
 
 It uses the login with its name, unless `env` brings a key. With full rights and without such a
 login, it uses the one that the agent has on the machine.
@@ -99,7 +100,7 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load`, `cores`, `busy` |
+| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load`, `cores`, `busy` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` |

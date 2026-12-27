@@ -17,6 +17,7 @@ type Agent struct {
 	Continue string  `json:"continue,omitempty"` // session of an agent that ended
 	Budget   float64 `json:"budget,omitempty"`   // US dollars
 	JSON     bool    `json:"json,omitempty"`     // its own events in place of text
+	Browser  bool    `json:"browser,omitempty"`  // it can open web pages, such as the app that it works on
 }
 
 func (e End) String() string {
