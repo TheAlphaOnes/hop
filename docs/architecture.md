@@ -77,8 +77,7 @@ The first plan had a service, `hopd`. A keeper per session is better:
 The price: nothing starts work by itself after a restart of the machine. A
 session is then marked as lost. That is honest, because the process is gone too.
 
-Screen control is the exception. It has to live in the desktop session of the
-user, so it gets a helper of its own. See [below](#screen-control-planned).
+A screen needs no daemon of ours either. See [below](#screen-control-planned).
 
 ## Where the code is
 
@@ -161,40 +160,46 @@ shared folder is one for the machine. More about all this: [security.md](securit
 
 ## Screen control (planned)
 
-Nothing of this is built yet. The aim: an agent can test an app with a window, or use a program
-that has no command line, on a machine that you own.
+An agent can test an app with a window, or use a program that has no command line, on a machine that you own.
 
-    agent ── hop mcp ──┐
-    you ──── browser ──┴─ SSH or TLS ── hop gate ── screen helper ── cua-driver ── apps
-                                        (rights,    (apps, sign,     (sees, clicks,
-                                         log)        stop)            types)
+**A screen is a session.** [cua-driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) sees, clicks and
+types, and it speaks MCP through standard input and output. hop carries such programs already. So there is no new
+service, no new port and no second place that decides on rights:
 
-- **[cua-driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) does the clicking**, as a separate
-  program that hop starts and speaks MCP with. It is under MIT and knows macOS, Windows and Linux with
-  X11 and Wayland. hop gets a fixed version and checks its checksum. It sends usage data unless
-  one turns that off, so hop always turns it off.
-- **The screen helper** is hop, started in the desktop session of the owner. It holds the list of allowed
-  apps, lets in one agent at a time, shows that an agent is at work, and stops at once when told.
-- **A server or container has no screen**, so the helper starts a virtual one (Xvfb with a small window
-  manager). It comes first: it is where most agents of hop work, and nothing of yours is on it.
-- **Rights.** A field of its own in the grant: `off`, `view` or `control`. It is off until the owner turns it
-  on at the machine. Control is as strong as `full`, whatever the mode, because an agent can click in a terminal. The
-  list of apps makes that smaller and is no wall. Taking the right away ends what runs.
-- **No time limit**, as for other work. It ends when the agent is done, or when you stop it.
-- **Commands come first.** The skill tells agents to use the screen only when no command does it.
+    agent ── hop mcp ── SSH or TLS ── hop gate ── keeper ── cua-driver ── apps on a virtual or a real desktop
+    you ──── hop open ─────────────── hop gate ── the picture of that desktop, to watch
 
-Not solved yet:
+This was tried on 2026-12-27 with the hop of that day and cua-driver 0.87.0, in a Debian container with Xvfb. Through
+`hop exec`, a test program read a window, typed into its field and pressed OK, and the app got the text. Each
+step took 8 to 19 ms on one computer. `hop open box:5900` reached the VNC server of the same desktop. An earlier plan had a
+helper of ours in the desktop session. It is not needed.
 
-- On a Mac, the owner has to allow Accessibility and Screen Recording once, for the app of cua-driver. hop can
-  open the settings, but not press the switch.
-- A key that stops everything, and a sign on the screen, need code for each desktop. hop is
-  one static file without such code. Until then `hop screen stop` and the page in the browser do it.
+What is left to build:
+
+- **`hop screen box`** starts it, and the tools of the screen appear in `hop mcp`. The machine knows how to start
+  it, as with `agent`, so the client can't choose the program.
+- **hop fetches cua-driver** in a fixed version and checks its checksum. It sends usage data unless one turns that
+  off. hop sets that in the session, because the variables of a container don't reach it.
+- **A virtual desktop** when there is none: Xvfb, a small window manager and x11vnc, from the packages of the system. Servers and
+  containers come first. Most agents of hop work there, and nothing of yours is on that screen.
+- **Rights.** A field of its own in the grant: `off`, `view` or `control`. In `full` mode a client can start a screen
+  anyway, so the field is for the other modes. Control reaches as far as `full`, because an agent can click in a terminal.
+- **Stop and log.** `hop stop`, `hop kill` and `hop revoke` end it, as any session. The log tells that a screen was
+  started, by whom and until when. It does not tell each click, because hop doesn't read what a session says.
+
+Real desktops come after that:
+
+- On a Mac, `cua-driver mcp` talks to its own app in the desktop session, and the owner has to allow Accessibility and
+  Screen Recording there once. This way is in its docs. We have not tried it through hop.
+- A sign on the screen while an agent works, and a key that stops it, need code for each desktop. Not solved.
 - GNOME and KDE let cua-driver do less in the background than macOS and Windows do.
 - On Windows, hop can't be controlled at all yet.
 
+For web apps, a browser without a window (such as Playwright) with `hop run` and `hop open` is simpler and stays the first choice.
+
 Looked at and not chosen: robotgo is a library for input and pictures, with a different part for
 each Linux desktop, and does not read what is in a window. RustDesk is made for people and is under AGPL.
-VNC alone sees only pixels, and needs a server on each system.
+VNC alone sees only pixels, so here it is only for watching.
 
 ## SDKs
 
@@ -218,5 +223,5 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 | A token, and an address of hop for the model | Opening TLS with a certificate of our own, as others do | Claude Code and Codex let one set the address. So hop never reads other traffic, and no program has to trust a new certificate |
 | JSON files for the state | A database | Small, one writer at a time, and one can read them |
 | Go | Rust | One static file for each system, and quick to build. KrakenCode only starts the program, so its language does not matter |
-| cua-driver for screens, as a program (planned) | robotgo, VNC, code of our own | It reads windows and not only pixels, on three systems. As a program, a crash or a hole in it is not in the gate |
+| cua-driver in a normal session, for screens (planned) | A helper of ours in the desktop, robotgo, VNC | It reads windows and not only pixels, on three systems. A session has rights, log, stop and connecting again already |
 | No relay | A server for hard networks | Tailscale solves it. A relay would be a target, and a bill |
