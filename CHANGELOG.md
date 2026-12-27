@@ -10,6 +10,7 @@ changed is here. Computers with different versions of hop work together, see
 
 - `hop setup zed`. Settings with comments are no trouble any more, for no agent, and the comments stay.
 - A second small gate to read, in [JavaScript](spec/examples/gate.mjs).
+- On Windows, `hop update` says what to run when Scoop or winget installed hop.
 
 ## 0.6.0
 
