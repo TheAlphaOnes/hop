@@ -64,12 +64,12 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 	}
 	peer, known := s.Peers[peerID]
 	if !known {
-		return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
+		return noAccess()
 	}
 	c := &visit{state: s, peer: peerID, grant: s.GrantOf(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
 	handler, known := map[string]func(proto.Request) error{
 		"unpair": c.unpair, "info": c.info, "list": c.files, "read": c.files, "write": c.files,
-		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect, "ports": c.ports,
+		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect, "ports": c.ports, "watch": c.watch,
 	}[req.Op]
 	if !known {
 		return proto.NewProblem(proto.BadRequest, "unknown request")
@@ -83,6 +83,10 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 		return err
 	}
 	return nil
+}
+
+func noAccess() error {
+	return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
 }
 
 func describe(req proto.Request) string {

@@ -26,6 +26,7 @@ The client sends one line and keeps its side open.
 | `logs` | The output so far. Takes the session from nobody | `session`, `from`, `max` |
 | `stop` | Ends a session, and answers when it is over | `session` |
 | `ports` | The TCP ports that listen. Same rights as `connect` | |
+| `watch` | Tells what happens to the sessions and approvals of this client, until it leaves. Being paired is enough | |
 | `connect` | Joins the connection with a port of the machine itself. Full rights or the whole network | `port` |
 
 Fields of `start`:
@@ -98,7 +99,7 @@ All others: `logs` first sends output as above. Then one last line.
 | `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
-| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
+| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` |
 | `logs` | `session` as above, and `pos` for the next `from` |
 | `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
@@ -125,6 +126,35 @@ Codes are for programs and never change their meaning. Messages are for people.
 | `taken_over` | Another client attached to this session | no, or the two push each other out |
 | `unreachable` | Only from the client: no connection | later |
 | `wrong_host_key` | Only from the client: another machine answers | no |
+
+## Watch
+
+    {"v":1,"op":"watch"}
+
+The gate answers with news, one per line, until the client leaves. The first is the state:
+
+    {"v":1,"event":{"type":"state","sessions":[...],"approvals":[{"id":"5b8e02c1","command":["..."],"expires":"2026-12-27T14:10:00Z"}]}}
+    {"event":{"type":"started","session":{...}}}
+    {"event":{"type":"ended","session":{...}}}
+    {"event":{"type":"approval","approval":{...}}}
+    {"event":{"type":"answered","approval":{...}}}
+
+| `type` | Says |
+|---|---|
+| `state` | The sessions that live now, newest first, and the commands that wait for a yes. Both are always arrays |
+| `started` | A session began. One that is over already gives `started`, and then `ended` |
+| `ended` | A session is `ended` or `lost`. `end` is missing when the machine forgot it at once, as one with `keep` 0 |
+| `approval` | A command waits for the owner |
+| `answered` | It no longer waits: yes, no, or too late |
+
+A `session` is as in `sessions`. The gate looks once a second, so news is that late at most. It tells only of the
+sessions and approvals of this client, never of the steps of hop itself (`aside`), and nothing of what jobs write
+or of the values of variables. It loads the rights at each look: after `hop revoke`, the watch ends with `no_access`.
+A reader ignores a `type` that it does not know.
+
+The client sends `{}` every 15 seconds. The watch ends when its input ends, or after 60 seconds without a line.
+
+A gate that is too old answers `bad_request`, `unknown request`.
 
 ## While attached
 
@@ -170,6 +200,18 @@ hop does the rest: the machine, SSH, connecting again, and the positions of inpu
 The differences:
 
 - The request has `machine`, the name from `hop list`.
+- `watch` can have `machine`, or `machines` (`["box","pi"]`), or neither, for all machines, also those that are
+  added later. hop connects to each, and comes back after a loss. Each line has the name of its machine:
+
+      {"machine":"box","event":{"type":"state","sessions":[],"approvals":[]}}
+      {"machine":"box","link":"lost"}             not reachable, told once, also when it never answered
+      {"machine":"box","link":"back"}             right before the `state` that follows a loss
+      {"machine":"box","error":{"code":"no_access","message":"..."}}
+
+  An `error` with a `machine` is not the last line: it ends the news of that machine only, because waiting does not
+  help (`no_access`, `wrong_host_key`, a machine that is too old). A name that does not exist fails at once with
+  `not_found`. When all named machines ended with an error, the watch ends with the last one, without `machine`.
+  When the program closes its input, the last line is `{"ok":{}}`.
 - More `op`: `version` (`version`, `protocol`), `machines` (`machines`: `name`,
   `address`, `port`, `user`), `add` (`code`, `name`; gives `name`) and `remove`
   (`machine`). They need no `machine` except the last. `pair` and `unpair` don't

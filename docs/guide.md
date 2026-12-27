@@ -163,6 +163,18 @@ Flags go before the name of the machine. All that lists or shows something has `
 `hop share`. `hop status box` fails when the machine does not answer. hop asks questions only in a terminal,
 and only when you leave something out. For more, take an [SDK](sdk.md).
 
+## What happens on your machines
+
+`hop watch` tells what starts and ends on all your machines, which commands wait for a yes, and which machines are
+offline, one line for each, until you press ctrl+c:
+
+    14:02:11  box  started  9f2c41d07ab35e18  sh: "npm test"
+    14:02:19  box  ended    9f2c41d07ab35e18  exit code: 0  sh: "npm test"
+    14:03:00  pi   offline
+
+`hop watch box,pi` takes some of them, and `--json` prints lines for programs, such as the sidebar of a harness. It
+tells only of what this computer started. An agent that waits for one job uses `wait_for_job` or `hop logs -f` instead.
+
 ## Settings
 
 ```sh

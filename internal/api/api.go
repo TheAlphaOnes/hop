@@ -56,6 +56,8 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 			return err
 		}
 		return proto.SendOK(out, struct{}{})
+	case "watch":
+		return watch(ctx, cancel, req, in, out)
 	case "pair", "unpair":
 		return proto.NewProblem(proto.BadRequest, "use add and remove")
 	}
@@ -115,4 +117,18 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 		return err
 	}
 	return out.Send(proto.Frame{End: &end, Pos: r.Pos})
+}
+
+// watch goes on until the program closes its input, or nothing is left to watch.
+func watch(ctx context.Context, cancel context.CancelFunc, req proto.Request, in io.Reader, out *proto.Lines) error {
+	machines := req.Machines
+	if req.Machine != "" {
+		machines = append(machines, req.Machine)
+	}
+	go func() { io.Copy(io.Discard, in); cancel() }() // the program is gone
+	err := client.Watch(ctx, machines, func(n client.News) error { return out.Send(n) })
+	if ctx.Err() != nil {
+		return proto.SendOK(out, struct{}{})
+	}
+	return err
 }

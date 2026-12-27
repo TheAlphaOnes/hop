@@ -68,6 +68,16 @@ func (c *cutter) cut() {
 	c.conns = nil
 }
 
+// setDown cuts all, and lets nothing through while down.
+func (c *cutter) setDown(down bool) {
+	c.mu.Lock()
+	c.down = down
+	c.mu.Unlock()
+	if down {
+		c.cut()
+	}
+}
+
 // through sends the client over the cutter.
 func (r *rig) through(c *cutter) {
 	r.t.Helper()
