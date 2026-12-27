@@ -308,3 +308,19 @@ fn dropping_a_watch_ends_hop() {
         thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[test]
+fn a_session_knows_the_machine_that_a_selector_chose() {
+    let fake = Fake::new(
+        r#"case $request in
+        *'"op":"stop"'*'"machine":"pi"'* | *'"machine":"pi"'*'"op":"stop"'*) echo '{"ok":{}}' ;;
+        *'"op":"stop"'*) echo '{"error":{"code":"not_found","message":"wrong machine"}}' ;;
+        *) echo '{"v":1,"session":"9f2c41d07ab35e18","machine":"pi"}'
+           echo '{"end":{"reason":"exit","code":0}}' ;;
+        esac"#,
+    );
+    let session = fake.hop().machine("@any").start("x", Options::default()).unwrap();
+    assert_eq!(session.machine(), "pi");
+    session.wait().unwrap();
+    session.stop().unwrap();
+}

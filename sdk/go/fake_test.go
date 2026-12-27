@@ -76,6 +76,15 @@ func fake() {
 		say(`{"machine":"box","event":{"type":"state","sessions":[],"approvals":[]}}`)
 		io.Copy(io.Discard, in)
 		say(`{"ok":{}}`)
+	case "chosen": // a selector became a machine, and stop must go there
+		switch {
+		case !strings.Contains(first, `"op":"stop"`):
+			say(`{"v":1,"session":"ab","machine":"pi"}`, end)
+		case strings.Contains(first, `"machine":"pi"`):
+			say(`{"ok":{}}`)
+		default:
+			say(`{"error":{"code":"not_found","message":"wrong machine"}}`)
+		}
 	case "news":
 		say(`{"news":1}`, `{}`, `{"v":1,"session":"ab","color":"red"}`, `{"news":[1,{}]}`, `{"link":"shaky"}`,
 			`{"out":"aGk=","pos":5,"color":"red"}`, `{"end":{"reason":"melted","code":1,"color":"red"},"pos":5}`)
@@ -548,4 +557,19 @@ func TestLeavingAWatch(t *testing.T) {
 			t.Error(last)
 		}
 	})
+}
+
+func TestChosenMachine(t *testing.T) {
+	t.Parallel()
+	m := fakeMachine(t, "chosen").hop.Machine("@any")
+	s, err := m.Start(t.Context(), []string{"x"}, Options{})
+	if err != nil || s.Machine != "pi" {
+		t.Fatal(s, err)
+	}
+	if _, err := s.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -195,6 +195,14 @@ An error of one machine is news of type `error` (`News::Error` in Rust) and ends
 watch is thrown (TypeScript) or is the last item (Go, Rust). Types of news that the SDK does not know are left out.
 In Rust, `next` waits, and dropping the watch ends it. Fields: [protocol.md](protocol.md#watch).
 
+## Let hop choose the machine
+
+`machine("@linux")` or another selector (see the [guide](guide.md#let-hop-choose-the-machine)) starts on the least busy
+machine that fits. The session says which one it became, `session.machine` (TypeScript), `session.Machine` (Go) or
+`session.machine()` (Rust), and its `stop` goes there. Use `machine(session.machine)` for all else, and to send a start
+again with the same `id`. Only `start` and `run` take a selector. If you give up a `start` with a selector before the
+session is there, the SDK does not know where it went, so it can't stop it there.
+
 ## Details worth knowing
 
 - **Commands** are a list of arguments (no shell sees them), a text for

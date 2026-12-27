@@ -154,7 +154,7 @@ func (m *Machine) Run(ctx context.Context, command []string, o Options) (Result,
 	}
 	end, err := s.Wait(ctx)
 	if ctx.Err() != nil && err == ctx.Err() {
-		m.giveUp(s.ID)
+		s.on.giveUp(s.ID)
 		s.abandon()
 	} else {
 		s.Detach()

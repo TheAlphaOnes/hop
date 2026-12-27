@@ -212,3 +212,10 @@ test("leaving a watch, or an abort, ends hop", async () => {
     for await (const _ of hop.watch({ signal: controller.signal })) controller.abort(new Error("enough"))
   }, /enough/)
 })
+
+test("a session knows the machine that a selector chose", async () => {
+  const session = await new Hop({ program, home: "chosen" }).machine("@any").start("x")
+  assert.equal(session.machine, "pi")
+  await session.wait()
+  await session.stop()
+})

@@ -80,6 +80,13 @@ switch (how) {
   case "approval":
     await line({ error: { code: "approval_required", message: "needs approval", approval: "5b8e02c1" } })
     break
+  case "chosen": // a selector became a machine, and stop must go there
+    if (request.op === "stop") await line(request.machine === "pi" ? { ok: {} } : { error: { code: "not_found", message: request.machine } })
+    else {
+      await line({ ...session, machine: "pi" })
+      await line({ end: { reason: "exit", code: 0 } })
+    }
+    break
   case "news":
     await line({ machine: "box", event: { type: "weather" } })
     await line({ machine: "box", event: { type: "state", sessions: [], approvals: [], new: 1 } })

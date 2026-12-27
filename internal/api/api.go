@@ -61,6 +61,14 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 	case "pair", "unpair":
 		return proto.NewProblem(proto.BadRequest, "use add and remove")
 	}
+	chosen := "" // the machine, when a selector asked for one
+	if req.Op == "start" && client.IsSelector(req.Machine) {
+		name, err := client.Pick(ctx, req.Machine)
+		if err != nil {
+			return err
+		}
+		req.Machine, chosen = name, name
+	}
 	t, err := client.FindMachine(req.Machine)
 	if err != nil {
 		return err
@@ -74,7 +82,12 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 		return out.Send(proto.Frame{OK: answer})
 	}
 
-	r := client.NewRemote(t, req, func(f proto.Frame) error { return out.Send(f) })
+	r := client.NewRemote(t, req, func(f proto.Frame) error {
+		if f.Session != "" {
+			f.Machine = chosen
+		}
+		return out.Send(f)
+	})
 	wrong := make(chan error, 1)
 	go func() {
 		defer cancel()
@@ -113,6 +126,11 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 		select {
 		case err = <-wrong:
 		default:
+		}
+		if chosen != "" { // such as an approval, which is only for that machine
+			p := proto.AsProblem(err)
+			p.Message = "on " + chosen + ": " + p.Message
+			return p
 		}
 		return err
 	}
