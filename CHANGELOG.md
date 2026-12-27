@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor ve
 changed is here. Computers with different versions of hop work together, see
 [compatibility](docs/protocol.md#compatibility).
 
+## Not released yet
+
+### Fixed
+
+- Rust SDK: `Session::wait` could say "hop ended too early" for a program that ended well.
+- `go build ./...` and `go vet ./...` work on Windows, and on all systems that hop can't control.
+
 ## 0.6.1
 
 ### New
