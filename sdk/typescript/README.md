@@ -10,7 +10,7 @@ dependencies.
 npm install hop-machines
 ```
 
-Until it is published, or to work on it, build from this folder:
+To work on it, build from this folder:
 
 ```sh
 pnpm install

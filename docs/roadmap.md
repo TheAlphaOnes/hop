@@ -32,7 +32,7 @@ what a remote agent needs comes first.
 - A container image, made from each release
 - Release 0.5.0: `hop add root@server`, `hop status`, `hop setup`, `hop update`, notices,
   sending a project (`--here`, `hop fetch`), terminals, ports, and the container image
-- Homebrew and Scoop
+- Homebrew and Scoop, and the TypeScript SDK on npm
 - [The protocol](../spec/README.md) for others: schema, a kit that checks a gate, and a second gate in Python
 - News from all machines: `hop watch`, and `watch` in `hop api` and the SDKs, for the sidebar of a harness
 - Several addresses for one machine, and the one that works: at home, Tailscale, a domain
@@ -44,7 +44,7 @@ hop is the layer below. The pictures, the sidebar and the phone app belong to a 
 what the best remote-machine tools do, but for
 every agent and every program, without an account.
 
-1. **More packages** (winget, apt), and the TypeScript SDK on npm.
+1. **More packages**: winget and apt.
 2. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
 3. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back.
 4. **One connection for all requests** when direct, as with SSH already.

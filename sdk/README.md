@@ -17,12 +17,12 @@ naming table, see [docs/sdk.md](../docs/sdk.md). For the wire protocol, see
 | Requirements | Node 22 or newer, ESM | Go 1.24 | Rust 1.88, edition 2024 |
 | Dependencies | none | none | `serde`, `serde_json` |
 | Style | async/await, `AbortSignal` | blocking calls with `context.Context` | blocking, no async runtime |
-| Status | source-ready; npm package being prepared | `go get …/sdk/go@master` | from this repository |
+| Status | on npm | `go get …/sdk/go@master` | from this repository |
 
 ## TypeScript
 
 ```sh
-npm install hop-machines   # once published on npm
+npm install hop-machines
 # from this checkout: cd sdk/typescript && pnpm install && pnpm build
 ```
 
