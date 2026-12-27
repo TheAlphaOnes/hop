@@ -24,7 +24,8 @@ import (
 )
 
 const (
-	maxStrangers = 32   // connections that did not prove who they are yet
+	maxStrangers = 128  // connections that did not prove who they are yet
+	maxFromOne   = 32   // of these, from one address. A harness can begin many at once
 	maxVisits    = 1024 // connections of paired computers
 )
 
@@ -90,7 +91,9 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 	defer l.Close()
 	context.AfterFunc(ctx, func() { l.Close() })
 	ready(l.Addr())
-	strangers, visits := make(chan struct{}, maxStrangers), make(chan struct{}, maxVisits)
+	visits := make(chan struct{}, maxVisits)
+	strangers := &strangers{waiting: map[string]int{}, refused: map[string]int{}}
+	go strangers.report(ctx)
 	for {
 		c, err := l.Accept()
 		if ctx.Err() != nil {
@@ -100,18 +103,18 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 			time.Sleep(100 * time.Millisecond) // such as too many open files
 			continue
 		}
-		select {
-		case strangers <- struct{}{}:
-		default: // full of people who don't say who they are
+		from := source(c.RemoteAddr())
+		if !strangers.enter(from) {
 			c.Close()
 			continue
 		}
 		go func() {
-			known := sync.OnceFunc(func() { <-strangers })
+			known := sync.OnceFunc(func() { strangers.leave(from) })
 			defer known()
 			defer c.Close()
 			conn, key, err := door.Greet(ctx, c)
 			if err != nil {
+				strangers.refuse(from)
 				return
 			}
 			kind, id, err := visitor(key)
