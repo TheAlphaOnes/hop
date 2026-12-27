@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/TheAlphaOnes/hop/internal/audit"
+	"github.com/TheAlphaOnes/hop/internal/notify"
 	"github.com/TheAlphaOnes/hop/internal/procs"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/sandbox"
@@ -25,6 +26,8 @@ import (
 
 // keeper owns one process and lives on when the connection is lost.
 type keeper struct {
+	told chan struct{} // closed when the owner was told that it is over
+
 	spec sandbox.Spec
 	rec  proto.Record
 
@@ -75,7 +78,7 @@ func RunKeeper(id string, in io.Reader) error {
 	if err := syscall.Flock(int(lockFile.Fd()), syscall.LOCK_EX); err != nil {
 		return err
 	}
-	k := &keeper{watchers: map[net.Conn]bool{}}
+	k := &keeper{watchers: map[net.Conn]bool{}, told: make(chan struct{})}
 	k.cond = sync.NewCond(&k.mu)
 	if err := json.NewDecoder(in).Decode(&k.spec); err != nil {
 		return err
@@ -129,6 +132,7 @@ func RunKeeper(id string, in io.Reader) error {
 	}
 	k.mu.Unlock()
 	l.Close()
+	<-k.told
 	os.RemoveAll(filepath.Join(store.SessionPath(id), "tmp"))
 	if k.spec.Keep == 0 {
 		return os.RemoveAll(store.SessionPath(id))
@@ -253,6 +257,28 @@ func (k *keeper) finish(e proto.End) {
 	}
 	audit.Note(k.spec.Who, "end", k.spec.ID, outcome)
 	k.change(func() { k.end = &e })
+	if took := now.Sub(k.rec.Started); k.spec.Notify != "" && took >= k.spec.NotifyAfter {
+		if err := notify.Send(k.spec.Notify, notice(k.spec.Machine, k.rec, took)); err != nil {
+			audit.Note(k.spec.Who, "notify", k.spec.ID, "failed: "+err.Error())
+		}
+	}
+	close(k.told)
+}
+
+// notice goes through a service of others, so it does not say what ran: a
+// command can have a secret in it.
+func notice(machine string, r proto.Record, took time.Duration) string {
+	what, how := "a job", "is done"
+	if r.Agent != "" {
+		what = r.Agent
+	}
+	if r.End.Reason != proto.EndExit || r.End.Code != 0 {
+		how = "ended with " + r.End.Reason
+		if r.End.Reason == proto.EndExit {
+			how = fmt.Sprintf("failed with exit code %d", r.End.Code)
+		}
+	}
+	return fmt.Sprintf("%s: %s %s after %s (%s)", machine, what, how, took.Round(time.Second), r.ID)
 }
 
 // stop ends the process, first politely. The first reason counts.

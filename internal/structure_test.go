@@ -11,7 +11,7 @@ import (
 )
 
 // layers has the parts of hop from top to bottom. One may only use those below.
-var layers = []string{"cli", "api", "mcpserver", "client", "machine", "session", "sandbox", "agents", "direct", "procs", "audit", "keys", "proto", "store"}
+var layers = []string{"cli", "api", "mcpserver", "client", "machine", "session", "sandbox", "agents", "direct", "procs", "audit", "notify", "keys", "proto", "store"}
 
 func TestStructure(t *testing.T) {
 	const own = "github.com/TheAlphaOnes/hop/internal/"

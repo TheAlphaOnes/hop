@@ -138,6 +138,11 @@ func (c *visit) startOnce(req proto.Request) error {
 			return proto.NewProblem(proto.Unavailable, "%v. Its owner can also run `hop mode full` there, to let agents work without a sandbox", err)
 		}
 	}
+	set, err := LoadSettings()
+	if err != nil {
+		return err
+	}
+	spec.Machine, spec.Notify, spec.NotifyAfter = set.OwnName(), set.Get("notify"), seconds(set.number("notify-after"))
 	fresh := false
 	err = updateState(func(s *State) error {
 		if _, ok := s.Peers[c.peer]; !ok {

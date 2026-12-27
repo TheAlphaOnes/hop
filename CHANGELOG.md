@@ -12,6 +12,7 @@ changed is here. Computers with different versions of hop work together, see
 - `hop status` shows whether all works, and how to fix what doesn't. With a name it fails when that machine is offline.
 - `hop setup` lets Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Windsurf and GitHub Copilot use your machines.
 - `hop open box:3000` shows a web app of a machine in your browser, or gives you any other port.
+- `hop config notify` tells you on your phone, in Slack or in Discord when a job or an agent is over.
 - `hop update` gets the newest hop, here or on a machine.
 - `hop approve --deny` refuses a command, and the agent hears it.
 - `hop log` has `-n`, `-f` and `--json`. `hop audit` is another name for it.

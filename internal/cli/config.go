@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/TheAlphaOnes/hop/internal/machine"
+	"github.com/TheAlphaOnes/hop/internal/notify"
 )
 
 // followAutostart makes a changed setting count at once.
@@ -54,6 +55,12 @@ func configCommand() *cobra.Command {
 					if err := followAutostart(); err != nil {
 						return err
 					}
+				}
+				if args[0] == "notify" && !reset && args[1] != "" {
+					if err := notify.Send(args[1], "hop can reach you here"); err != nil {
+						return fmt.Errorf("saved, but a first notice did not arrive: %w", err)
+					}
+					fmt.Fprintln(os.Stderr, "Sent a first notice. See that it arrived.")
 				}
 				if args[0] == "listen" {
 					fmt.Fprintln(os.Stderr, "It counts from the next `hop serve`. Computers that are paired already need the new port too: `hop address`.")

@@ -38,6 +38,10 @@ type Spec struct {
 	Hosts     []string // what it can reach without Network
 	Logins    []string
 
+	Machine     string        // its name, for a notice
+	Notify      string        // where to tell that it is over; empty for nowhere
+	NotifyAfter time.Duration // only if it ran for longer
+
 	Proxy *proxy `json:"-"` // only in the keeper
 }
 

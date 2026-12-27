@@ -111,6 +111,7 @@ hop run box "npm test"              # wait for it
 hop run pi,mac "npm test"           # on several machines, or on "all"
 hop start box "make release"        # in the background; prints a job id
 hop logs -f box <job>               # watch it from anywhere
+hop config notify https://ntfy.sh/… # on the machine: tells your phone when a job is over
 ```
 
 **Hand over whole tasks** to Claude Code or Codex on the machine, each on a git branch of its own

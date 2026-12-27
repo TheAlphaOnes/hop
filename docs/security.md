@@ -125,6 +125,8 @@ Please read this before you give an agent rights.
   installer from GitHub there. To read it first, install hop there yourself; then nothing is downloaded.
 - **`hop open` brings a port to your computer.** Every program and every user on your computer can reach it
   as long as it runs. On the machine, only full rights or the whole network allow it.
+- **A notice goes through a service of others,** if you set `hop config notify`. It has the name of the machine, the id of
+  the job and how it ended, and never the command or the task.
 - **Tailscale SSH skips `authorized_keys`.** hop doesn't work with it, and warns.
 - **The log is on the machine.** Who gets out of the sandbox can change it.
 

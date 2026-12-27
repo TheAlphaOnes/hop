@@ -4,12 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/TheAlphaOnes/hop/internal/keys"
+	"github.com/TheAlphaOnes/hop/internal/notify"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
@@ -48,6 +51,13 @@ var SettingList = []setting{
 	}},
 	{"ssh-port", "22", "port of the SSH server of this machine", Between(1, 65535)},
 	{"code-minutes", "10", "how long a pairing code works", Between(1, 60)},
+	{"notify", "", "where to tell you that a job is over or a command waits: an address of ntfy, or a webhook of Slack or Discord", func(v string) error {
+		if v == "" {
+			return nil
+		}
+		return notify.Check(v)
+	}},
+	{"notify-after", "60", "only tell about jobs that ran for this many seconds", Between(0, 86400)},
 	{"approval-minutes", "10", "how long an agent's question for host rights waits, and your yes counts", Between(1, 60)},
 }
 
@@ -119,6 +129,19 @@ func (all settings) number(name string) int {
 
 func (all settings) minutes(name string) time.Duration {
 	return time.Duration(all.number(name)) * time.Minute
+}
+
+// OwnName is how this machine calls itself.
+func (all settings) OwnName() string {
+	if name := all.Get("name"); name != "" {
+		return name
+	}
+	name, _ := os.Hostname()
+	name, _, _ = strings.Cut(name, ".")
+	if runtime.GOOS == "android" && name == "localhost" { // they all say that
+		return "phone"
+	}
+	return name
 }
 
 func ChangeSetting(name, value string) error {

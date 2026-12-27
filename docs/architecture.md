@@ -91,10 +91,11 @@ user, so it gets a helper of its own, later.
       machine/            the controlled side: pairing, rights, approvals, the gate
       session/            the keeper, and what stays of a session on disk
       sandbox/            bubblewrap, Seatbelt, the built-in one for Linux, and the proxy
-      agents/             how to start Claude Code and Codex, and their keys
+      agents/             how to start Claude Code and Codex, their keys, and what hop setup changes
       direct/             the connection without SSH
       procs/              finding and ending processes, for each system
       audit/              the log
+      notify/             tells the owner that a job is over
       keys/               keys and pairing codes
       proto/              what both sides say to each other
       store/              files in ~/.hop

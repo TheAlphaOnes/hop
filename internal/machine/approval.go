@@ -2,9 +2,12 @@ package machine
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
+	"github.com/TheAlphaOnes/hop/internal/audit"
+	"github.com/TheAlphaOnes/hop/internal/notify"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
@@ -33,6 +36,7 @@ func needApproval(want Approval) error {
 		return err
 	}
 	var wait error
+	asked := "" // only the first time
 	err = updateState(func(s *State) error {
 		pending := 0
 		for id, a := range s.Approvals {
@@ -62,11 +66,18 @@ func needApproval(want Approval) error {
 		id := proto.RandomID()
 		want.Expires = time.Now().Add(set.minutes("approval-minutes"))
 		s.Approvals[id] = want
+		asked = id
 		wait = approvalError(id)
 		return nil
 	})
 	if err != nil {
 		return err
+	}
+	if to := set.Get("notify"); asked != "" && to != "" {
+		// The agent waits for this, but a person takes longer anyway.
+		if err := notify.Send(to, fmt.Sprintf("%s: a command waits for your yes: hop approve %s", set.OwnName(), asked)); err != nil {
+			audit.Note(want.Peer, "notify", asked, "failed: "+err.Error())
+		}
 	}
 	return wait
 }
@@ -99,7 +110,7 @@ func Deny(id string) error {
 }
 
 func approvalError(id string) error {
-	p := proto.NewProblem(proto.ApprovalRequired, "needs approval: the owner must run `hop approve %s` on that machine within 10 minutes; then send the same command again", id)
+	p := proto.NewProblem(proto.ApprovalRequired, "needs approval: the owner must run `hop approve %s` on that machine in the next minutes; then send the same command again", id)
 	p.Approval = id
 	return p
 }

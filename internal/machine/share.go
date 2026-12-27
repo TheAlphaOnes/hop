@@ -41,17 +41,10 @@ func (o *ShareOptions) Fill(directSaid bool) error {
 		o.Direct = set.Get("connect") == keys.Direct
 	}
 	if o.Name == "" {
-		o.Name = set.Get("name")
+		o.Name = set.OwnName()
 	}
 	if o.Address == "" {
 		o.Address = set.Get("address")
-	}
-	if o.Name == "" {
-		o.Name, _ = os.Hostname()
-		o.Name, _, _ = strings.Cut(o.Name, ".")
-		if runtime.GOOS == "android" && o.Name == "localhost" { // they all say that
-			o.Name = "phone"
-		}
 	}
 	o.Life = set.minutes("code-minutes")
 	if !o.Direct {

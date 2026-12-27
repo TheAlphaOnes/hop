@@ -25,13 +25,13 @@ what a remote agent needs comes first.
 - `hop status`, which finds what is wrong, and `hop setup` for seven agents
 - `hop open box:3000`: a port of the machine in your browser
 - Requests over SSH share one connection
+- A notice when a job is over, with ntfy, Slack or Discord
 
 ## Next
 
 1. **One connection for all, also when direct.** With SSH, requests share one already. Direct ones still make
    a new one each.
-2. **Tell when it is done.** A command of yours that runs when a job ends, for a
-   notice on your phone or in your harness.
+2. **A container image and packages** (Homebrew, winget, apt), so that installing is what people know.
 3. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
    not be able to press the button.
 4. **A way back.** A remote agent uses tools of the harness on your computer,

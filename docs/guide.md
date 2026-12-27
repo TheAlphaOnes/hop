@@ -81,6 +81,17 @@ hop agent --continue <job> box claude "now the README"    # the same conversatio
 hop jobs --json                                           # state and branch of each
 ```
 
+To hear when something is over, set this on the machine, with a topic of [ntfy](https://ntfy.sh) for your phone, or a webhook of
+Slack or Discord:
+
+```sh
+hop config notify https://ntfy.sh/<a long secret name>
+hop config notify-after 300              # only for what took five minutes or more; 60 seconds by default
+```
+
+You get the name of the machine, how it ended and the id of the job, but not what ran, because a command can have a secret in
+it. In the mode `host`, you also hear when a command waits for your yes.
+
 `--branch` gives an agent a branch and a working copy of its own, so several can work on one repository. What it did not commit,
 hop commits at the end. `--budget 2` stops Claude at two dollars.
 
