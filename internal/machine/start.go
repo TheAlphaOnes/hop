@@ -33,7 +33,7 @@ func (c *visit) start(req proto.Request) error {
 			return err
 		}
 		if _, known := s.Peers[c.peer]; !known {
-			return proto.NewProblem(proto.NoAccess, "this computer no longer has access")
+			return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
 		}
 		c.state, c.grant = s, s.GrantOf(c.peer)
 	}
@@ -146,7 +146,7 @@ func (c *visit) startOnce(req proto.Request) error {
 	fresh := false
 	err = updateState(func(s *State) error {
 		if _, ok := s.Peers[c.peer]; !ok {
-			return proto.NewProblem(proto.NoAccess, "this computer no longer has access")
+			return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
 		}
 		if !reflect.DeepEqual(s.GrantOf(c.peer), c.grant) {
 			return errRights

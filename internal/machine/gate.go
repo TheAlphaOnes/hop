@@ -64,7 +64,7 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 	}
 	peer, known := s.Peers[peerID]
 	if !known {
-		return proto.NewProblem(proto.NoAccess, "this computer no longer has access")
+		return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
 	}
 	c := &visit{state: s, peer: peerID, grant: s.GrantOf(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
 	handler, known := map[string]func(proto.Request) error{

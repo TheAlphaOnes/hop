@@ -149,7 +149,7 @@ func TestMachineRestart(t *testing.T) {
 		}
 	}
 	id, from := s.ID, int64(0)
-	for range 40 {
+	for stdout.Len() < 1000 { // in the middle, however many pieces it came in
 		o, err := s.Next(t.Context())
 		if err != nil {
 			t.Fatal(err)

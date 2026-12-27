@@ -8,6 +8,9 @@ temporary folder. They change no settings of your computer. Set
 `HOP_TEST_SANDBOX=1` to make a missing sandbox a failure and not a skip, and
 `HOP_TEST_VIA=direct` to run them all without SSH.
 
+On a Mac, also run them with `TMPDIR=/tmp`. With the usual long path, hop can't share SSH connections, so
+the tests would not see that part.
+
 SDKs, each in its folder, with a machine to talk to:
 
     cd sdk/go && ../testing/machine.sh go test -race ./...
