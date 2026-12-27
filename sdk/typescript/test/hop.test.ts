@@ -31,6 +31,7 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     const info = await box.info()
     assert.equal(info.mode, "sandbox")
     assert.equal(info.folder, HOP_FOLDER)
+    assert.ok(info.cores! > 0 && info.busy! >= 0 && info.can!.includes("watch"))
   })
 
   test("run", async () => {

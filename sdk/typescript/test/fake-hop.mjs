@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Behaves like a hop that is broken in some way. The way is the --home.
+import { appendFileSync, readFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { setTimeout as sleep } from "node:timers/promises"
 
-const how = process.argv[3]
+const [how, file] = process.argv[3].split(":")
 const say = text => new Promise(done => process.stdout.write(text, done))
 const line = value => say(JSON.stringify(value) + "\n")
 const out = (text, pos) => ({ out: Buffer.from(text).toString("base64"), pos })
@@ -34,6 +35,14 @@ switch (how) {
     await say('{"out":"aGF')
     await new Promise(done => process.stderr.write("x".repeat(9000) + " panic: ü broke\n", done))
     process.exit(2)
+  case "overtaken": // the first stop comes before the machine knows the session
+    if (request.op !== "stop") {
+      await sleep(60_000)
+      break
+    }
+    appendFileSync(file, request.session + "\n")
+    await line(readFileSync(file, "utf8").split("\n").length > 2 ? { ok: {} } : { error: { code: "not_found", message: "no session" } })
+    break
   case "silent-exit":
     break
   case "cut": {

@@ -1,6 +1,9 @@
 // What a broken or strange hop does to the SDK, with test/fake-hop.mjs.
 import assert from "node:assert/strict"
 import { execFile, spawnSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { after, test } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
@@ -22,6 +25,16 @@ const text = async (stream: AsyncIterable<Uint8Array>) => {
 }
 
 after(() => assert.equal(spawnSync("pgrep", ["-P", String(process.pid)]).stdout.toString(), "", "processes are left"))
+
+test("the stop of an aborted start overtakes it", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "hop-ts"))
+  t.after(() => rmSync(dir, { recursive: true }))
+  await assert.rejects(box(`overtaken:${dir}/stops`).start("true", { signal: AbortSignal.timeout(300) }), { name: "TimeoutError" })
+  const [first, second, ...more] = readFileSync(`${dir}/stops`, "utf8").trim().split("\n")
+  assert.match(first!, /^[0-9a-f]{32}$/)
+  assert.equal(second, first)
+  assert.deepEqual(more, [])
+})
 
 test("hop is missing", async () => {
   await assert.rejects(new Hop({ program: "/no/such/hop" }).version(), failed("hop_failed", /can't start \/no\/such\/hop.*#install/))

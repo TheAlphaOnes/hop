@@ -27,6 +27,7 @@ changed is here. Computers with different versions of hop work together, see
 
 ### Fixed
 
+- SDKs for TypeScript and Go: a start that was given up at a bad moment could leave its command running.
 - `hop jobs` no longer shows steps of hop itself for a moment, such as sending your files.
 
 ## 0.5.0
