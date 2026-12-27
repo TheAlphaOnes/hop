@@ -21,7 +21,7 @@ The client sends one line and keeps its side open.
 | `info` | System, rights, limits, load | |
 | `list`, `read`, `write` | Files in the shared folder, up to 4 MiB | `path`, `data` |
 | `start` | Starts a session and attaches to it | see below |
-| `attach` | Goes on with a session | `session`, `from`, `watch` |
+| `attach` | Goes on with a session | `session`, `from`, `watch`, or `tail` in place of `from`: only about the last so many bytes |
 | `sessions` | The sessions of this client, newest first | |
 | `logs` | The output so far. Takes the session from nobody | `session`, `from`, `max` |
 | `stop` | Ends a session, and answers when it is over | `session` |
@@ -41,6 +41,8 @@ Fields of `start`:
 | `input` | The client will send input. Without it, the input is empty |
 | `keep` | Seconds that it lives on without a connection. 0: it ends with the connection |
 | `timeout` | Seconds until it is stopped. 0: never. The owner can set a limit that is shorter |
+| `aside` | A step of a client itself, such as sending files. The session is forgotten once a client saw its end; the log keeps it |
+| `terminal` | `{"cols":120,"rows":40,"name":"xterm-256color"}`: a terminal in place of pipes, with `input`. 1 to 1000 columns and rows, the name is `TERM` there. Without `command`, the machine starts its shell: the login shell with full rights or `host`, else one of the sandbox |
 | `id` | 16 to 64 hex digits, random, chosen by the client. The same `start` twice, because the answer was lost, starts one process. The same `id` for something else is an error |
 
 Fields of `agent`. The machine knows how to start it, and uses the sandbox, except with full rights:
@@ -70,6 +72,9 @@ A client sees only its own sessions. For it, those of others are `not_found`.
     {"took":128}                                 input taken, in bytes since the start
     {"end":{"reason":"exit","code":0},"pos":16}  last
 
+A session with a terminal has `"terminal":true` in the first answer, all its output is in `out`, and `eof` does not
+close it. A gate that is too old leaves `terminal` out: the client then stops the session, and says to update.
+
 A position is only for sending back: `from` must be 0 or a `pos` that came
 before. It is not a count of bytes.
 
@@ -93,7 +98,7 @@ All others: `logs` first sends output as above. Then one last line.
 | `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
-| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
+| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
 | `logs` | `session` as above, and `pos` for the next `from` |
 | `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
@@ -117,6 +122,7 @@ Codes are for programs and never change their meaning. Messages are for people.
 | `limit` | Too many sessions, or too large | later |
 | `unavailable` | Such as no sandbox on this machine | no |
 | `internal` | A bug or a broken machine | perhaps |
+| `taken_over` | Another client attached to this session | no, or the two push each other out |
 | `unreachable` | Only from the client: no connection | later |
 | `wrong_host_key` | Only from the client: another machine answers | no |
 
@@ -124,7 +130,8 @@ Codes are for programs and never change their meaning. Messages are for people.
 
     {"in":"eyJ0eXBlIjoi...","at":128}   input, and where it begins
     {"eof":true,"at":512}               no more input
-    {"signal":"interrupt"}              or "terminate"
+    {"signal":"interrupt"}              or "terminate"; in a terminal, to the program in front
+    {"size":{"cols":100,"rows":30}}     the terminal has a new size; needs no `at`
     {}                                  every 15 seconds, to show life
 
 After 60 seconds without a line, the machine takes the connection for dead.
@@ -133,7 +140,7 @@ The client sends at most 1 MiB beyond the last `took`. A program that does not
 read holds `took` back, so it can't fill the memory of the machine.
 
 One client is attached at a time. A new one takes over, because the old one is
-most often a dead connection that nobody noticed yet. With `watch`, a client
+most often a dead connection that nobody noticed yet. If it is not, it gets `taken_over`. With `watch`, a client
 only looks, takes over nothing, and what it sends is ignored.
 
 ## After a lost connection
@@ -173,6 +180,9 @@ The differences:
 - `{"link":"lost"}` and `{"link":"back"}` tell about the connection. Between
   them nothing is lost, only late.
 - The first answer has `session`, but no `took` and no `keep`.
+- A terminal tab: send `start` with `terminal`, show the bytes of `out` as they are, send keys as `in` (ctrl+c is the
+  byte 3) and `size` when the tab changes. The first answer has `terminal`. With `attach`, send `terminal` too, so that
+  hop says when the session has none, and the size is told at once.
 - Closing the input of `hop api` means: this program leaves. hop delivers the
   input that it has already, for at most a second, and ends. The session goes on
   for its `keep`. So a program keeps the pipe open, also after `eof`.

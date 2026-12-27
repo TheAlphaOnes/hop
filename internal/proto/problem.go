@@ -23,6 +23,7 @@ const (
 	OverLimit        = "limit"
 	Unavailable      = "unavailable"
 	InternalError    = "internal"
+	TakenOver        = "taken_over"
 	// These two come from the client, never from a machine.
 	Unreachable = "unreachable"
 	WrongHost   = "wrong_host_key"

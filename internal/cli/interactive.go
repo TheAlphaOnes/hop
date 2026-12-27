@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path"
 	"strconv"
@@ -124,6 +125,21 @@ func tell(err error) {
 		fmt.Fprintf(os.Stderr, "(%v)\n", code)
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "hop:", proto.Printable(err.Error()))
+	}
+}
+
+// ownTerminal runs `hop terminal` as a program of its own, because it waits for
+// keys until its end, and would take those of this menu.
+func ownTerminal(name, dir string) {
+	exe, err := os.Executable()
+	if err == nil {
+		c := exec.Command(exe, "--home", store.Home, "terminal", "--dir", dir, name)
+		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+		err = c.Run()
+	}
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) { // it says itself what was wrong
+		tell(err)
 	}
 }
 
@@ -287,6 +303,7 @@ func connect(ctx context.Context, l *lines, text string) error {
 }
 
 const shellHelp = `Type a command, and it runs there. cd works; programs that need a terminal, such as vim, don't.
+For those, there is :terminal, or hop terminal <machine>.
 
   :start <command>          run it in the background
   :agent claude <task>      hand a task to an agent, or to codex
@@ -294,6 +311,7 @@ const shellHelp = `Type a command, and it runs there. cd works; programs that ne
   :logs <job>               watch a job
   :stop <job>
   :info                     how the machine is doing
+  :terminal                 a full terminal in this folder, until you leave it
   :back                     or ctrl+d
 `
 
@@ -363,6 +381,8 @@ func workOn(ctx context.Context, l *lines, name string) error {
 			return nil
 		case ":help":
 			fmt.Print(shellHelp)
+		case ":terminal":
+			ownTerminal(name, dir)
 		case ":jobs", ":info":
 			hop(word[1:], name)
 		case ":logs":

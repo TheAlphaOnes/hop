@@ -92,6 +92,9 @@ func api(ctx context.Context, in *bufio.Reader, out *proto.Lines) error {
 			if f.Signal != "" {
 				r.Signal(f.Signal)
 			}
+			if f.Size != nil {
+				r.Resize(*f.Size)
+			}
 			if len(f.In) > 0 {
 				if _, err := r.Write(f.In); err != nil {
 					io.Copy(io.Discard, in)

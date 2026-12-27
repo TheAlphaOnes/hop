@@ -22,6 +22,7 @@ type Approval struct {
 	Command  []string  `json:"command"`
 	Dir      string    `json:"dir"`
 	Input    bool      `json:"input,omitempty"`
+	Terminal bool      `json:"terminal,omitempty"`
 	Approved bool      `json:"approved"`
 	Denied   bool      `json:"denied,omitempty"`
 	Expires  time.Time `json:"expires"`

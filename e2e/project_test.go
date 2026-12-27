@@ -132,6 +132,9 @@ func TestHere(t *testing.T) {
 	if said != "hop: took my app along, with 6 changed files that are not committed\n" {
 		t.Fatalf("%q", said)
 	}
+	if jobs := r.ok(r.agent, "jobs", "--json"); strings.Count(jobs, `"id"`) != 1 { // not the steps of hop
+		t.Fatal(jobs)
+	}
 	if after := r.state(top); after != before {
 		t.Fatalf("the repository here changed:\n%q\n%q", before, after)
 	}

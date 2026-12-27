@@ -5,6 +5,7 @@ What the [README](../README.md) leaves out. `hop <command> --help` has all flags
 - [Connecting](#connecting)
 - [Access](#access)
 - [Agents on the machine](#agents-on-the-machine)
+- [A real terminal](#a-real-terminal)
 - [For harnesses and scripts](#for-harnesses-and-scripts)
 - [Git](#git)
 - [Web apps and other ports](#web-apps-and-other-ports)
@@ -136,6 +137,19 @@ unless the sandbox has the whole network.
 
 `hop ports` needs the same rights. It shows TCP only. On a Mac it shows the programs of your user only, and on Linux
 the program of another user has no name. Android does not let apps see this.
+
+## A real terminal
+
+```sh
+hop terminal box                  # your login shell there: vim, top, sudo, tab, colors and ctrl+c work
+hop terminal box -- claude        # one program in place of the shell
+hop terminal --attach <job> box   # back to one, after the window was closed
+hop exec --tty box -- vim x       # the same for scripts
+```
+
+Leave as usual, such as with `exit`. To leave and keep it running, press enter, then `~.`, as in ssh; `~~` types one
+`~`. It then lives on for a week without you. In a sandbox the shell is bash or sh of the system, and the built-in
+sandbox of Linux has no terminals: install bubblewrap for them.
 
 ## For harnesses and scripts
 

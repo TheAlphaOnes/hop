@@ -22,14 +22,20 @@ var canLockUserns = sync.OnceValue(func() bool {
 func bubblewrap(s Spec, env map[string]string) (*exec.Cmd, error) {
 	options := bwrapOptions(s, env, canLockUserns())
 	command := s.Command
-	if s.Proxy != nil {
+	if s.Proxy != nil || s.Terminal != nil {
 		exe, err := os.Executable()
 		if err != nil {
 			return nil, err
 		}
-		door := []string{"--ro-bind", exe, insideHop, "--ro-bind", filepath.Join(store.SessionPath(s.ID), "proxy"), insideDoor}
+		door := []string{"--ro-bind", exe, insideHop}
+		if s.Proxy != nil {
+			door = append(door, "--ro-bind", filepath.Join(store.SessionPath(s.ID), "proxy"), insideDoor)
+			command = append([]string{insideHop, "inside"}, command...)
+		}
+		if s.Terminal != nil {
+			command = append([]string{insideHop, "inside", "--tty"}, command...)
+		}
 		options = append(door, options...)
-		command = append([]string{insideHop, "inside"}, command...)
 	}
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -49,7 +55,12 @@ var systemPaths = []string{"/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", 
 	"/etc/passwd", "/etc/group", "/etc/nsswitch.conf", "/etc/hosts", "/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/crypto-policies"}
 
 func bwrapOptions(s Spec, env map[string]string, lockUserns bool) []string {
-	a := []string{"--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--hostname", "sandbox"}
+	a := []string{"--unshare-all", "--die-with-parent", "--clearenv", "--hostname", "sandbox"}
+	// A new session would take the terminal away from the command. See
+	// docs/security.md for why it can keep it.
+	if s.Terminal == nil {
+		a = append(a, "--new-session")
+	}
 	if lockUserns {
 		a = append(a, "--unshare-user", "--disable-userns")
 	}

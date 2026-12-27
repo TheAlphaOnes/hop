@@ -97,6 +97,11 @@ func follow(t client.Target, req proto.Request, o runOptions, stdin io.Reader) e
 	if err != nil {
 		return err
 	}
+	return ended(end)
+}
+
+// ended gives hop the exit code of what ran there.
+func ended(end proto.End) error {
 	switch end.Reason {
 	case proto.EndExit, proto.EndSignal:
 		if end.Code != 0 {
@@ -218,6 +223,7 @@ func jobCommands() []*cobra.Command {
 
 	// Each command has options of its own, because they have other defaults.
 	var ro, eo, so, lo runOptions
+	var tty bool
 	run := flags(&ro, &cobra.Command{Use: "run <machine>[,<machine>...]|all <command>", Short: "Run a shell command and wait for it",
 		Example: "  hop run box \"npm test\"\n  hop run --dir myapp box \"make\"\n  hop run pi,mac \"uname -a\"     on several at once, or on \"all\"\n  hop run --here box \"npm test\"  on the files here, also those not committed", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -243,7 +249,7 @@ func jobCommands() []*cobra.Command {
 		}})
 
 	execute := flags(&eo, &cobra.Command{Use: "exec <machine> -- <program> [arguments]", Short: "Run a program as if it were here, also through a lost connection",
-		Example: "  hop exec box -- python3 -i\n  hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose\n  hop exec --here box -- python3 check.py", Args: cobra.MinimumNArgs(2),
+		Example: "  hop exec box -- python3 -i\n  hop exec --tty box -- vim notes.txt\n  hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose\n  hop exec --here box -- python3 check.py", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t, err := client.FindMachine(args[0])
 			if err != nil {
@@ -261,6 +267,13 @@ func jobCommands() []*cobra.Command {
 			if err := takeAlong(cmd.Context(), eo.here, t, &req); err != nil {
 				return err
 			}
+			if tty {
+				req.Terminal = terminalHere()
+				if inTerminal() {
+					return interact(t, req)
+				}
+				eo.raw = true // programs in a terminal control it
+			}
 			return follow(t, req, eo, os.Stdin)
 		}})
 	run.Flags().DurationVar(&ro.keep, "keep", client.KeepLost, "how long it lives on when the connection is lost")
@@ -268,6 +281,7 @@ func jobCommands() []*cobra.Command {
 	for _, c := range []*cobra.Command{run, execute} {
 		c.Flags().Lookup("keep").DefValue = "a week"
 	}
+	execute.Flags().BoolVar(&tty, "tty", false, "give the program a terminal, as `hop terminal` does")
 	execute.Flags().BoolVar(&eo.verbose, "verbose", false, "tell when the connection is lost")
 
 	start := flags(&so, &cobra.Command{Use: "start <machine> <command>", Short: "Start a job that goes on by itself",

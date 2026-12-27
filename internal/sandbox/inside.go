@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"syscall"
 )
@@ -21,6 +22,9 @@ func RunInside(args []string) error {
 	}
 	if len(args) > 2 && args[0] == "--init" {
 		return runInit(args[1], args[2:])
+	}
+	if len(args) > 1 && args[0] == "--tty" {
+		return inForeground(args[1:])
 	}
 	if len(args) == 0 {
 		return errors.New("there is no command")
@@ -46,6 +50,44 @@ func RunInside(args []string) error {
 		return err
 	}
 	return syscall.Exec(program, args, putProxy(os.Environ(), l.Addr().String()))
+}
+
+// inForeground runs the command as the program in front of the terminal. Without
+// this, it would be in one group with bubblewrap, and ctrl+c would end that.
+func inForeground(args []string) error {
+	// A signal for the command can arrive here, so it goes on to its group. Not
+	// signal.Ignore: the command would ignore them too.
+	signals := make(chan os.Signal, 4)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	program, err := findProgram(args[0])
+	if err != nil {
+		return err
+	}
+	p, err := os.StartProcess(program, args, &os.ProcAttr{Files: []*os.File{os.Stdin, os.Stdout, os.Stderr},
+		Sys: &syscall.SysProcAttr{Foreground: true, Ctty: 0}})
+	if err != nil {
+		return err
+	}
+	go func() {
+		for s := range signals {
+			syscall.Kill(-p.Pid, s.(syscall.Signal))
+		}
+	}()
+	for {
+		var st syscall.WaitStatus
+		_, err := syscall.Wait4(p.Pid, &st, syscall.WUNTRACED, nil)
+		switch {
+		case err == syscall.EINTR:
+		case err != nil:
+			return err
+		case st.Stopped(): // no shell is here that could let it go on
+			syscall.Kill(-p.Pid, syscall.SIGCONT)
+		case st.Signaled():
+			os.Exit(128 + int(st.Signal()))
+		default:
+			os.Exit(st.ExitStatus())
+		}
+	}
 }
 
 // forward brings each connection to the proxy, which listens at a socket.

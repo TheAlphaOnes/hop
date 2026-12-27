@@ -68,6 +68,8 @@ words! {
         Unavailable = "unavailable",
         /// A bug, or a broken machine.
         Internal = "internal",
+        /// Another client attached to the session.
+        TakenOver = "taken_over",
         /// No connection.
         Unreachable = "unreachable",
         /// Another machine answers. Somebody may be in between.

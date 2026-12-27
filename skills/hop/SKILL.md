@@ -46,6 +46,8 @@ hop run pi,mac "uname -a"                              # several; or "all"
 - Each command starts in the shared folder. A `cd` does not last until the next one; use `--dir`.
 - The exit code, stdout and stderr are those of the command.
 - There is no input and no terminal. Use flags such as `-y`, and no `vim`, `top` or `sudo` with a password.
+  A program that must have a terminal runs with `hop exec --tty box -- <program>`. `hop terminal box` is for the
+  user, so give them that line when something needs their hands, such as a password.
 
 ## Anything longer than about a minute: a job
 

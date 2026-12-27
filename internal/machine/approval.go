@@ -22,11 +22,11 @@ func (c *visit) mayUseHost(req proto.Request, dir string) error {
 	if len(proto.QuoteCommand(req.Command)) > maxHostCommand {
 		return proto.NewProblem(proto.BadRequest, "the command is too long to be approved by a person")
 	}
-	return needApproval(Approval{Peer: c.peer, Command: req.Command, Dir: dir, Input: req.Input})
+	return needApproval(Approval{Peer: c.peer, Command: req.Command, Dir: dir, Input: req.Input, Terminal: req.Terminal != nil})
 }
 
 func (a Approval) same(b Approval) bool {
-	return a.Peer == b.Peer && slices.Equal(a.Command, b.Command) && a.Dir == b.Dir && a.Input == b.Input
+	return a.Peer == b.Peer && slices.Equal(a.Command, b.Command) && a.Dir == b.Dir && a.Input == b.Input && a.Terminal == b.Terminal
 }
 
 // needApproval returns nil once for a command that the owner approved.

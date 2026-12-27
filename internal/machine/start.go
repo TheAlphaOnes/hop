@@ -21,6 +21,28 @@ func seconds(n int) time.Duration { return time.Duration(min(n, math.MaxInt32)) 
 
 var errRights = errors.New("the rights changed")
 
+// useTerminal checks what the client says about its terminal. Without a command,
+// the machine chooses the shell.
+func useTerminal(req *proto.Request, full bool) error {
+	switch t := req.Terminal; {
+	case !t.Valid():
+		return proto.NewProblem(proto.BadRequest, "a terminal has 1 to 1000 columns and rows")
+	case !proto.TermRe.MatchString(t.Name):
+		return proto.NewProblem(proto.BadRequest, "bad name of a terminal %q", t.Name)
+	case req.Agent != nil:
+		return proto.NewProblem(proto.BadRequest, "an agent has no terminal")
+	}
+	req.Input = true
+	switch {
+	case len(req.Command) > 0:
+	case full || req.Host:
+		req.Command = sandbox.LoginShell()
+	default:
+		req.Command = sandbox.Shell()
+	}
+	return nil
+}
+
 // start begins again when the owner changes the rights in the middle, so that
 // what runs always has the rights of the moment in which it began.
 func (c *visit) start(req proto.Request) error {
@@ -56,6 +78,11 @@ func (c *visit) startOnce(req proto.Request) error {
 		return err
 	}
 	rec := proto.Record{ID: req.ID, Peer: c.peer}
+	if req.Terminal != nil {
+		if err := useTerminal(&req, full); err != nil {
+			return err
+		}
+	}
 	if req.Agent != nil {
 		if err := c.useAgent(&req, &rec, folder); err != nil {
 			return err
@@ -112,17 +139,18 @@ func (c *visit) startOnce(req proto.Request) error {
 	}
 	spec := sandbox.Spec{ID: req.ID, Peer: c.peer, Who: c.who, Command: req.Command, Folder: folder, Dir: dir, Env: req.Env,
 		Host: req.Host, Full: full, Input: req.Input, Network: c.grant.Network, Keep: keep,
-		Timeout: timeout, MaxOutput: c.grant.Limits.MaxOutput(), Hosts: c.grant.Hosts, Logins: req.Logins}
+		Aside: req.Aside, Terminal: req.Terminal, Timeout: timeout, MaxOutput: c.grant.Limits.MaxOutput(), Hosts: c.grant.Hosts, Logins: req.Logins}
 	for _, p := range c.grant.Read {
 		if r, err := store.RealPath(p); err == nil && checkShared(r, false) == nil {
 			spec.Read = append(spec.Read, r)
 		}
 	}
 	rec.Command, rec.Dir, rec.Host, rec.State, rec.Started = req.Command, dir, req.Host, proto.StateStarting, time.Now().UTC()
+	rec.Terminal = req.Terminal != nil
 
 	// The same start can come twice, when the first answer was lost.
 	if old, err := session.Load(req.ID); err == nil && old.Peer == c.peer {
-		if !slices.Equal(old.Command, rec.Command) || old.Dir != rec.Dir || old.Host != rec.Host {
+		if !slices.Equal(old.Command, rec.Command) || old.Dir != rec.Dir || old.Host != rec.Host || old.Terminal != rec.Terminal {
 			return proto.NewProblem(proto.BadRequest, "this id belongs to another command")
 		}
 		return session.Attach(req.ID, 0, false, c.in, c.out.W)
@@ -136,6 +164,9 @@ func (c *visit) startOnce(req proto.Request) error {
 	default:
 		if err := sandbox.Prove(); err != nil {
 			return proto.NewProblem(proto.Unavailable, "%v. Its owner can also run `hop mode full` there, to let agents work without a sandbox", err)
+		}
+		if req.Terminal != nil && sandbox.Kind() == sandbox.Builtin {
+			return proto.NewProblem(proto.Unavailable, "the built-in sandbox of this machine has no terminals; its owner can install bubblewrap there")
 		}
 	}
 	set, err := LoadSettings()
