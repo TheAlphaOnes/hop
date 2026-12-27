@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 // Package machine is the controlled side: who may come in, what they may do, and
 // the gate that checks each request. Nothing that a client says is trusted.
 package machine

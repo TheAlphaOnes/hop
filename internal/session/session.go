@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 // Package session keeps a command running without a connection, one keeper for
 // each, with its output on disk.
 package session
