@@ -1,5 +1,5 @@
 {
-  "name": "@thealphaones/hop",
+  "name": "hop-machines",
   "version": "0.1.0",
   "description": "Run commands on your other computers through hop",
   "license": "Apache-2.0",
@@ -10,9 +10,6 @@
     "directory": "sdk/typescript"
   },
   "keywords": ["remote", "ssh", "agent", "coding-agent", "sandbox", "process"],
-  "publishConfig": {
-    "access": "public"
-  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

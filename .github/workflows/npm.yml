@@ -1,7 +1,7 @@
 name: npm
 
 # npm trusts this workflow itself, so there is no token to steal. The owner of
-# @thealphaones/hop has to allow it on npmjs.com (Trusted Publisher: this repository,
+# hop-machines has to allow it on npmjs.com (Trusted Publisher: this repository,
 # npm.yml), and then set the variable NPM of this repository to "yes".
 on:
   release:

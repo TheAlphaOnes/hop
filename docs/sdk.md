@@ -30,7 +30,7 @@ straight from this repository, and so does the Go module.
 
 | Language | Package | Requirements | Use from this checkout |
 |---|---|---|---|
-| TypeScript | npm `@thealphaones/hop` | Node 22 or newer, ESM, no runtime dependencies | `cd sdk/typescript && pnpm install && pnpm build`, then `pnpm add <path-to-sdk/typescript>` in your project |
+| TypeScript | npm `hop-machines` | Node 22 or newer, ESM, no runtime dependencies | `cd sdk/typescript && pnpm install && pnpm build`, then `pnpm add <path-to-sdk/typescript>` in your project |
 | Go | module `github.com/TheAlphaOnes/hop/sdk/go` | Go 1.24, no dependencies | `go get github.com/TheAlphaOnes/hop/sdk/go@master` |
 | Rust | crate `hop-client` | Rust 1.88, edition 2024, `serde` and `serde_json` only | `cargo add hop-client --git https://github.com/TheAlphaOnes/hop` |
 
