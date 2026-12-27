@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -57,11 +58,23 @@ func updateCommand() *cobra.Command {
 		}}
 }
 
-func updateHere(cmd *cobra.Command) error {
-	if runtime.GOOS == "windows" { // a program that runs can't be replaced there
-		return errors.New("take the new hop.exe from https://github.com/TheAlphaOnes/hop/releases/latest, and put it in the place of this one")
+// updateOnWindows says how to update the hop.exe at this path.
+func updateOnWindows(exe string) string {
+	path := strings.ToLower(filepath.ToSlash(exe))
+	switch {
+	case strings.Contains(path, "/scoop/"):
+		return "Scoop installed this hop; run `scoop update hop`"
+	case strings.Contains(path, "/winget/"):
+		return "winget installed this hop; run `winget upgrade TheAlphaOnes.hop`"
 	}
+	return "take the new hop.exe from https://github.com/TheAlphaOnes/hop/releases/latest, and put it in the place of this one"
+}
+
+func updateHere(cmd *cobra.Command) error {
 	exe, err := os.Executable()
+	if runtime.GOOS == "windows" { // a program that runs can't be replaced there
+		return errors.New(updateOnWindows(exe))
+	}
 	if store.Brewed(exe) {
 		return errors.New("Homebrew installed this hop; run `brew upgrade hop`")
 	}
