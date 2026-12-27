@@ -1,0 +1,32 @@
+name: Packages
+
+# Homebrew and Scoop read their files from this repository, so a release has to change them.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the commit with the new checksums
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+      - run: |
+          gh release download "$TAG" --dir "$RUNNER_TEMP" --pattern SHA256SUMS
+          scripts/packages.sh "$TAG" "$RUNNER_TEMP/SHA256SUMS"
+          git add Formula bucket
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Homebrew and Scoop get $TAG"
+          git pull --rebase
+          git push

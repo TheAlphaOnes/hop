@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/TheAlphaOnes/hop/internal/agents"
+	"github.com/TheAlphaOnes/hop/internal/store"
 	"github.com/TheAlphaOnes/hop/skills"
 )
 
@@ -46,7 +47,7 @@ func setUp(ctx context.Context, id string) error {
 		return err
 	}
 	if !c.HasTools(ctx) {
-		if err := c.AddTools(ctx, exe); err != nil {
+		if err := c.AddTools(ctx, store.Lasting(exe)); err != nil {
 			return err
 		}
 	}

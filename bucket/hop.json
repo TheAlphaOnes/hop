@@ -1,0 +1,21 @@
+{
+    "version": "0.5.0",
+    "description": "Machines for coding agents: run commands, jobs and agents on your servers",
+    "homepage": "https://github.com/TheAlphaOnes/hop",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-windows-amd64.exe#/hop.exe",
+            "hash": "275e6e7c60f1fb72d02a9946f7dcb621244fa575f097e4897bf3f00c2e781b87"
+        },
+        "32bit": {
+            "url": "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-windows-386.exe#/hop.exe",
+            "hash": "024dfa755e53a9a5cadcd315eeecae539cafb470a1ed3ea80f2159e43da0d6b6"
+        },
+        "arm64": {
+            "url": "https://github.com/TheAlphaOnes/hop/releases/download/v0.5.0/hop-windows-arm64.exe#/hop.exe",
+            "hash": "17c444bd9d23ef1be03d1efef61e4f71340381cfc4d816d920e24fc3c82b9f32"
+        }
+    },
+    "bin": "hop.exe"
+}

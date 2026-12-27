@@ -95,7 +95,7 @@ func Autostart(listen string) (when string, err error) {
 	if exe, err = store.RealPath(exe); err != nil {
 		return "", err
 	}
-	args := []string{exe, "--home", store.Home, "serve"}
+	args := []string{store.Lasting(exe), "--home", store.Home, "serve"}
 	if listen != set.Get("listen") { // else the setting can still change
 		args = append(args, "--listen", listen)
 	}

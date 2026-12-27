@@ -21,3 +21,31 @@ func RealPath(p string) (string, error) {
 	}
 	return filepath.EvalSymlinks(p)
 }
+
+// Lasting gives a path to this program that stays right after an update, for files
+// that outlive this version of it. Homebrew has a folder for each version and removes
+// the old one, but keeps a link to the newest.
+func Lasting(exe string) string {
+	real, err := RealPath(exe)
+	if err != nil {
+		return exe
+	}
+	prefix, rest, brewed := strings.Cut(real, cellar)
+	if !brewed {
+		return exe
+	}
+	_, inside, _ := strings.Cut(rest, "/")
+	link := filepath.Join(prefix, "opt", "hop", inside)
+	if to, err := RealPath(link); err != nil || to != real {
+		return exe
+	}
+	return link
+}
+
+const cellar = "/Cellar/hop/"
+
+// Brewed says whether Homebrew installed the program at this path.
+func Brewed(exe string) bool {
+	real, err := RealPath(exe)
+	return err == nil && strings.Contains(real, cellar)
+}
