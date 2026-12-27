@@ -81,16 +81,18 @@ func (l *link) close() *proto.Problem {
 		return l.failed
 	}
 	if l.wire != nil {
-		l.in.Close()
+		// First the timer: when the network died, a write hangs, and the end of the
+		// input waits for it.
 		timer := time.AfterFunc(2*time.Second, func() { l.wire.Close() })
 		defer timer.Stop()
+		l.in.Close()
 		io.Copy(io.Discard, l.out)
 		l.done()
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: the connection was closed", l.target.Name)
 	}
-	l.in.Close()
 	timer := time.AfterFunc(2*time.Second, func() { l.cmd.Process.Kill() })
 	defer timer.Stop()
+	l.in.Close()
 	io.Copy(io.Discard, l.out)
 	l.cmd.Wait()
 	select {
