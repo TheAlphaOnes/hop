@@ -46,6 +46,29 @@ hop update box                       # the newest hop there; needs full access
 hop remove box                       # end it from your side
 ```
 
+### Several addresses
+
+At home you may reach a machine at `192.168.1.5`, and elsewhere at its Tailscale name. Give hop both, and each
+connection takes one that works. A session goes on through the other one, and nothing is lost.
+
+```sh
+hop address box                          # which ones it has, which answer, and which is used
+hop address box --add box.tail1.ts.net   # one more, tried after the others
+hop address box --add 192.168.1.5 --first
+hop address box --remove 192.168.1.5
+hop address box 192.168.1.9              # this one only, in place of all
+```
+
+- All of them are the same machine with the same key, and the same way in: SSH or direct. Another computer that
+  has one of the addresses, as happens in other networks, is passed over and gets nothing.
+- hop tries the first, and after a quarter of a second also the next. It remembers for a minute which one worked.
+- `hop share` puts the Tailscale name and the local IP into the code, so a paired computer has both. With
+  `--address a,b` or `hop config address`, only what you name goes in.
+- `hop add root@server` keeps the address that you logged in with. Add others with `--add`.
+- With SSH, hop asks a server at each address for its key, without logging in. OpenSSH 9.8 and later turns away
+  for a short time whoever does that too often, so don't run `hop address box` in a loop. A name from
+  `~/.ssh/config` works as the first address.
+
 ## Access
 
 `hop mode` changes it for all computers, `--for <id>` for one of them, and `hop share --mode` for the one that you

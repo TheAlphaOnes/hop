@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor ve
 changed is here. Computers with different versions of hop work together, see
 [compatibility](docs/protocol.md#compatibility).
 
+## Unreleased
+
+### New
+
+- A machine can have several addresses, and hop takes one that works: at home the local one, elsewhere that of
+  Tailscale. A running session goes on through the other one. `hop address box` shows them, and `--add`, `--first`
+  and `--remove` change them.
+- `hop share` puts both the Tailscale name and the local IP into the code, and `--address` takes several with commas.
+
 ## 0.5.0
 
 ### New
