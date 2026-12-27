@@ -12,7 +12,7 @@ is on another computer of the same owner:
 
 hop is not a new network protocol. SSH, or TLS where there is no SSH, carries the
 bytes, proves who is who and encrypts. MCP talks to agents. hop adds the part that both lack: **what an agent
-may do on the machine, and work that goes on without a connection.**
+may do on the machine, and work that goes on without a connection.** That part is [open for other implementations](../spec/README.md).
 
 ### What it is not
 
@@ -99,6 +99,7 @@ A screen needs no daemon of ours either. See [below](#screen-control-planned).
       proto/              what both sides say to each other
       store/              files in ~/.hop
     e2e/                  tests of the whole program
+    spec/                 the protocol for others: schema, kit, and a second gate in Python
     sdk/                  TypeScript, Go and Rust
     skills/               what agents should know about hop; a part of the program
 

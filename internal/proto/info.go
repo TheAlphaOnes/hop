@@ -11,6 +11,7 @@ type Info struct {
 	System   string   `json:"system"`
 	Arch     string   `json:"arch"`
 	Hop      string   `json:"hop"`
+	Can      []string `json:"can"` // ops, and what a start can have
 	Mode     string   `json:"mode"`
 	Network  bool     `json:"network"`
 	Folder   string   `json:"folder"`

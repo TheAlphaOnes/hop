@@ -1,5 +1,8 @@
 # Protocol, version 1
 
+This page has the messages. [What an implementation needs](../spec/README.md), how the bytes get there, the schema and a
+program that checks an implementation are in `spec/`.
+
 Between the hop client and the gate. It runs inside one SSH connection, or
 one to `hop serve`, whose key may start the gate and nothing else. Programs speak nearly the same with
 `hop api`, see [below](#for-programs-hop-api).
@@ -95,7 +98,7 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load` |
+| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
@@ -150,9 +153,9 @@ answer has `took`, the input that arrived. The client sends its input again from
 there, so it keeps input until a `took` covers it. Input that arrived already is
 dropped by its position, so nothing comes twice and nothing is missing.
 
-A session that has ended is replayed from the disk. It stays there for a week,
-or until 50 newer ones of this client have ended. One with `keep` 0 is deleted
-at once.
+A session that has ended is replayed from the disk. How long it stays is up to the machine. hop keeps it for 30 days, or
+until 500 newer ones of this client have ended; one with a big output can go after a day. One with `keep` 0 is
+deleted at once.
 
 ## Compatibility
 

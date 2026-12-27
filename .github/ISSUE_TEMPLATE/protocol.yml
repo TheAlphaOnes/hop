@@ -1,0 +1,34 @@
+name: A change of the protocol
+description: A new field, request or rule for all implementations. See GOVERNANCE.md
+labels: [protocol]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What can't be done today?
+      description: From the view of a harness, an agent or a machine. Not "the field x is missing", but what somebody wants to do.
+    validations: { required: true }
+  - type: textarea
+    id: lines
+    attributes:
+      label: The lines
+      description: The JSON that goes each way.
+      render: json
+    validations: { required: true }
+  - type: textarea
+    id: old
+    attributes:
+      label: What happens between an old and a new one?
+      description: An old client with a new gate, and a new client with an old gate.
+    validations: { required: true }
+  - type: textarea
+    id: security
+    attributes:
+      label: What could a tricked agent do with it, or a machine that lies?
+    validations: { required: true }
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you help?
+      options:
+        - label: I would write the code or the check for it

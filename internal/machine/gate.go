@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -67,10 +68,7 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 		return proto.NewProblem(proto.NoAccess, "this machine doesn't accept this computer any more")
 	}
 	c := &visit{state: s, peer: peerID, grant: s.GrantOf(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
-	handler, known := map[string]func(proto.Request) error{
-		"unpair": c.unpair, "info": c.info, "list": c.files, "read": c.files, "write": c.files,
-		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect, "ports": c.ports,
-	}[req.Op]
+	handler, known := c.handlers()[req.Op]
 	if !known {
 		return proto.NewProblem(proto.BadRequest, "unknown request")
 	}
@@ -83,6 +81,21 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 		return err
 	}
 	return nil
+}
+
+func (c *visit) handlers() map[string]func(proto.Request) error {
+	return map[string]func(proto.Request) error{
+		"unpair": c.unpair, "info": c.info, "list": c.files, "read": c.files, "write": c.files,
+		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect, "ports": c.ports,
+	}
+}
+
+// can tells a client what this gate knows, whatever the rights are: each op, and
+// what a start can have.
+func (c *visit) can() []string {
+	all := append(slices.Collect(maps.Keys(c.handlers())), "agent", "terminal")
+	slices.Sort(all)
+	return all
 }
 
 func describe(req proto.Request) string {

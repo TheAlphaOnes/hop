@@ -32,6 +32,8 @@ what a remote agent needs comes first.
 - A container image, made from each release
 - Release 0.5.0: `hop add root@server`, `hop status`, `hop setup`, `hop update`, notices,
   sending a project (`--here`, `hop fetch`), terminals, ports, and the container image
+- Homebrew and Scoop
+- [The protocol](../spec/README.md) for others: schema, a kit that checks a gate, and a second gate in Python
 
 ## Next: a machine that feels like your own
 
@@ -39,7 +41,7 @@ hop is the layer below. The pictures, the sidebar and the phone app belong to a 
 what [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md) does with remote machines, but for
 every agent and every program, without an account.
 
-1. **Packages** (Homebrew, winget, apt), so that installing is what people know.
+1. **More packages** (winget, apt), and the SDKs on npm and crates.io.
 2. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
 3. **One stream of news from all machines**, for the sidebar of a harness: what started, ended, or waits for you.
 4. **Several addresses for one machine**, the best that works: at home, Tailscale, SSH. And one connection for all

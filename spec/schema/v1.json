@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/TheAlphaOnes/hop/master/spec/schema/v1.json",
+  "title": "hop protocol, version 1",
+  "description": "Each line is one JSON object. The meaning of the fields is in docs/protocol.md. Unknown fields are allowed everywhere, and a reader ignores them.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{16,64}$" },
+    "bytes": { "type": "string", "contentEncoding": "base64", "pattern": "^[A-Za-z0-9+/]*={0,2}$" },
+    "position": { "type": "integer", "minimum": 0 },
+    "seconds": { "type": "integer", "minimum": 0 },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "size": {
+      "type": "object",
+      "required": ["cols", "rows"],
+      "properties": {
+        "cols": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["name", "task"],
+      "properties": {
+        "name": { "type": "string" },
+        "task": { "type": "string" },
+        "model": { "type": "string" },
+        "branch": { "type": "boolean" },
+        "continue": { "$ref": "#/$defs/id" },
+        "budget": { "type": "number", "minimum": 0 },
+        "json": { "type": "boolean" }
+      }
+    },
+    "end": {
+      "type": "object",
+      "required": ["reason", "code"],
+      "properties": {
+        "reason": { "enum": ["exit", "signal", "stopped", "timeout", "output_limit", "failed", "lost"] },
+        "code": { "type": "integer" },
+        "message": { "type": "string" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^(x-)?[a-z0-9_-]+$" },
+        "message": { "type": "string" },
+        "approval": { "type": "string" },
+        "supported": { "type": "array", "items": { "type": "integer" } }
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": ["id", "state", "started"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "command": { "$ref": "#/$defs/strings" },
+        "dir": { "type": "string" },
+        "host": { "type": "boolean" },
+        "terminal": { "type": "boolean" },
+        "state": { "enum": ["starting", "running", "ended", "lost"] },
+        "end": { "$ref": "#/$defs/end" },
+        "started": { "type": "string" },
+        "ended": { "type": "string" },
+        "agent": { "type": "string" },
+        "task": { "type": "string" },
+        "branch": { "type": "string" }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string" },
+        "kind": { "enum": ["file", "folder", "link", "other"] },
+        "size": { "type": "integer", "minimum": 0 },
+        "modified": { "type": "string" }
+      }
+    },
+    "info": {
+      "description": "The answer to info",
+      "type": "object",
+      "required": ["name", "system", "arch", "mode", "can"],
+      "properties": {
+        "name": { "type": "string" },
+        "system": { "type": "string" },
+        "arch": { "type": "string" },
+        "mode": { "type": "string" },
+        "can": { "$ref": "#/$defs/strings" },
+        "hop": { "type": "string" },
+        "network": { "type": "boolean" },
+        "folder": { "type": "string" },
+        "hosts": { "$ref": "#/$defs/strings" },
+        "logins": { "$ref": "#/$defs/strings" },
+        "read": { "$ref": "#/$defs/strings" },
+        "sandbox": { "type": "string" },
+        "sessions": { "type": "integer", "minimum": 0 },
+        "load": { "type": "string" }
+      }
+    },
+    "request": {
+      "description": "The first line, from the client",
+      "type": "object",
+      "required": ["v", "op"],
+      "properties": {
+        "v": { "const": 1 },
+        "op": { "type": "string" },
+        "key": { "type": "string" },
+        "client": { "type": "string" },
+        "path": { "type": "string" },
+        "data": { "$ref": "#/$defs/bytes" },
+        "command": { "$ref": "#/$defs/strings" },
+        "dir": { "type": "string" },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "host": { "type": "boolean" },
+        "input": { "type": "boolean" },
+        "keep": { "$ref": "#/$defs/seconds" },
+        "timeout": { "$ref": "#/$defs/seconds" },
+        "id": { "$ref": "#/$defs/id" },
+        "session": { "type": "string" },
+        "from": { "$ref": "#/$defs/position" },
+        "tail": { "type": "integer", "minimum": 0 },
+        "max": { "type": "integer", "minimum": 0 },
+        "watch": { "type": "boolean" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "quick": { "type": "boolean" },
+        "aside": { "type": "boolean" },
+        "logins": { "$ref": "#/$defs/strings" },
+        "agent": { "$ref": "#/$defs/agent" },
+        "terminal": {
+          "allOf": [{ "$ref": "#/$defs/size" }],
+          "required": ["name"],
+          "properties": { "name": { "type": "string", "pattern": "^[A-Za-z0-9._+-]{1,64}$" } }
+        }
+      }
+    },
+    "input": {
+      "description": "Each later line from the client, while it is attached. An empty object only shows life",
+      "type": "object",
+      "properties": {
+        "in": { "$ref": "#/$defs/bytes" },
+        "at": { "$ref": "#/$defs/position" },
+        "eof": { "type": "boolean" },
+        "signal": { "enum": ["interrupt", "terminate"] },
+        "size": { "$ref": "#/$defs/size" }
+      }
+    },
+    "frame": {
+      "description": "Each line from the machine. The one with end, ok or error is the last",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "v": { "const": 1 },
+        "session": { "$ref": "#/$defs/id" },
+        "took": { "$ref": "#/$defs/position" },
+        "keep": { "$ref": "#/$defs/seconds" },
+        "terminal": { "type": "boolean" },
+        "out": { "$ref": "#/$defs/bytes" },
+        "err": { "$ref": "#/$defs/bytes" },
+        "pos": { "$ref": "#/$defs/position" },
+        "end": { "$ref": "#/$defs/end" },
+        "ok": { "type": "object" },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "dependentRequired": { "out": ["pos"], "err": ["pos"] }
+    }
+  }
+}
