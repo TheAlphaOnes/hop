@@ -28,6 +28,8 @@ func (r *rig) personEnv() []string {
 	home := filepath.Join(r.dir, "person")
 	os.MkdirAll(home, 0o755)
 	return append(os.Environ(), "HOME="+home, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
+		// Else git tidies up in the background, also while the test removes the folder.
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=maintenance.auto", "GIT_CONFIG_VALUE_0=false",
 		"PATH="+filepath.Dir(git)+":/usr/bin:/bin")
 }
 
