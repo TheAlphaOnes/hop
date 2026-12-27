@@ -90,7 +90,7 @@ of `hop share` is not a part of the protocol, because each implementation decide
 
 ## Check yours
 
-    go run github.com/TheAlphaOnes/hop/spec/conformance@master -- <command that starts your gate>
+    go run github.com/TheAlphaOnes/hop/spec/conformance@latest -- <command that starts your gate>
 
 The command opens one connection, with its standard input and output. That can be the gate itself, or `ssh box`. The kit
 plays the client, cuts connections, sends input twice, and says which rule is broken. It runs what the `can` of the

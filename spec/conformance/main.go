@@ -1,6 +1,6 @@
 // Conformance checks an implementation of the machine side of the hop protocol.
 //
-//	go run github.com/TheAlphaOnes/hop/spec/conformance@master -- <command>
+//	go run github.com/TheAlphaOnes/hop/spec/conformance@latest -- <command>
 //
 // The command opens one connection to the gate, with its standard input and output:
 // the gate itself, or something like `ssh box my-gate`. It is started for each check,

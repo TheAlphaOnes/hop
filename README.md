@@ -242,7 +242,7 @@ MCP connects agents with tools. hop connects them with machines, and how it does
 hop is the first one, and [130 lines of Python](spec/examples/gate.py) are the second.
 
 ```sh
-go run github.com/TheAlphaOnes/hop/spec/conformance@master -- <your gate>
+go run github.com/TheAlphaOnes/hop/spec/conformance@latest -- <your gate>
 ```
 
 Ideas for the protocol are [welcome](GOVERNANCE.md), also from other tools that do the same.

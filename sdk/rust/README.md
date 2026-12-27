@@ -13,17 +13,8 @@ and the crate stays small.
 
 ## Install
 
-Once the crate is published on crates.io:
-
 ```sh
-cargo add hop-client
-```
-
-Until then, depend on the repository:
-
-```toml
-[dependencies]
-hop-client = { git = "https://github.com/TheAlphaOnes/hop" }
+cargo add hop-client --git https://github.com/TheAlphaOnes/hop
 ```
 
 Or on a local checkout:

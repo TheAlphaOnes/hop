@@ -44,7 +44,7 @@ hop is the layer below. The pictures, the sidebar and the phone app belong to a 
 what [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md) does with remote machines, but for
 every agent and every program, without an account.
 
-1. **More packages** (winget, apt), and the SDKs on npm and crates.io.
+1. **More packages** (winget, apt), and the TypeScript SDK on npm.
 2. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
 3. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back.
 4. **One connection for all requests** when direct, as with SSH already.
