@@ -55,14 +55,30 @@ goes on, and hop continues where it was. More in [Architecture](docs/architectur
 
 ## Install
 
+**Linux, macOS, Termux**
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheAlphaOnes/hop/master/install.sh | sh
 ```
 
-On Windows, download `hop-windows-amd64.exe` from the [releases](https://github.com/TheAlphaOnes/hop/releases/latest)
-and name it `hop.exe`.
+**Homebrew**
+
+```sh
+brew tap TheAlphaOnes/hop https://github.com/TheAlphaOnes/hop
+brew install TheAlphaOnes/hop/hop
+```
+
+**Windows**, with [Scoop](https://scoop.sh)
+
+```sh
+scoop bucket add hop https://github.com/TheAlphaOnes/hop
+scoop install hop/hop
+```
+
+**Others:** the image `ghcr.io/thealphaones/hop`, `go install github.com/TheAlphaOnes/hop@latest`, or a file from the
+[releases](https://github.com/TheAlphaOnes/hop/releases/latest). There is one for each of 22 systems.
+
 `hop update` gets the next version, and `hop update box` does it on a machine.
-With Go: `go install github.com/TheAlphaOnes/hop@latest`
 
 ## Quick start
 
@@ -205,9 +221,22 @@ Only the owner decides, on the machine itself.
 | [Guide](docs/guide.md) | Connecting, access, settings, and notes for each system |
 | [Security](docs/security.md) | What hop protects, how, and where that ends |
 | [Architecture](docs/architecture.md) | How it works, and why it is built this way |
-| [SDKs](docs/sdk.md) and [protocol](docs/protocol.md) | For your own harness |
+| [SDKs](docs/sdk.md) | For your own harness |
+| [The protocol](spec/README.md) | Open, with a schema and a program that checks your implementation |
 | [Agent skill](skills/hop/SKILL.md) | What agents learn about hop. For other agents: `npx skills add TheAlphaOnes/hop` |
 | [Roadmap](docs/roadmap.md) and [changes](CHANGELOG.md) | What comes next, and what is new |
+
+## An open protocol
+
+MCP connects agents with tools. hop connects them with machines, and how it does that is
+[written down](spec/README.md) for everybody: the messages, a schema, and a kit that checks an implementation.
+hop is the first one, and [130 lines of Python](spec/examples/gate.py) are the second.
+
+```sh
+go run github.com/TheAlphaOnes/hop/spec/conformance@master -- <your gate>
+```
+
+Ideas for the protocol are [welcome](GOVERNANCE.md), also from other tools that do the same.
 
 ## Privacy
 
@@ -216,7 +245,7 @@ installer and `hop update` contact GitHub, for the download.
 
 ## Contributing
 
-Issues and pull requests are welcome. You need Go, and nothing else to build it:
+Issues and pull requests are welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) has a list of good ways to begin. You need Go, and nothing else to build it:
 
 ```sh
 go build -o bin/hop .

@@ -15,7 +15,7 @@ import (
 
 func (c *visit) info(req proto.Request) error {
 	host, _ := os.Hostname()
-	i := proto.Info{Name: host, System: runtime.GOOS, Arch: runtime.GOARCH, Hop: proto.Hop,
+	i := proto.Info{Name: host, System: runtime.GOOS, Arch: runtime.GOARCH, Hop: proto.Hop, Can: c.can(),
 		Mode: c.grant.Mode, Network: c.grant.Network, Folder: c.state.Workspace, Read: c.grant.Read, Hosts: c.grant.Hosts, Logins: c.grant.Logins}
 	if err := sandbox.Ready(); err != nil {
 		i.Sandbox = err.Error()

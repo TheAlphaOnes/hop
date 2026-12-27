@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor ve
 changed is here. Computers with different versions of hop work together, see
 [compatibility](docs/protocol.md#compatibility).
 
+## Unreleased
+
+### New
+
+- **The protocol is open for others:** [spec/](spec/README.md) says what an implementation needs, with a JSON schema, a kit that
+  checks a gate, and a second, small gate in Python. [GOVERNANCE.md](GOVERNANCE.md) says how it changes.
+- `info` says what a machine can, in `can`, so that a client need not look at its version.
+- Homebrew and Scoop.
+
+### Better
+
+- Without SSH, one address can't take all places of those who did not prove who they are, and `hop log` counts who was refused.
+
 ## 0.5.0
 
 ### New
