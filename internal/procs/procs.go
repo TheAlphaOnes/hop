@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 // Package procs finds and ends the processes that a command started.
 package procs
 

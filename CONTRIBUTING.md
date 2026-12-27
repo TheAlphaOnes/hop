@@ -23,6 +23,9 @@ temporary folder. They change no settings of your computer. Set
 On a Mac, also run them with `TMPDIR=/tmp`. With the usual long path, hop can't share SSH connections, so
 the tests would not see that part.
 
+On Windows, run `go vet ./... && go test ./internal/...`. The controlled side and `e2e` are only for Linux and macOS, so
+their files begin with `//go:build linux || darwin`; test those in WSL. `scripts/test-windows.ps1` tests `hop.exe` against WSL.
+
 SDKs, each in its folder, with a machine to talk to:
 
     cd sdk/go && ../testing/machine.sh go test -race ./...

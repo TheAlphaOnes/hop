@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 // Package sandbox holds a command: the walls around it, and the one way out.
 package sandbox
 
