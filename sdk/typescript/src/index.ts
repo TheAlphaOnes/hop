@@ -139,8 +139,10 @@ class Machine {
   #session(request: object, from: number, signal: AbortSignal | undefined, noInput: string | undefined): Promise<Session> {
     return withCall(this.#hop, { machine: this.name, ...request }, signal, async call => {
       for (;;) {
-        const { session } = await call.next()
-        if (session) return new Session(call, session, from, noInput, options => this.stop(session, options))
+        const { session, machine = this.name } = await call.next()
+        // A selector as the name chose a machine, which all that follows is for.
+        const on = machine === this.name ? this : new Machine(this.#hop, machine)
+        if (session) return new Session(call, session, on.name, from, noInput, options => on.stop(session, options))
       }
     })
   }

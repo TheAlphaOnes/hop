@@ -10,6 +10,8 @@ changed is here. Computers with different versions of hop work together, see
 
 - `hop watch` tells what starts and ends on your machines, what waits for a yes and which are offline, also for
   programs with `--json` and `hop api`.
+- Where you start something, `@any`, `@linux`, `@darwin`, `@arm64` or `@linux/arm64` can stand for a machine: hop takes
+  the least busy one that fits.
 
 ## 0.5.0
 

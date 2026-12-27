@@ -86,13 +86,13 @@ A screen needs no daemon of ours either. See [below](#screen-control-planned).
       cli/                the commands, and what people see
       api/                the way in for the SDKs (hop api)
       mcpserver/          the way in for agents (hop mcp)
-      client/             your side: machines, connections, connecting again
+      client/             your side: machines, connections, connecting again, choosing one
       machine/            the controlled side: pairing, rights, approvals, the gate and its news (watch)
       session/            the keeper, and what stays of a session on disk
       sandbox/            bubblewrap, Seatbelt, the built-in one for Linux, and the proxy
       agents/             how to start Claude Code and Codex, their keys, and what hop setup changes
       direct/             the connection without SSH
-      procs/              finding and ending processes and the ports they listen on, for each system
+      procs/              finding and ending processes, their ports and the load, for each system
       audit/              the log
       notify/             tells the owner that a job is over
       keys/               keys and pairing codes

@@ -140,6 +140,11 @@ impl Session {
         &self.id
     }
 
+    /// The machine that runs it, also when a selector such as `@linux` chose it.
+    pub fn machine(&self) -> &str {
+        self.machine.name()
+    }
+
     /// The place after the last output that [`Output`] or [`Lines`] gave to
     /// this program. For [`Machine::attach`].
     pub fn position(&self) -> u64 {

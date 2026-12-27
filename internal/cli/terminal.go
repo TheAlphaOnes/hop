@@ -30,10 +30,6 @@ func terminalCommand() *cobra.Command {
 			if !inTerminal() {
 				return errors.New("hop terminal needs a terminal here; for scripts and harnesses use `hop run` or `hop exec`")
 			}
-			t, err := client.FindMachine(args[0])
-			if err != nil {
-				return err
-			}
 			command := args[1:]
 			if len(command) > 0 && command[0] == "--" {
 				command = command[1:]
@@ -44,6 +40,17 @@ func terminalCommand() *cobra.Command {
 					return errors.New("--attach goes back to a terminal that runs, so it takes no program and no --dir")
 				}
 				req = proto.Request{Op: "attach", Session: attach, Tail: attachTail, Terminal: req.Terminal}
+			}
+			name := args[0]
+			if attach == "" { // a selector is only for what starts
+				var err error
+				if name, err = chosenName(cmd.Context(), name); err != nil {
+					return err
+				}
+			}
+			t, err := client.FindMachine(name)
+			if err != nil {
+				return err
 			}
 			return interact(t, req)
 		}}

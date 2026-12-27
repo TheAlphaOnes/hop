@@ -96,7 +96,7 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load` |
+| `info` | `name`, `system`, `arch`, `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load`, `cores`, `busy` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` |
@@ -104,7 +104,9 @@ All others: `logs` first sends output as above. Then one last line.
 | `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
 
-`info` with `quick` leaves out `load`, which takes a moment to find out.
+`info` with `quick` leaves out `load`, which takes a moment to find out. `cores` is the number of processors, and
+`busy` the load of the last minute divided by them: 1 is full. It is left out when the machine can't know it. Both are
+there with `quick` too. A gate that is too old has neither.
 
 An error can come at any time, as the last line:
 
@@ -222,6 +224,11 @@ The differences:
 - `{"link":"lost"}` and `{"link":"back"}` tell about the connection. Between
   them nothing is lost, only late.
 - The first answer has `session`, but no `took` and no `keep`.
+- `machine` of `start` can be a selector: `@any`, `@linux`, `@darwin`, `@arm64` or `@linux/arm64`. hop asks all
+  machines, and takes the least busy one that fits and is not read-only. The first answer then has `machine`, the name:
+  use it for all that follows. No machine fits: `not_found`, which says why for each. The same `id` starts one process
+  only on one machine, so send a `start` again with the name, not with the selector. An error after the choice, such as
+  `approval_required`, begins its message with `on <name>:`.
 - A terminal tab: send `start` with `terminal`, show the bytes of `out` as they are, send keys as `in` (ctrl+c is the
   byte 3) and `size` when the tab changes. The first answer has `terminal`. With `attach`, send `terminal` too, so that
   hop says when the session has none, and the size is told at once.

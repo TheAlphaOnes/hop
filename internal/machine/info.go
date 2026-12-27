@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TheAlphaOnes/hop/internal/procs"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/sandbox"
 	"github.com/TheAlphaOnes/hop/internal/session"
@@ -30,6 +31,11 @@ func (c *visit) info(req proto.Request) error {
 		}
 	}
 	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.Sessions, int(c.grant.Limits.MaxTime().Seconds()), c.grant.Limits.MaxOutput()
+	i.Cores = runtime.NumCPU()
+	if load, known := procs.Load(); known {
+		busy := load / float64(i.Cores)
+		i.Busy = &busy
+	}
 	if req.Quick {
 		return proto.SendOK(c.out, i)
 	}
