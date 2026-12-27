@@ -27,44 +27,50 @@ what a remote agent needs comes first.
 - Requests over SSH share one connection
 - A notice when a job is over, with ntfy, Slack or Discord
 
-## Next
+## Next: a machine that feels like your own
 
-1. **One connection for all, also when direct.** With SSH, requests share one already. Direct ones still make
-   a new one each.
-2. **A container image and packages** (Homebrew, winget, apt), so that installing is what people know.
-3. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
-   not be able to press the button.
-4. **A way back.** A remote agent uses tools of the harness on your computer,
-   such as its MCP server. One channel in the session, only to what you name.
-5. **Several addresses for one machine.** The one at home when you are at home, Tailscale when not.
+hop is the layer below. The pictures, the sidebar and the phone app belong to a harness such as KrakenCode. The measure is
+what the best remote-machine tools do, but for
+every agent and every program, without an account.
 
-## Then: a harder sandbox
+1. **Release 0.5.0**, after real tasks for Claude Code and Codex on a server, from start to end. Then a container image and
+   packages (Homebrew, winget, apt), so that installing is what people know.
+2. **Send the project.** `hop agent box claude "..."` in a folder takes it along, with what is not committed, and brings
+   the result back as a branch. Today you push it first.
+3. **Terminals** (PTY). A real shell on the machine, for people, for a harness, and for programs that need one.
+4. **See the ports.** `hop open box` shows what listens there, and you pick.
+5. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
+6. **One stream of news from all machines**, for the sidebar of a harness: what started, ended, or waits for you.
+7. **Several addresses for one machine**, the best that works: at home, Tailscale, SSH. And one connection for all
+   requests when direct, as with SSH already.
+8. **Move an agent.** Its talk, its code and what is not committed, from the laptop to the server and back. Needs 2.
+9. **Pick a machine by itself.** `hop run --on linux/arm64 "npm test"`, or the one with the least load.
 
-6. Limits for memory and processes (cgroups on Linux)
-7. seccomp and Landlock on Linux
-8. A second copy of the log on the client, so that nobody can clean it up
-9. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
-10. More logins that stay outside, first GitHub
+## Then
 
-## Then: more power
-
-11. **Pick a machine by what it is.** `hop run --on linux/arm64 "npm test"`, or
-    the one with the least load. A test on all systems at once is one command.
-12. **Prepared places.** Save a folder with all that is installed, and start each
+10. **A way back.** A remote agent uses tools of the harness on your computer,
+    such as its MCP server. One channel in the session, only to what you name.
+11. **Prepared places.** Save a folder with all that is installed, and start each
     task from a copy. Take a snapshot before, and undo after.
-13. **Other sandboxes.** The same commands with Docker or a small virtual machine
-    in place of bubblewrap, for work that needs containers or a harder wall.
-14. **Terminals** (PTY), and watching files, for editors
-15. **Move an agent.** Stop it on the laptop, go on with it on the server
-16. Wake a machine that sleeps, and start work at a time
+12. **A screen on real desktops**: macOS, then Linux
+13. Limits for memory and processes (cgroups on Linux)
+14. More logins that stay outside, first GitHub
 
 ## Later
 
-17. **Windows as the machine to control.** The library of the Linux sandbox can do it,
+Servers and containers with full rights don't need these, so they wait.
+
+15. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
+    not be able to press the button.
+16. seccomp and Landlock on Linux, from bubblewrap or a library and not our own
+17. A second copy of the log on the client, so that nobody can clean it up
+18. Files that run later (`.git/hooks`, `.claude`, `.vscode`) can be locked
+19. **Other sandboxes.** The same commands with Docker or a small virtual machine
+    in place of bubblewrap, for work that needs containers or a harder wall.
+20. **Windows as the machine to control.** The library of the Linux sandbox can do it,
     but with it programs could not open `NUL`, which breaks most shells
-18. **Screen control**, through cua-driver, off by default. The
-    [plan](architecture.md#screen-control-planned) goes in steps: a virtual desktop on servers and containers,
-    watching it in the browser, real desktops on macOS and Linux, then Windows
+21. Watching files, for editors
+22. Wake a machine that sleeps, and start work at a time
 
 ## Not planned
 
