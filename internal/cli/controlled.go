@@ -37,11 +37,11 @@ func runInSandbox() {
 }
 
 func machineCommands() []*cobra.Command {
-	return append([]*cobra.Command{shareCommand(), modeCommand(), allowCommand(), disallowCommand(), loginCommand(), logoutCommand(), networkCommand(), serveCommand()},
+	return append([]*cobra.Command{shareCommand(), modeCommand(), allowCommand(), disallowCommand(), loginCommand(), logoutCommand(), networkCommand(), configCommand(), serveCommand()},
 		ownerCommands()...)
 }
 
-// otherMachineCommands are in no group of the help, or not in the help at all.
+// otherMachineCommands are not in the help: other parts of hop start them.
 func otherMachineCommands() []*cobra.Command {
 	var pairID, peerID string
 	gate := &cobra.Command{Use: "gate", Hidden: true, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
@@ -55,5 +55,5 @@ func otherMachineCommands() []*cobra.Command {
 	gate.Flags().StringVar(&peerID, "peer", "", "")
 	keeper := &cobra.Command{Use: "keeper", Hidden: true, Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error { return session.RunKeeper(args[0], os.Stdin) }}
-	return []*cobra.Command{configCommand(), gate, keeper}
+	return []*cobra.Command{gate, keeper}
 }

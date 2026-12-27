@@ -4,13 +4,11 @@ package cli
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"strconv"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -18,37 +16,59 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/TheAlphaOnes/hop/internal/audit"
 	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/session"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
-func approve(args []string) error {
+// question is a command that waits for the owner's yes.
+type question struct {
+	ID   string `json:"id"`
+	Name string `json:"name"` // of the computer that asks
+	machine.Approval
+}
+
+func questions(s *machine.State) []question {
+	all := []question{}
+	for id, a := range s.Approvals {
+		if !a.Approved && !a.Denied && time.Now().Before(a.Expires) {
+			all = append(all, question{id, s.Peers[a.Peer].Name, a})
+		}
+	}
+	slices.SortFunc(all, func(a, b question) int { return a.Expires.Compare(b.Expires) })
+	return all
+}
+
+func showQuestions(asJSON bool) error {
 	s, err := machine.LoadState()
 	if err != nil {
 		return err
 	}
-	if len(args) == 0 {
-		waiting := 0
-		for id, a := range s.Approvals {
-			if !a.Approved && time.Now().Before(a.Expires) {
-				typing := ""
-				if a.Input {
-					typing = ", and to type into it"
-				}
-				fmt.Printf("%s  %s wants to run: %s in %q%s\n", id, s.Peers[a.Peer].Name, proto.QuoteCommand(a.Command), a.Dir, typing)
-				waiting++
-			}
-		}
-		if waiting == 0 {
-			fmt.Fprintln(os.Stderr, "Nothing is waiting. To never be asked on a server that is all for agents: hop mode full")
-		}
-		return nil
+	all := questions(s)
+	if asJSON {
+		return printJSON(all)
 	}
-	a, ok := s.Approvals[args[0]]
-	if !ok || time.Now().After(a.Expires) {
+	for _, q := range all {
+		typing := ""
+		if q.Input {
+			typing = ", and to type into it"
+		}
+		fmt.Printf("%s  %s wants to run: %s in %q%s\n", q.ID, q.Name, proto.QuoteCommand(q.Command), q.Dir, typing)
+	}
+	if len(all) == 0 {
+		fmt.Fprintln(os.Stderr, "Nothing is waiting. To never be asked on a server that is all for agents: hop mode full")
+	}
+	return nil
+}
+
+func approve(id string) error {
+	s, err := machine.LoadState()
+	if err != nil {
+		return err
+	}
+	a, ok := s.Approvals[id]
+	if !ok || a.Denied || time.Now().After(a.Expires) {
 		return errors.New("nothing with this id is waiting")
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
@@ -65,43 +85,14 @@ func approve(args []string) error {
 	fmt.Print("\nType yes to allow it: ")
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	if strings.TrimSpace(line) != "yes" {
-		return errors.New("not approved")
+		return errors.New("not approved. It still waits; to refuse it: hop approve --deny " + id)
 	}
-	return machine.Allow(args[0], a)
-}
-
-func showLog() error {
-	f, err := os.Open(audit.LogPath())
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	r := bufio.NewReader(f)
-	for {
-		line, err := proto.ReadLine(r)
-		if err != nil {
-			if err == io.EOF {
-				err = nil
-			}
-			return err
-		}
-		var e audit.Entry
-		if json.Unmarshal(line, &e) != nil {
-			fmt.Println("(a line that can't be read)")
-			continue
-		}
-		fmt.Printf("%s  %q  %q  %s  %q\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Peer, e.Op, strconv.QuoteToGraphic(e.Detail), e.Outcome)
-	}
+	return machine.Allow(id, a)
 }
 
 // ownerCommands are the small ones for who came in, and what runs.
 func ownerCommands() []*cobra.Command {
-	return []*cobra.Command{
-		{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
-			RunE: func(*cobra.Command, []string) error { return showPeers() }},
+	return []*cobra.Command{peersCommand(), approveCommand(), logCommand(), runningCommand(),
 		{Use: "revoke <id>", Short: "Take access away from a computer", Args: cobra.ExactArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error {
 				err := machine.Revoke(args[0])
@@ -117,41 +108,87 @@ func ownerCommands() []*cobra.Command {
 				}
 				return machine.StopAll("")
 			}},
-		{Use: "running", Short: "Show what agents run here now", Args: cobra.NoArgs,
-			RunE: func(*cobra.Command, []string) error { return showRunning() }},
-		{Use: "approve [id]", Short: "Show waiting commands, or approve one", Args: cobra.MaximumNArgs(1),
-			RunE: func(_ *cobra.Command, args []string) error { return approve(args) }},
-		{Use: "log", Short: "Show what agents did here", Args: cobra.NoArgs,
-			RunE: func(*cobra.Command, []string) error { return showLog() }},
 	}
 }
 
-func showPeers() error {
-	s, err := machine.LoadState()
-	if err != nil {
-		return err
-	}
-	if len(s.Peers) == 0 {
-		fmt.Fprintln(os.Stderr, "Nobody has access yet. `hop share` makes a code for another computer.")
-	}
-	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	for id, p := range s.Peers {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.GrantOf(id))
-	}
-	return w.Flush()
+func approveCommand() *cobra.Command {
+	var deny, asJSON bool
+	c := &cobra.Command{Use: "approve [id]", Short: "Show waiting commands, or approve or refuse one", Args: cobra.MaximumNArgs(1),
+		Example: "  hop approve                 what waits\n  hop approve 5b8e02c1        read it, and say yes\n  hop approve --deny 5b8e02c1",
+		RunE: func(_ *cobra.Command, args []string) error {
+			switch {
+			case deny && len(args) == 0:
+				return errors.New("say which one to refuse; `hop approve` shows them")
+			case len(args) == 0:
+				return showQuestions(asJSON)
+			case !deny:
+				return approve(args[0])
+			}
+			err := machine.Deny(args[0])
+			if err == nil {
+				fmt.Println("Refused. The agent is told when it asks again within a few minutes.")
+			}
+			return err
+		}}
+	c.Flags().BoolVar(&deny, "deny", false, "refuse it, so that the agent stops waiting")
+	jsonFlag(c, &asJSON)
+	return c
 }
 
-func showRunning() error {
-	all, err := session.All("")
-	running := 0
-	for _, r := range all {
-		if r.Lives() {
-			running++
-			fmt.Println(proto.Printable(r.String()))
-		}
-	}
-	if err == nil && running == 0 {
-		fmt.Fprintln(os.Stderr, "Nothing runs.")
-	}
-	return err
+func peersCommand() *cobra.Command {
+	var asJSON bool
+	c := &cobra.Command{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			s, all, err := peersHere()
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				type peer struct {
+					ID    string    `json:"id"`
+					Name  string    `json:"name"`
+					Added time.Time `json:"added"`
+					machine.Grant
+				}
+				list := []peer{}
+				for _, p := range all {
+					list = append(list, peer{p.id, p.Name, p.Added, s.GrantOf(p.id)})
+				}
+				return printJSON(list)
+			}
+			if len(all) == 0 {
+				fmt.Fprintln(os.Stderr, "Nobody has access yet. `hop share` makes a code for another computer.")
+			}
+			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+			for _, p := range all {
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", p.id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.GrantOf(p.id))
+			}
+			return w.Flush()
+		}}
+	jsonFlag(c, &asJSON)
+	return c
+}
+
+func runningCommand() *cobra.Command {
+	var asJSON bool
+	c := &cobra.Command{Use: "running", Short: "Show what agents run here now", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			all, err := session.All("")
+			if err != nil {
+				return err
+			}
+			all = slices.DeleteFunc(all, func(r proto.Record) bool { return !r.Lives() })
+			if asJSON {
+				return printJSON(append([]proto.Record{}, all...))
+			}
+			for _, r := range all {
+				fmt.Println(proto.Printable(r.String()))
+			}
+			if len(all) == 0 {
+				fmt.Fprintln(os.Stderr, "Nothing runs.")
+			}
+			return nil
+		}}
+	jsonFlag(c, &asJSON)
+	return c
 }

@@ -37,33 +37,34 @@ and it goes on when you close the lid.
 
 ## Install
 
-On both computers:
-
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheAlphaOnes/hop/master/install.sh | sh
 ```
 
 On Windows, download `hop-windows-amd64.exe` from the [releases](https://github.com/TheAlphaOnes/hop/releases/latest)
 and name it `hop.exe`.
+`hop update` gets the next version, and `hop update box` does it on a machine.
 With Go: `go install github.com/TheAlphaOnes/hop@latest`
 
 ## Quick start
 
-Run `hop` on both computers and answer its questions:
+You need hop only on your own computer. If you can log in to the server with SSH, this does the rest:
 
 ```sh
-hop
+hop add root@203.0.113.5     # installs hop there, pairs it, and asks what agents may do
+hop setup                    # lets Claude Code, Codex, Cursor and others use it
 ```
 
-It connects them, asks for a name, and offers to set up Claude Code and Codex. Then ask your
-agent to *"run the tests on box"*.
+Then ask your agent to *"run the tests on box"*, or do it yourself: `hop run box "npm test"`.
+
+Not sure what to type? Run `hop` alone, and it asks. When something doesn't work, `hop status` says why and what to do.
 
 <details>
-<summary><b>Or with commands</b></summary>
+<summary><b>Without SSH</b>, for a home computer, Tailscale or a phone</summary>
 
 <br>
 
-On the server. It prints a code that works once:
+Install hop on the machine too, and let it print a code that works once:
 
 ```sh
 hop share --direct --mode full    # a server for agents: no sandbox, no questions
@@ -74,9 +75,6 @@ On your computer:
 
 ```sh
 hop add hop_...
-claude mcp add --scope user hop -- hop mcp    # Claude Code
-codex mcp add hop -- hop mcp                  # Codex
-hop skill claude codex                        # teaches them to use hop well
 ```
 
 </details>
@@ -128,6 +126,12 @@ hop agent --continue <job> box claude "now update the docs"
 hop git                             # once, then git knows hop://
 git push hop://box/myapp main
 hop copy box:out/report.pdf .
+```
+
+**See what it built**, in your own browser
+
+```sh
+hop open box:3000                   # also for a database, or any other port
 ```
 
 **Work there yourself**
@@ -182,7 +186,12 @@ Only the owner decides, on the machine itself.
 | [Architecture](docs/architecture.md) | How it works, and why it is built this way |
 | [SDKs](docs/sdk.md) and [protocol](docs/protocol.md) | For your own harness |
 | [Agent skill](skills/hop/SKILL.md) | What agents learn about hop. For other agents: `npx skills add TheAlphaOnes/hop` |
-| [Roadmap](docs/roadmap.md) | What comes next |
+| [Roadmap](docs/roadmap.md) and [changes](CHANGELOG.md) | What comes next, and what is new |
+
+## Privacy
+
+hop has no account, no telemetry and no server of ours. Your computers talk only to each other. Only the
+installer and `hop update` contact GitHub, for the download.
 
 ## Contributing
 

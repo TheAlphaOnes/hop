@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path"
 	"strconv"
@@ -181,7 +180,8 @@ func menu(ctx context.Context) error {
 			w.Flush()
 			fmt.Println()
 			fmt.Fprintln(w, "  jobs\twhat runs on them")
-			fmt.Fprintln(w, "  agents\tlet Claude Code or Codex use them")
+			fmt.Fprintln(w, "  agents\tlet Claude Code, Codex, Cursor and others use them")
+			fmt.Fprintln(w, "  status\tsee whether all works")
 		}
 		fmt.Fprintln(w, "  add\tconnect a machine")
 		fmt.Fprintln(w, "  share\tlet another computer work on this one")
@@ -199,7 +199,7 @@ func menu(ctx context.Context) error {
 		}
 		// Somebody may paste the whole line that `hop share` printed.
 		choice = strings.TrimPrefix(choice, "hop ")
-		if strings.Contains(choice, "hop_") {
+		if strings.Contains(choice, "hop_") || strings.Contains(choice, "@") {
 			tell(connect(ctx, l, choice))
 			continue
 		}
@@ -207,7 +207,7 @@ func menu(ctx context.Context) error {
 		case "":
 		case "quit", "exit", "q":
 			return nil
-		case "help", "jobs":
+		case "help", "jobs", "status":
 			hop(choice)
 		case "agents":
 			tell(leaving(offerAgents(ctx, l)))
@@ -256,9 +256,9 @@ func begin(ctx context.Context, l *lines) (bool, error) {
 
 // guidedAdd asks for a code until there is a good one. An empty line gives up.
 func guidedAdd(ctx context.Context, l *lines) error {
-	fmt.Print("\nOn the machine to connect, run `hop share`. Then paste here what it prints.\n\n")
+	fmt.Print("\nOn the machine to connect, run `hop share`, and paste here what it prints.\nOr give your SSH login, such as root@server, and hop does the rest.\n\n")
 	for {
-		text, err := l.ask("Code: ")
+		text, err := l.ask("Code or login: ")
 		if err != nil || text == "" {
 			return err
 		}
@@ -270,71 +270,20 @@ func guidedAdd(ctx context.Context, l *lines) error {
 	}
 }
 
-// connect takes a code, or the whole line with it.
+// connect takes a code, the whole line with it, or the login of a server.
 func connect(ctx context.Context, l *lines, text string) error {
-	_, code, found := strings.Cut(text, "hop_")
-	if !found {
-		return errors.New("a code begins with hop_")
-	}
-	code = "hop_" + strings.ReplaceAll(code, " ", "")
-	name, err := askName(l, code)
-	if err != nil {
-		return err
+	if _, code, found := strings.Cut(text, "hop_"); found {
+		text = "hop_" + strings.ReplaceAll(code, " ", "")
+	} else if !strings.Contains(text, "@") {
+		return errors.New("a code begins with hop_, and a login looks like root@server")
 	}
 	fmt.Println("Connecting ...")
-	if name, err = client.AddMachine(ctx, code, name); err != nil {
-		return err
-	}
-	fmt.Printf("Connected to %s. It stays connected; you never need this code again.\n\n", name)
-	return offerAgents(ctx, l)
-}
-
-// offerAgents gives the tools and the skill of hop to the agents that are installed here, if the user wants.
-func offerAgents(ctx context.Context, l *lines) error {
-	exe, err := os.Executable()
+	name, err := addAny(ctx, l, text, client.InviteOptions{})
 	if err != nil {
 		return err
 	}
-	found := false
-	for _, a := range []struct {
-		name, program string
-		add           []string
-	}{
-		{"Claude Code", "claude", []string{"mcp", "add", "--scope", "user", "hop", "--", exe, "mcp"}},
-		{"Codex", "codex", []string{"mcp", "add", "hop", "--", exe, "mcp"}},
-	} {
-		program, err := exec.LookPath(a.program)
-		if err != nil {
-			continue
-		}
-		found = true
-		hasTools := exec.CommandContext(ctx, program, "mcp", "get", "hop").Run() == nil
-		if hasTools && hasSkill(a.program) {
-			fmt.Printf("%s can use your machines.\n", a.name)
-			continue
-		}
-		if yes, err := l.yes("Let " + a.name + " use your machines?"); err != nil {
-			return err
-		} else if !yes {
-			continue
-		}
-		if _, err := installSkill(a.program); err != nil {
-			return err
-		}
-		if hasTools {
-			fmt.Printf("%s has the new skill from its next start.\n", a.name)
-			continue
-		}
-		if out, err := exec.CommandContext(ctx, program, a.add...).CombinedOutput(); err != nil {
-			fmt.Printf("%s did not take it: %s\n", a.name, proto.Printable(strings.TrimSpace(string(out))))
-			continue
-		}
-		fmt.Printf("%s has it from its next start.\n", a.name)
-	}
-	if !found {
-		fmt.Println("For an agent with MCP, the command is `hop mcp`. `hop skill` prints how to use hop.")
-	}
-	return nil
+	fmt.Printf("Connected to %s. It stays connected; you never need this again.\n\n", name)
+	return offerAgents(ctx, l)
 }
 
 const shellHelp = `Type a command, and it runs there. cd works; programs that need a terminal, such as vim, don't.

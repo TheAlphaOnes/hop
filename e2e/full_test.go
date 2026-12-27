@@ -37,6 +37,9 @@ func TestFullAsksNothing(t *testing.T) {
 	if out := r.ok(r.agent, "info", "box"); !strings.Contains(out, "mode: full") {
 		t.Fatal(out)
 	}
+	if out := r.ok(r.agent, "run", "box", "command -v hop"); !strings.Contains(out, "/hop\n") {
+		t.Fatal(out)
+	}
 	// It is in the log all the same.
 	if out := r.ok(r.target, "log"); !strings.Contains(out, "secret.txt") {
 		t.Fatal(out)

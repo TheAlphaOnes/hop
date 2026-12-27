@@ -24,10 +24,15 @@ func SystemPath() string {
 	return CleanPath
 }
 
-// fullPath has also the programs that only the owner's own terminal finds.
+// fullPath has also the programs that only the owner's own terminal finds, and
+// hop itself, which a login through SSH often has no path to.
 func fullPath(read []string) string {
 	var all []string
-	for _, dir := range filepath.SplitList(sandboxPath(read) + ":" + os.Getenv("PATH")) {
+	where := sandboxPath(read) + ":" + os.Getenv("PATH")
+	if exe, err := os.Executable(); err == nil {
+		where += ":" + filepath.Dir(exe)
+	}
+	for _, dir := range filepath.SplitList(where) {
 		if dir != "" && !slices.Contains(all, dir) {
 			all = append(all, dir)
 		}

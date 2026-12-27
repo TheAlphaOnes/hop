@@ -6,10 +6,19 @@ What the [README](../README.md) leaves out. `hop <command> --help` has all flags
 - [Access](#access)
 - [Agents on the machine](#agents-on-the-machine)
 - [For harnesses and scripts](#for-harnesses-and-scripts)
+- [Git](#git)
+- [Web apps and other ports](#web-apps-and-other-ports)
 - [Settings](#settings)
+- [When something doesn't work](#when-something-doesnt-work)
 - [Notes for each system](#notes-for-each-system)
 
 ## Connecting
+
+`hop add root@server` uses your SSH login once: it installs hop there if it is missing, runs `hop share`, and
+pairs. From then on hop uses a key of its own, which can only start hop. Names from `~/.ssh/config` work too, also
+with a jump host. In a script, give `--name` and `--mode`, and have a key that needs no password.
+
+Everything else pairs with a code from `hop share` on the machine:
 
 | | Direct: `hop share --direct` | SSH: `hop share --direct=false` |
 |---|---|---|
@@ -32,6 +41,7 @@ When something changes:
 ```sh
 hop rename box build-server          # another name
 hop address box 192.168.1.9          # the machine moved; its key stays the same
+hop update box                       # the newest hop there; needs full access
 hop remove box                       # end it from your side
 ```
 
@@ -44,11 +54,12 @@ pair. The default is `full` in a container and `sandbox` elsewhere, or `read-onl
 hop network github.com '*.npmjs.org'   # what the sandbox can reach; or all, or off
 hop allow <program>                    # let the sandbox use a program from your home folder
 hop approve                            # commands that wait for your yes, in the mode host
+hop approve --deny <id>                # no, and the agent hears it
 hop peers                              # who has access
 hop revoke <id>                        # take it away, and stop what it runs
 hop running                            # what runs here now
 hop kill                               # stop all of it
-hop log                                # what agents did here
+hop log -n 20                          # what agents did here; -f stays and shows what comes
 ```
 
 Time, output and jobs have no limit unless you set one, such as `hop mode --max-hours 4 --max-sessions 2`. hop
@@ -73,6 +84,28 @@ hop jobs --json                                           # state and branch of 
 `--branch` gives an agent a branch and a working copy of its own, so several can work on one repository. What it did not commit,
 hop commits at the end. `--budget 2` stops Claude at two dollars.
 
+## Git
+
+```sh
+hop git                                  # once on your computer
+git push hop://box/myapp main            # makes the repository there if it is missing
+git clone hop://box/myapp
+git fetch hop://box/myapp hop/6eb601e6440d   # what an agent did on its branch
+```
+
+`myapp` is a folder in the shared folder. A push also updates the files there, and git refuses it when somebody changed them in between.
+
+## Web apps and other ports
+
+```sh
+hop open box:3000                              # opens http://localhost:3000 here
+hop open --no-browser --port 15432 box:5432    # a database, on another port here
+```
+
+The program on the machine can listen on `localhost` only, so nobody else reaches it. It needs full access, or
+`hop network all`. A server in a sandbox on Linux has a network of its own, which `hop open` can't reach
+unless the sandbox has the whole network.
+
 ## For harnesses and scripts
 
 `hop exec` passes input, output, signals and the exit code through, also over a lost connection:
@@ -81,7 +114,8 @@ hop commits at the end. `--budget 2` stops Claude at two dollars.
 hop exec --dir myapp box -- claude -p --input-format stream-json --output-format stream-json --verbose
 ```
 
-Flags go before the name of the machine. `list`, `info`, `jobs` and `files` have `--json`. hop asks questions only in a terminal,
+Flags go before the name of the machine. All that lists or shows something has `--json`, also `hop status` and
+`hop share`. `hop status box` fails when the machine does not answer. hop asks questions only in a terminal,
 and only when you leave something out. For more, take an [SDK](sdk.md).
 
 ## Settings
@@ -92,6 +126,24 @@ hop config connect direct            # make --direct the default
 hop config listen 192.168.1.5:4670   # only one network, or another port
 hop config autostart off             # don't listen again after a restart
 ```
+
+## When something doesn't work
+
+Begin with `hop status`, on both computers. It looks at the connections, the sandbox, git and your agents, and says what
+to do.
+
+| You see | Do |
+|---|---|
+| no answer from the machine | See that it is on, and in the same network or Tailscale. `hop status` on it says whether hop listens |
+| it doesn't accept this computer | Its owner revoked the access. Pair again |
+| it has another key | It was set up again, or somebody is in between. Pair again only if you know why |
+| `nothing listens on port 3000 there` | Start the web app first, for example with `hop start box "npm run dev"` |
+| claude is not on this machine | Install it there. In a sandbox, also run `hop allow claude` there |
+| your agent has no hop tools | `hop setup`, then start the agent again |
+| `hop: command not found` | Add the folder that the installer named to your `PATH` |
+
+**Remove hop:** `hop revoke` each computer from `hop peers`, then `hop serve --stop`, and delete the program, `git-remote-hop` beside
+it, and `~/.hop`. Your shared folder stays.
 
 ## Notes for each system
 

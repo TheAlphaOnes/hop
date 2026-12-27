@@ -118,6 +118,13 @@ Please read this before you give an agent rights.
   had the years and the eyes that OpenSSH had. Strangers can also keep it busy, so that
   you don't get in. Use it at home or in Tailscale, and SSH on the open internet.
   `hop config listen` binds it to one address.
+- **Requests share an SSH connection** for a minute after the last one. Whoever is your user on
+  your own computer can use it, as they can use the key. The rights are checked for each request, so `hop revoke`
+  counts at once.
+- **`hop add root@server` uses your own SSH login once,** and trusts the server as your ssh does. It runs the
+  installer from GitHub there. To read it first, install hop there yourself; then nothing is downloaded.
+- **`hop open` brings a port to your computer.** Every program and every user on your computer can reach it
+  as long as it runs. On the machine, only full rights or the whole network allow it.
 - **Tailscale SSH skips `authorized_keys`.** hop doesn't work with it, and warns.
 - **The log is on the machine.** Who gets out of the sandbox can change it.
 

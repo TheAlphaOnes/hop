@@ -1,0 +1,35 @@
+# Changes
+
+Versions follow [semantic versioning](https://semver.org). Until 1.0, a minor version may change commands; what
+changed is here. Computers with different versions of hop work together, see
+[compatibility](docs/protocol.md#compatibility).
+
+## 0.5.0, not released yet
+
+### New
+
+- `hop add root@server` installs hop on a server and pairs it, with the SSH login that you have.
+- `hop status` shows whether all works, and how to fix what doesn't. With a name it fails when that machine is offline.
+- `hop setup` lets Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Windsurf and GitHub Copilot use your machines.
+- `hop open box:3000` shows a web app of a machine in your browser, or gives you any other port.
+- `hop update` gets the newest hop, here or on a machine.
+- `hop approve --deny` refuses a command, and the agent hears it.
+- `hop log` has `-n`, `-f` and `--json`. `hop audit` is another name for it.
+- `--json` for `status`, `share`, `add`, `peers`, `running`, `approve`, `log`, `mode` and `config`.
+
+### Better
+
+- Requests over SSH share one connection, so small ones are about three times faster.
+- A lost SSH connection shows after 15 seconds and not 30.
+
+### Fixed
+
+- On Android, hop finds the programs of Termux first, and shows the storage that matters.
+- An agent that is not installed is told at once, and not in the output of its job.
+- The help showed wrong names for some values, such as `--for hop peers`.
+
+## 0.4.0
+
+- Mode `full`: a yes at pairing, and then no questions. No time limits.
+- `hop` alone asks what you want to do.
+- The skill for agents, `hop copy`, `hop files`, `hop rename`, and JSON for lists.

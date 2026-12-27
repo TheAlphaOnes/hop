@@ -23,7 +23,7 @@ func tellAutostart(when string, err error) {
 }
 
 // share makes a code, and says all that one has to know about it.
-func share(o machine.ShareOptions) (keys.Code, error) {
+func share(o machine.ShareOptions, asJSON bool) (keys.Code, error) {
 	code, err := machine.Share(o)
 	if err != nil {
 		return code, err
@@ -31,6 +31,15 @@ func share(o machine.ShareOptions) (keys.Code, error) {
 	s, err := machine.LoadState()
 	if err != nil {
 		return code, err
+	}
+	if asJSON {
+		autostart := false
+		if code.Via == keys.Direct {
+			_, err := machine.Autostart(o.Listen)
+			autostart = err == nil
+		}
+		return code, printJSON(map[string]any{"code": code.String(), "id": code.ID, "name": code.Name, "address": code.Address, "port": code.Port,
+			"via": cmp.Or(code.Via, "ssh"), "mode": cmp.Or(o.Mode, s.Mode), "folder": s.Workspace, "seconds": int(o.Life.Seconds()), "autostart": autostart})
 	}
 	way := "SSH"
 	if code.Via == keys.Direct {
@@ -52,6 +61,7 @@ func share(o machine.ShareOptions) (keys.Code, error) {
 
 func shareCommand() *cobra.Command {
 	var o machine.ShareOptions
+	var asJSON bool
 	c := &cobra.Command{Use: "share", Short: "Let another computer in, with a one-time code",
 		Example: "  hop share --direct                 without SSH, for home, Tailscale and containers\n  hop share --direct=false           over the SSH server of this machine\n  hop share                          asks for all of this\n  hop share --direct --mode full     a server that is all for agents: no sandbox, no questions", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -61,9 +71,10 @@ func shareCommand() *cobra.Command {
 			if err := o.Fill(cmd.Flags().Changed("direct")); err != nil {
 				return err
 			}
-			_, err := share(o)
+			_, err := share(o, asJSON)
 			return err
 		}}
+	jsonFlag(c, &asJSON)
 	c.Flags().StringVar(&o.Address, "address", "", "IP, domain or Tailscale name (found by itself)")
 	c.Flags().IntVar(&o.Port, "port", 0, "port of SSH, or of hop with --direct (default from hop config)")
 	c.Flags().BoolVar(&o.Direct, "direct", false, "without SSH: hop itself listens, and lets in only paired computers")

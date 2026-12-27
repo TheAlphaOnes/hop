@@ -22,6 +22,10 @@ type link struct {
 	errors tailBuffer
 	met    bool
 
+	// Only with ssh:
+	complained chan struct{} // closed when all of errors is there
+	used       func()        // tells that the connection works
+
 	// Only for a direct connection:
 	wire   *direct.Conn
 	done   func()
@@ -42,6 +46,10 @@ func (l *link) read() (proto.Frame, error) {
 	}
 	l.met = true
 	err := proto.ReadJSON(l.out, &f)
+	if err == nil && l.used != nil {
+		l.used()
+		l.used = nil
+	}
 	if f.Error != nil {
 		f.Error.Message = proto.Printable(f.Error.Message)
 	}
@@ -66,6 +74,10 @@ func (l *link) close() *proto.Problem {
 	defer timer.Stop()
 	io.Copy(io.Discard, l.out)
 	l.cmd.Wait()
+	select {
+	case <-l.complained:
+	case <-time.After(200 * time.Millisecond): // a shared connection may still hold it
+	}
 	why, name := l.errors.String(), l.target.Name
 	switch {
 	case strings.Contains(why, "Host key verification failed") || strings.Contains(why, "REMOTE HOST IDENTIFICATION"):

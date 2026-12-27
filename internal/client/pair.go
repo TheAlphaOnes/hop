@@ -57,7 +57,7 @@ func AddMachine(ctx context.Context, text, name string) (string, error) {
 	client, _ := os.Hostname()
 	client, _, _ = strings.Cut(client, ".")
 	m := Machine{Address: code.Address, Port: code.Port, User: code.User, Via: code.Via}
-	if _, err := Ask(ctx, Target{name, once, knownHostPath(name), m}, proto.Request{Op: "pair", Key: pub, Client: client}, nil); err != nil {
+	if _, err := Ask(ctx, Target{Name: name, key: once, hostFile: knownHostPath(name), Machine: m}, proto.Request{Op: "pair", Key: pub, Client: client}, nil); err != nil {
 		if p := proto.AsProblem(err); p.Code == proto.NoAccess {
 			return "", proto.NewProblem(proto.NoAccess, "%s. A code works once and for a short time; if it has expired or was used, run `hop share` again", p.Message)
 		}

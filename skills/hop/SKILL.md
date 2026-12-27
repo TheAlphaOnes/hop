@@ -15,6 +15,7 @@ commands, jobs and small files. Use the command line below for git, for pipes an
 
 ```sh
 hop list --json          # the machines, by name
+hop status --json        # which ones answer, their mode, and how to fix what is wrong
 hop info box --json      # system, mode, network, shared folder, load
 ```
 
@@ -94,6 +95,15 @@ takes a program with arguments, not a line for a shell:
 tar -cz assets | hop exec --dir myapp box -- tar -xz
 ```
 
+## Show a web app
+
+```sh
+hop start --dir myapp box "npm run dev"
+hop open --no-browser box:3000           # prints an address for this computer, and stays until it is stopped
+```
+
+Run `hop open` in the background, and give the user the address that it prints, or test the page with it yourself.
+
 ## Hand over a whole task
 
 `hop agent` starts Claude Code or Codex on the machine. It can't ask anything and knows nothing
@@ -118,6 +128,7 @@ before you tell the user that it is done.
 | needs approval | Give the user the `hop approve <id>` line to run on that machine, wait, then run the same command again |
 | read-only, or no sandbox | The owner changes it there with `hop mode sandbox`, or `hop mode full` for a server or container that is all for agents |
 | a program or the network is missing in the sandbox | The owner runs `hop allow <program>` or `hop network <host>` there |
+| the owner refused this command | Don't ask again. Tell the user, and find another way together |
 | can't reach the machine | See if it is on, and in the same network or Tailscale. `hop address box <new address>` if it moved |
 | doesn't accept this computer | The access was taken away. The user shares again |
 
@@ -130,7 +141,13 @@ the user did not say it.
 
 ## Pair a machine
 
-Two commands, one on each side. The user usually runs the first, because you are not on that machine yet:
+If the user can log in with SSH and without a password, one command does it all. Ask first which mode they want:
+
+```sh
+hop add --name box --mode sandbox root@server    # installs hop there if it is missing
+```
+
+Otherwise two commands, one on each side. The user usually runs the first, because you are not on that machine yet:
 
 ```sh
 hop share --direct                 # there: prints a code. Add --mode full if the machine is all for agents

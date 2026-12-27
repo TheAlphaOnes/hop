@@ -41,6 +41,10 @@ func needApproval(want Approval) error {
 				continue
 			}
 			if a.same(want) {
+				if a.Denied {
+					wait = proto.NewProblem(proto.Forbidden, "the owner refused this command; don't ask for it again")
+					return nil
+				}
 				if a.Approved {
 					delete(s.Approvals, id)
 					return nil
@@ -48,7 +52,7 @@ func needApproval(want Approval) error {
 				wait = approvalError(id)
 				return nil
 			}
-			if a.Peer == want.Peer {
+			if a.Peer == want.Peer && !a.Denied {
 				pending++
 			}
 		}
@@ -71,11 +75,25 @@ func needApproval(want Approval) error {
 func Allow(id string, seen Approval) error {
 	return updateState(func(s *State) error {
 		now, ok := s.Approvals[id]
-		if !ok || !now.same(seen) {
+		if !ok || now.Denied || !now.same(seen) {
 			return errors.New("it is no longer waiting")
 		}
 		now.Approved = true
 		s.Approvals[id] = now
+		return nil
+	})
+}
+
+// Deny keeps the answer until the question would have expired, so that the agent
+// hears it when it asks again.
+func Deny(id string) error {
+	return updateState(func(s *State) error {
+		a, ok := s.Approvals[id]
+		if !ok || a.Denied || time.Now().After(a.Expires) {
+			return errors.New("nothing with this id is waiting")
+		}
+		a.Denied, a.Approved = true, false
+		s.Approvals[id] = a
 		return nil
 	})
 }

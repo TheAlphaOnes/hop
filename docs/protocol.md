@@ -93,6 +93,9 @@ All others: `logs` first sends output as above. Then one last line.
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, and for agents `agent`, `task`, `branch` |
 | `logs` | `session` as above, and `pos` for the next `from` |
+| `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
+
+`info` with `quick` leaves out `load`, which takes a moment to find out.
 
 An error can come at any time, as the last line:
 

@@ -13,7 +13,7 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/session"
 )
 
-func (c *visit) info(proto.Request) error {
+func (c *visit) info(req proto.Request) error {
 	host, _ := os.Hostname()
 	i := proto.Info{Name: host, System: runtime.GOOS, Arch: runtime.GOARCH, Hop: proto.Hop,
 		Mode: c.grant.Mode, Network: c.grant.Network, Folder: c.state.Workspace, Read: c.grant.Read, Hosts: c.grant.Hosts, Logins: c.grant.Logins}
@@ -30,6 +30,9 @@ func (c *visit) info(proto.Request) error {
 		}
 	}
 	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.Sessions, int(c.grant.Limits.MaxTime().Seconds()), c.grant.Limits.MaxOutput()
+	if req.Quick {
+		return proto.SendOK(c.out, i)
+	}
 	// Names of programs only. Their arguments can hold secrets.
 	top, disk := "ps -Ao pid,pcpu,pmem,comm -r | head -11", `df -h / "$1" | awk '!seen[$0]++'`
 	if runtime.GOOS == "android" {

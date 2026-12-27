@@ -3,6 +3,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,13 +19,14 @@ type MachineEntry struct {
 	Address string `json:"address"`
 	Port    int    `json:"port"`
 	User    string `json:"user"`
+	Via     string `json:"via"` // direct or ssh
 }
 
 func MachineList() ([]MachineEntry, error) {
 	all, err := loadMachines()
 	list := []MachineEntry{}
 	for name, m := range all {
-		list = append(list, MachineEntry{name, m.Address, m.Port, m.User})
+		list = append(list, MachineEntry{name, m.Address, m.Port, m.User, cmp.Or(m.Via, "ssh")})
 	}
 	slices.SortFunc(list, func(a, b MachineEntry) int {
 		if a.Name < b.Name {
@@ -43,6 +45,7 @@ func knownHostPath(name string) string { return filepath.Join(store.Home, "keys"
 type Target struct {
 	Name, key, hostFile string
 	Machine
+	fresh bool // don't use a connection that is there, because it may be dead
 }
 
 func FindMachine(name string) (Target, error) {
@@ -54,7 +57,7 @@ func FindMachine(name string) (Target, error) {
 	if !ok {
 		return Target{}, proto.NewProblem(proto.NotFound, "there is no machine %q; see `hop list`", name)
 	}
-	return Target{name, keyPath(name), knownHostPath(name), m}, nil
+	return Target{Name: name, key: keyPath(name), hostFile: knownHostPath(name), Machine: m}, nil
 }
 
 func forgetMachine(name string) error {

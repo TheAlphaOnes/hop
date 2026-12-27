@@ -119,6 +119,16 @@ func Autostart(listen string) (when string, err error) {
 	return "with the machine", nil
 }
 
+// StartsAgain says whether the system starts hop serve by itself.
+func StartsAgain() bool {
+	home, ok := usualHome()
+	if !ok {
+		return false
+	}
+	_, err := os.Stat(startFileIn(home, runtime.GOOS).path)
+	return err == nil
+}
+
 // NoAutostart leaves alone what runs now.
 func NoAutostart() error {
 	_, err := removeAutostart()

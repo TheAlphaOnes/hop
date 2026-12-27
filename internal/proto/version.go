@@ -1,3 +1,3 @@
 package proto
 
-const Hop = "0.4.0"
+const Hop = "0.5.0"

@@ -21,19 +21,22 @@ what a remote agent needs comes first.
 - Windows for the computer with your agent
 - Full rights for servers and containers, without questions and time limits
 - Android (Termux) as a machine to control
+- `hop add root@server` installs and pairs in one step
+- `hop status`, which finds what is wrong, and `hop setup` for seven agents
+- `hop open box:3000`: a port of the machine in your browser
+- Requests over SSH share one connection
 
 ## Next
 
-1. **One connection for all.** Each request makes a new connection now. A
-   shared one makes small requests several times faster.
+1. **One connection for all, also when direct.** With SSH, requests share one already. Direct ones still make
+   a new one each.
 2. **Tell when it is done.** A command of yours that runs when a job ends, for a
    notice on your phone or in your harness.
 3. **Approve from anywhere.** On your phone or Mac, with Touch ID. The agent must
    not be able to press the button.
 4. **A way back.** A remote agent uses tools of the harness on your computer,
    such as its MCP server. One channel in the session, only to what you name.
-5. **Look at what it built.** `hop open box:3000` brings a port of the sandbox to
-   your browser.
+5. **Several addresses for one machine.** The one at home when you are at home, Tailscale when not.
 
 ## Then: a harder sandbox
 

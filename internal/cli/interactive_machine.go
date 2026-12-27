@@ -11,8 +11,8 @@ import (
 	"os/signal"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
-	"time"
 
 	"github.com/TheAlphaOnes/hop/internal/keys"
 	"github.com/TheAlphaOnes/hop/internal/machine"
@@ -87,7 +87,7 @@ func guidedShare(ctx context.Context, l *lines) error {
 		fmt.Println("Give an IP address, a domain or a Tailscale name.")
 	}
 	fmt.Println()
-	code, err := share(o)
+	code, err := share(o, false)
 	if err != nil {
 		return err
 	}
@@ -149,15 +149,7 @@ func accessHere() string {
 	return text
 }
 
-func waiting(s *machine.State) int {
-	n := 0
-	for _, a := range s.Approvals {
-		if !a.Approved && time.Now().Before(a.Expires) {
-			n++
-		}
-	}
-	return n
-}
+func waiting(s *machine.State) int { return len(questions(s)) }
 
 // manageHere is for the owner of a machine that others control.
 func manageHere(ctx context.Context, l *lines) error {
@@ -176,7 +168,7 @@ func manageHere(ctx context.Context, l *lines) error {
 		fmt.Print("\nWhat runs:\n\n")
 		hop("running")
 		if waiting(s) > 0 {
-			fmt.Print("\nWaiting for your yes; type approve and the id:\n\n")
+			fmt.Print("\nWaiting for your yes; type approve or deny, and the id:\n\n")
 			hop("approve")
 		}
 		fmt.Print("\nA number changes that computer. log: what agents did. kill: stop all that runs. back.\n\n")
@@ -194,7 +186,11 @@ func manageHere(ctx context.Context, l *lines) error {
 		switch _, scanErr := fmt.Sscanf(answer, "approve %s", &id); {
 		case scanErr == nil:
 			hop("approve", id)
-		case answer == "log", answer == "kill":
+		case strings.HasPrefix(answer, "deny "):
+			hop("approve", "--deny", strings.TrimSpace(answer[5:]))
+		case answer == "log":
+			hop("log", "-n", "30")
+		case answer == "kill":
 			hop(answer)
 		case answer == "", answer == "back", answer == "quit":
 			return nil

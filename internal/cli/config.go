@@ -34,7 +34,7 @@ func followAutostart() error {
 }
 
 func configCommand() *cobra.Command {
-	var reset bool
+	var reset, asJSON bool
 	c := &cobra.Command{Use: "config [setting] [value]", Short: "Show or change the settings of hop", Args: cobra.MaximumNArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if reset && len(args) != 1 {
@@ -63,6 +63,13 @@ func configCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if asJSON {
+				values := map[string]string{}
+				for _, s := range machine.SettingList {
+					values[s.Name] = all.Get(s.Name)
+				}
+				return printJSON(values)
+			}
 			if len(args) > 0 {
 				s, err := machine.FindSetting(args[0])
 				if err != nil {
@@ -88,6 +95,7 @@ func configCommand() *cobra.Command {
 			fmt.Printf("\n* changed by you. Rights and limits are in `hop mode`.\n")
 			return nil
 		}}
+	jsonFlag(c, &asJSON)
 	c.Flags().BoolVar(&reset, "reset", false, "back to the standard")
 	return c
 }

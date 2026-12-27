@@ -72,6 +72,8 @@ type Request struct {
 	From    int64             `json:"from,omitempty"`
 	Max     int64             `json:"max,omitempty"`
 	Watch   bool              `json:"watch,omitempty"`
+	Port    int               `json:"port,omitempty"`
+	Quick   bool              `json:"quick,omitempty"`  // info without the load, which takes a moment
 	Agent   *Agent            `json:"agent,omitempty"`  // in place of command
 	Logins  []string          `json:"logins,omitempty"` // keys of the owner to use, unseen
 }

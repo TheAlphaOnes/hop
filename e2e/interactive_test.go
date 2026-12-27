@@ -98,7 +98,7 @@ func TestBothSidesByQuestions(t *testing.T) {
 
 	client := r.terminal(r.agent,
 		"What is this computer?", "\r",
-		"Code: ", "nonsense\r",
+		"Code or login: ", "nonsense\r",
 		"a code begins with hop_", "hop add {code}\r",
 		"Name for this machine [box]", "work\r",
 		"Connected to work", "",

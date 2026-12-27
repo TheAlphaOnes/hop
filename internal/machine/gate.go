@@ -69,7 +69,7 @@ func gate(pairID, peerID string, in *bufio.Reader, out *proto.Lines) error {
 	c := &visit{state: s, peer: peerID, grant: s.GrantOf(peerID), who: peer.Name + " (" + peerID + ")", in: in, out: out}
 	handler, known := map[string]func(proto.Request) error{
 		"unpair": c.unpair, "info": c.info, "list": c.files, "read": c.files, "write": c.files,
-		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop,
+		"start": c.start, "attach": c.attach, "sessions": c.sessions, "logs": c.logs, "stop": c.stop, "connect": c.connect,
 	}[req.Op]
 	if !known {
 		return proto.NewProblem(proto.BadRequest, "unknown request")
@@ -107,6 +107,8 @@ func describe(req proto.Request) string {
 			d += " [variables: " + strings.Join(names, " ") + "]"
 		}
 		return d
+	case "connect":
+		return fmt.Sprintf("port %d", req.Port)
 	case "attach", "logs", "stop":
 		return req.Session
 	}

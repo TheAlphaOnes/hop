@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,32 +91,74 @@ func askName(l *lines, code string) (string, error) {
 }
 
 func addCommand() *cobra.Command {
-	var name string
-	c := &cobra.Command{Use: "add [code]", Short: "Add a machine with its code",
-		Example: "  hop add hop_...     the code is from `hop share` on the machine", Args: cobra.ArbitraryArgs,
+	var o client.InviteOptions
+	var asJSON bool
+	c := &cobra.Command{Use: "add [<code>|<user>@<server>]", Short: "Add a machine: with its code, or with your SSH login", Args: cobra.ArbitraryArgs,
+		Long:    "Add a machine, in one of two ways:\n\n  hop add hop_...        with the code that `hop share` prints on it\n  hop add root@server    with your SSH login: hop installs itself there and shares the machine.\n                         After this, it uses a key of its own that can only start hop",
+		Example: "  hop add --name box hop_...\n  hop add --mode full root@203.0.113.5\n  hop add myserver           a name from ~/.ssh/config",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && inTerminal() {
 				return leaving(guidedAdd(cmd.Context(), newLines()))
 			}
 			if len(args) == 0 {
-				return errors.New("give the code that `hop share` prints: hop add hop_...")
+				return errors.New("give the code that `hop share` prints, or a login such as root@server")
 			}
-			code := strings.Join(args, "")
-			if name == "" && inTerminal() {
-				var err error
-				if name, err = askName(newLines(), code); err != nil {
-					return leaving(err)
-				}
+			var l *lines
+			if inTerminal() && !asJSON {
+				l = newLines()
 			}
-			n, err := client.AddMachine(cmd.Context(), code, name)
+			name, err := addAny(cmd.Context(), l, strings.Join(args, ""), o)
 			if err != nil {
-				return err
+				return leaving(err)
 			}
-			fmt.Printf("Connected to %s. It stays connected; you never need this code again.\n\nTry it:              hop run %s \"uname -a\"\nAdd to Claude Code:  claude mcp add --scope user hop -- hop mcp && hop skill claude\nAdd to Codex:        codex mcp add hop -- hop mcp && hop skill codex\n", n, n)
+			if asJSON {
+				return printJSON(map[string]string{"name": name})
+			}
+			fmt.Printf("Connected to %s. It stays connected.\n\nTry it:                hop run %s \"uname -a\"\nLet your agents in:    hop setup\n", name, name)
 			return nil
 		}}
-	c.Flags().StringVar(&name, "name", "", "name for the machine here (default: asks, or takes that of the machine)")
+	c.Flags().StringVar(&o.Name, "name", "", "name for the machine here (default: asks, or takes that of the machine)")
+	c.Flags().StringVar(&o.Mode, "mode", "", "with a login: what this computer may do there: full, sandbox, host or read-only")
+	c.Flags().IntVar(&o.Port, "port", 0, "with a login: port of SSH (default that of your SSH settings)")
+	jsonFlag(c, &asJSON)
 	return c
+}
+
+// addAny takes a code or a login. It asks for what is missing if there is somebody
+// to ask, which l says.
+func addAny(ctx context.Context, l *lines, text string, o client.InviteOptions) (string, error) {
+	if client.IsDestination(text) {
+		if o.Name != "" { // before anything happens on the machine
+			if err := client.CheckNewName(o.Name); err != nil {
+				return "", err
+			}
+		}
+		if o.Ask = l != nil; o.Ask && o.Mode == "" {
+			modes := []string{"full", "sandbox", "read-only"}
+			n, err := l.choose("What may agents do on this machine?", 0,
+				"Everything that this login can, without asking. For a server that is theirs", "Work in a sandbox that can change only one folder", "Only look")
+			if err != nil {
+				return "", err
+			}
+			o.Mode = modes[n]
+			fmt.Println()
+		}
+		fmt.Fprintf(os.Stderr, "Logging in to %s ...\n", text)
+		code, err := client.Invite(ctx, text, o)
+		if err != nil {
+			return "", err
+		}
+		text = code.String()
+	} else if o.Mode != "" || o.Port != 0 {
+		return "", errors.New("--mode and --port are for a login; a code has them in it already")
+	}
+	if o.Name == "" && l != nil {
+		var err error
+		if o.Name, err = askName(l, text); err != nil {
+			return "", err
+		}
+	}
+	return client.AddMachine(ctx, text, o.Name)
 }
 
 func listCommand() *cobra.Command {
@@ -155,7 +198,7 @@ func printJSON(v any) error {
 
 // sayNoMachines goes to the error output, so that scripts still see an empty list.
 func sayNoMachines() {
-	fmt.Fprintln(os.Stderr, "No machines yet. Run `hop share` on one, and paste here what it prints.")
+	fmt.Fprintln(os.Stderr, "No machines yet. Add one with `hop add root@server`, or run `hop share` on it.")
 }
 
 func infoCommand() *cobra.Command {

@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -40,6 +41,10 @@ func stayFlag(c *cobra.Command, stay *bool) {
 // afterChange stops what runs, because less rights must also count for that.
 func afterChange(peer string, less, stay bool) error {
 	tellOwn(peer)
+	return stopIfLess(peer, less, stay)
+}
+
+func stopIfLess(peer string, less, stay bool) error {
 	if !less || stay {
 		return nil
 	}
@@ -62,7 +67,7 @@ func tellSandbox(mode string) {
 }
 
 func modeCommand() *cobra.Command {
-	var network, stay bool
+	var network, stay, asJSON bool
 	var peer string
 	var limits machine.Limits
 	c := &cobra.Command{Use: "mode [read-only|sandbox|host|full]", Short: "Show or change what agents can do here", Args: cobra.MaximumNArgs(1),
@@ -92,12 +97,16 @@ func modeCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if asJSON {
+				return errors.Join(printJSON(map[string]any{"rights": g, "folder": s.Workspace}), stopIfLess(peer, less, stay))
+			}
 			fmt.Printf("mode: %s\nshared folder: %s\nlimits: %s\n", g, s.Workspace, g.Limits)
 			tellSandbox(g.Mode)
 			return afterChange(peer, less, stay)
 		}}
 	forPeer(c, &peer)
 	stayFlag(c, &stay)
+	jsonFlag(c, &asJSON)
 	c.Flags().BoolVar(&network, "network", false, "let sandboxed commands use the whole network, also that of your home and of this machine (see `hop network` for less)")
 	c.Flags().IntVar(&limits.Sessions, "max-sessions", 0, "how many sessions a computer can have at once (0: no limit)")
 	c.Flags().IntVar(&limits.Hours, "max-hours", 0, "how long a session can run (0: no limit)")

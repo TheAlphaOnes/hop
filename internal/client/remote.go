@@ -120,6 +120,7 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 			contact, wait, lost = time.Now(), 500*time.Millisecond, false
 		}
 		tries++
+		r.target.fresh = true
 		r.mu.Lock()
 		begun, keep := r.begun, r.keep
 		r.mu.Unlock()

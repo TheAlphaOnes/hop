@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/TheAlphaOnes/hop/internal/api"
 	"github.com/TheAlphaOnes/hop/internal/mcpserver"
@@ -47,11 +48,11 @@ func rootCommand() *cobra.Command {
 		Long: `hop lets your coding agents work on your other computers.
 
 Alone, hop asks what you want to do. Or get started with:
-  hop share --direct        on the server or container; prints a code
-  hop add <code>            on the computer with your agent, once
+  hop add root@server       connects a server that you can log in to with SSH
   hop run <machine> "ls"    that's it
+  hop setup                 lets Claude Code, Codex and others use it
 
-A server that is all for agents: hop share --direct --mode full`, Version: proto.Hop,
+For any other machine: hop share --direct there, and hop add <code> here.`, Version: proto.Hop,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if inTerminal() {
 				return menu(cmd.Context())
@@ -94,11 +95,11 @@ A server that is all for agents: hop share --direct --mode full`, Version: proto
 		}
 	}
 	add("machine", machineCommands()...)
-	add("agent", addCommand(), listCommand(), renameCommand(), addressCommand(), infoCommand(), removeCommand())
+	add("agent", addCommand(), listCommand(), statusCommand(), renameCommand(), addressCommand(), infoCommand(), removeCommand(), updateCommand())
 	add("work", jobCommands()...)
-	add("work", shellCommand(), copyCommand(), filesCommand(), agentCommand(), gitCommand())
+	add("work", shellCommand(), copyCommand(), filesCommand(), openCommand(), agentCommand(), gitCommand())
 
-	add("program", skillCommand())
+	add("program", setupCommand(), skillCommand())
 	add("program", &cobra.Command{Use: "mcp", Short: "Serve the machines to an agent (the agent starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return mcpserver.Serve(cmd.Context()) }})
 	add("program", &cobra.Command{Use: "api", Short: "Serve one request to a program (the SDKs start this)", Args: cobra.NoArgs,
@@ -117,6 +118,9 @@ A server that is all for agents: hop share --direct --mode full`, Version: proto
 // explainArguments shows how a command is used when its arguments are wrong,
 // because "requires at least 2 arg(s)" helps nobody.
 func explainArguments(c *cobra.Command) {
+	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		f.Usage = strings.ReplaceAll(f.Usage, "`", "'") // in backticks, it would be taken for the name of the value
+	})
 	if check := c.Args; check != nil && !c.Hidden {
 		c.Args = func(c *cobra.Command, args []string) error {
 			err := check(c, args)
