@@ -27,6 +27,7 @@ changed is here. Computers with different versions of hop work together, see
 
 ### Fixed
 
+- Without SSH, hop could hang for ever when the network died while it sent something. Now it connects again.
 - SDKs for TypeScript and Go: a start that was given up at a bad moment could leave its command running.
 - `hop jobs` no longer shows steps of hop itself for a moment, such as sending your files.
 
