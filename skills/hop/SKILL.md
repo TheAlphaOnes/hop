@@ -211,7 +211,7 @@ A link is a lasting key on another server, so make one only when the user asks.
 | Message | Do |
 |---|---|
 | needs approval | Give the user the `hop approve <id>` line to run on that machine, wait, then run the same command again |
-| read-only, or no sandbox | The owner changes it there with `hop mode sandbox`, or `hop mode full` for a server or container that is all for agents |
+| read-only, or no sandbox | The owner changes it there with `hop mode sandbox` |
 | a program or the network is missing in the sandbox | The owner runs `hop allow <program>` or `hop network <host>` there |
 | the owner refused this command | Don't ask again. Tell the user, and find another way together |
 | nothing on this machine would start the job again | There is no systemd or `hop serve` that could. Start it without `--restart`, and tell the user |
@@ -234,17 +234,19 @@ If the user can log in with SSH and without a password, one command does it all.
 hop add --name box --mode sandbox root@server    # installs hop there if it is missing
 ```
 
-Otherwise two commands, one on each side. The user usually runs the first, because you are not on that machine yet:
+Otherwise the user runs two commands, one on each side:
 
 ```sh
-hop share --direct                 # there: prints a code. Add --mode full if the machine is all for agents
-hop add --name box hop_...         # here
+hop share --direct --mode sandbox  # there: prints a code
+hop add                            # here, in the user's own terminal: asks for the code and a name
 ```
 
-- Let the user choose `--mode full`: it takes away the sandbox and all questions.
-- Always pass `--name` and flags. Without them, `hop`, `hop add` and `hop share` ask questions in a terminal,
+- The code is a password until it is used, within 10 minutes. It is best typed by the user and not sent to you. If they
+  gave it to you and want you to pair, use `hop add --name box <code>`, and don't write it into files or repeat it.
+- `sandbox` is the mode to suggest. `full` takes away the sandbox and all questions, so it is only the user's own choice,
+  for a machine that is all for agents.
+- When you run them yourself, always pass `--name` and flags. Without them, `hop`, `hop add` and `hop share` ask questions in a terminal,
   which would block you.
-- The code is a password until it is used, within 10 minutes. Don't write it into files or repeat it.
 - In a container: `docker run -d --init -p 4670:4670 ... hop serve`, then
   `docker exec <container> hop share --direct --name box --address <address of the host>`.
 

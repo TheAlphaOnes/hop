@@ -9,7 +9,7 @@ Pair once. No accounts, no cloud, no time limits.
 
 [![Release](https://img.shields.io/github/v/release/TheAlphaOnes/hop?color=black)](https://github.com/TheAlphaOnes/hop/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-black)](LICENSE)
-[![skills.sh](https://skills.sh/b/TheAlphaOnes/hop)](https://skills.sh/thealphaones/hop)
+[![skills.sh](https://img.shields.io/badge/skills.sh-hop-black)](https://skills.sh/thealphaones/hop)
 
 [Install](#install) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Access](#access) · [Guide](docs/guide.md)
 
