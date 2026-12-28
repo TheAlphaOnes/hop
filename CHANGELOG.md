@@ -19,6 +19,9 @@ changed is here. Computers with different versions of hop work together, see
   the kernel ends work of hop before SSH or a database when no memory is left.
 - `hop watch`, `hop status` and a notice on your phone say when a machine is overloaded, and which job takes the most.
   `hop jobs` shows the memory of each job, and `@any` takes an overloaded machine last. Also in the protocol and the SDKs.
+- `hop link web db`: one machine works on another without your computer in between, and never with more rights than yours.
+  `hop agent --machines` gives the agent there hop as a tool, so it can hand work on. See
+  [the guide](docs/guide.md#work-from-machine-to-machine).
 
 ### Fixed
 

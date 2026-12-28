@@ -155,6 +155,9 @@ hop fetch --apply --chat box "$job"      # brings the work and the chat back
 For a web app, add `--browser`: the agent can then open the page there, click and take pictures. The machine needs
 `agent-browser` for it, and hop says so when it is missing.
 
+When the user linked machines (`hop link web db`), `hop agent --machines web claude "..."` lets the agent on `web` work on `db`
+by itself. A link is a lasting key on another server, so make one only when the user asks. (MCP: `other_machines`.)
+
 ## When hop says no
 
 | Message | Do |

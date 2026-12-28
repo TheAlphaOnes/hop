@@ -160,7 +160,7 @@ func manageHere(ctx context.Context, l *lines) error {
 		}
 		fmt.Print("\nWho has access:\n\n")
 		for i, p := range peers {
-			fmt.Printf("  %d  %s, since %s\n     %s\n", i+1, proto.Printable(p.Name), p.Added.Local().Format("2006-01-02"), s.GrantOf(p.id))
+			fmt.Printf("  %d  %s, since %s\n     %s%s\n", i+1, proto.Printable(p.Name), p.Added.Local().Format("2006-01-02"), s.GrantOf(p.id), through(s, p.Peer))
 		}
 		if len(peers) == 0 {
 			fmt.Println("  nobody")

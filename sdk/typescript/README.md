@@ -102,6 +102,8 @@ runs without questions, in the sandbox, and never sees the key.
 - `continue: job.id` continues the same conversation in its folder and branch.
 - `browser: true` gives it a browser on the machine, to look at the web app it
   works on.
+- `machines: true` lets it work on the machines that its own is linked to with
+  `hop link`.
 - Other `AgentTask` fields: `model`, `budget` (US dollars, Claude only), and
   `json` (the agent's events as JSON lines instead of text). `agent` can be
   `"claude"`, `"codex"`, or another name the machine knows.

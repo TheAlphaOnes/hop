@@ -144,6 +144,18 @@ of an agent is a branch there, `hop fetch` gets it, and `--apply` merges it into
 `refs/hop/applied` what it applied, so that a second time brings only what is new. The sessions that hop needs for its own
 steps are forgotten as soon as the client saw their end, so `hop jobs` shows only your work.
 
+### From machine to machine
+
+`hop link web db` needs nothing new between the machines. The client starts `hop share --link` on db and `hop add` on web, each in a
+session, and adds the addresses of db that it knows. After that, web is a paired computer of db like any other, with a key of its own.
+
+What is new is one field on db: `under`, the computer in whose session the code was made. The gate cuts the rights of web down to
+those of that computer for each request, and so on up to the first one. To revoke one takes away all under it. The code is in
+`internal/machine/under.go`.
+
+An agent with `agent.machines` gets `hop mcp` of its own machine. `HOP_DEPTH` in its session counts the machines on the way, and a gate
+refuses the fifth.
+
 ### No time limits on work
 
 Only getting in has a time: a code, a handshake, an approval. A paired computer stays

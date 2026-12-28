@@ -164,6 +164,22 @@ started is out of its reach there; with full access it is not. The sandbox of a 
 To see the app yourself, use `hop open`. To give the browser of a machine to the agent on *your* computer, where the
 machine has full access: `claude mcp add box-browser -- hop exec box -- agent-browser mcp`.
 
+### Work from machine to machine
+
+An agent on one server can use another one, without your computer in between:
+
+```sh
+hop link web db --mode sandbox           # web can work on db now, in the sandbox there
+hop agent --machines web claude "run the slow tests on db, and fix what fails"
+hop link --remove web db
+```
+
+- It needs full rights on both, because a sandbox can't keep the key. Without them, the owner of `db` runs `hop share --mode sandbox`
+  there, and the owner of `web` runs `hop add` with the code.
+- On `db`, `web` never gets more rights than your computer has, also when you change them later. When you remove `db` here, `web` loses it too.
+- The two must reach each other. If they can't, give `db` an address that works from `web`: `hop address db --add 10.0.0.5`.
+- `hop peers` on `db` shows who linked whom.
+
 ### When an agent takes too much
 
 One session can have 90% of the memory of a machine. One that wants more is ended, so that you can still reach the machine.

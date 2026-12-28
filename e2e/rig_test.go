@@ -169,6 +169,12 @@ func newRig(t *testing.T) *rig { return newRigVia(t, allDirect()) }
 func newRigVia(t *testing.T, direct bool) *rig {
 	t.Helper()
 	t.Parallel()
+	return oneMoreRig(t, direct)
+}
+
+// oneMoreRig is for a test that has one already.
+func oneMoreRig(t *testing.T, direct bool) *rig {
+	t.Helper()
 	if _, err := os.Stat("/usr/sbin/sshd"); err != nil && !direct {
 		t.Skip("no sshd")
 	}

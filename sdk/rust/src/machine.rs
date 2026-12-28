@@ -122,6 +122,8 @@ pub struct Agent {
     pub json: bool,
     /// A browser on the machine, to look at the web app that it works on.
     pub browser: bool,
+    /// It can work on the machines that its own is linked to (`hop link`). Needs full rights there.
+    pub machines: bool,
     /// A file in the shared folder with a talk of this agent, to go on with it, or
     /// empty. The machine takes it away when it was used. Not together with
     /// [`Agent::continues`].

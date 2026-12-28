@@ -41,7 +41,7 @@ except the output that the user asked for.
 
 ## Levels
 
-A gate names in the `can` of `info` what it knows: each `op`, and `terminal`, `agent`, `browser` and `chat` for what a `start` can have. A
+A gate names in the `can` of `info` what it knows: each `op`, and `terminal`, `agent`, `browser`, `chat` and `machines` for what a `start` can have. A
 client should look there and not at the name or the version of the program.
 
 | Level | The gate can | For |

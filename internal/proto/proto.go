@@ -19,6 +19,7 @@ type Agent struct {
 	JSON     bool    `json:"json,omitempty"`     // its own events in place of text
 	Chat     string  `json:"chat,omitempty"`     // file in the shared folder with a talk to go on with; the machine takes it away
 	Browser  bool    `json:"browser,omitempty"`  // it can open web pages, such as the app that it works on
+	Machines bool    `json:"machines,omitempty"` // it can work on the machines that its own machine knows
 }
 
 func (e End) String() string {
@@ -49,6 +50,8 @@ const (
 	// Both sides send something at least this often, so a dead connection shows.
 	PingEvery = 15 * time.Second
 	DeadAfter = 60 * time.Second
+	// DepthVariable tells hop in a session through how many machines the work came.
+	DepthVariable = "HOP_DEPTH"
 )
 
 // Request is the first line of a connection.
@@ -82,6 +85,8 @@ type Request struct {
 
 	Tail  int64 `json:"tail,omitempty"`  // with attach: only about the last bytes, in place of from
 	Aside bool  `json:"aside,omitempty"` // with start: a step of hop itself, forgotten once its end was seen
+
+	Depth int `json:"depth,omitempty"` // with start: through how many machines this work came already
 
 	Terminal *Terminal `json:"terminal,omitempty"` // with start: a terminal in place of pipes
 }

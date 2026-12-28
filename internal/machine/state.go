@@ -17,6 +17,7 @@ type Peer struct {
 	Grant *Grant    `json:"grant,omitempty"` // instead of the one of the machine
 	Code  string    `json:"code,omitempty"`  // id of the code that it used
 	Key   string    `json:"key,omitempty"`   // for direct connections. With SSH, it is in authorized_keys
+	Under string    `json:"under,omitempty"` // the computer that let it in, see under.go
 }
 
 type Approval struct {
@@ -39,15 +40,9 @@ type State struct {
 	Pairs          map[string]time.Time `json:"pairs,omitempty"`
 	PairKeys       map[string]string    `json:"pair_keys,omitempty"`  // of codes for direct connections
 	PairModes      map[string]string    `json:"pair_modes,omitempty"` // of codes that give a mode of their own
+	PairUnder      map[string]string    `json:"pair_under,omitempty"` // of codes that a computer made for another one
 	Peers          map[string]Peer      `json:"peers,omitempty"`
 	Approvals      map[string]Approval  `json:"approvals,omitempty"`
-}
-
-func (s *State) GrantOf(peerID string) Grant {
-	if p, ok := s.Peers[peerID]; ok && p.Grant != nil {
-		return *p.Grant
-	}
-	return s.Grant
 }
 
 func statePath() string { return filepath.Join(store.Home, "machine.json") }
@@ -65,6 +60,9 @@ func LoadState() (*State, error) {
 	}
 	if s.PairModes == nil {
 		s.PairModes = map[string]string{}
+	}
+	if s.PairUnder == nil {
+		s.PairUnder = map[string]string{}
 	}
 	if s.PairKeys == nil {
 		s.PairKeys = map[string]string{}

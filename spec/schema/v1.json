@@ -29,6 +29,7 @@
         "budget": { "type": "number", "minimum": 0 },
         "json": { "type": "boolean" },
         "browser": { "type": "boolean" },
+        "machines": { "type": "boolean" },
         "chat": { "type": "string" }
       }
     },
@@ -182,6 +183,7 @@
         "aside": { "type": "boolean" },
         "logins": { "$ref": "#/$defs/strings" },
         "agent": { "$ref": "#/$defs/agent" },
+        "depth": { "type": "integer", "minimum": 0 },
         "terminal": {
           "allOf": [{ "$ref": "#/$defs/size" }],
           "required": ["name"],

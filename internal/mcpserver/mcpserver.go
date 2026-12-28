@@ -54,6 +54,7 @@ type agentArgs struct {
 	OwnBranch      bool    `json:"own_branch,omitempty" jsonschema:"work on a git branch and copy of its own, so that several agents don't disturb each other; needs a repository in folder"`
 	ContinueJob    string  `json:"continue_job,omitempty" jsonschema:"id of an earlier job of the same agent, to go on with its talk and its folder"`
 	Browser        bool    `json:"browser,omitempty" jsonschema:"give the agent a browser on the machine, to open and check the web app that it works on"`
+	OtherMachines  bool    `json:"other_machines,omitempty" jsonschema:"let the agent work on the machines that its own machine is linked to; needs full rights"`
 	Model          string  `json:"model,omitempty"`
 	BudgetUSD      float64 `json:"budget_usd,omitempty" jsonschema:"most that it may spend; only for claude"`
 	LocalFolder    string  `json:"local_folder,omitempty" jsonschema:"a folder of this computer to take along, with what is not committed; the command starts in the copy. It must be in a git repository."`
@@ -222,7 +223,7 @@ func Serve(ctx context.Context) error {
 		if err != nil {
 			return "", err
 		}
-		agent := &proto.Agent{Name: a.Agent, Task: a.Task, Model: a.Model, Branch: a.OwnBranch, Browser: a.Browser, Continue: a.ContinueJob, Budget: a.BudgetUSD}
+		agent := &proto.Agent{Name: a.Agent, Task: a.Task, Model: a.Model, Branch: a.OwnBranch, Browser: a.Browser, Machines: a.OtherMachines, Continue: a.ContinueJob, Budget: a.BudgetUSD}
 		req := proto.Request{ID: proto.LongID(), Dir: a.Folder, Timeout: a.TimeoutSeconds, Agent: agent}
 		here, note, err := bring(ctx, t, a.LocalFolder, &req)
 		if err != nil {

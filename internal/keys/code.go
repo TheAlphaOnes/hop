@@ -34,8 +34,8 @@ type Code struct {
 	Also []string `json:"o,omitempty"`
 }
 
-// maxAlso keeps a code short enough to paste, and the race for an address small.
-const maxAlso = 8
+// MaxAlso keeps a code short enough to paste, and the race for an address small.
+const MaxAlso = 8
 
 var (
 	NameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
@@ -64,7 +64,7 @@ func (c Code) Validate() error {
 		return errors.New("this code is from a newer hop; update hop on this computer")
 	case c.Port < 1 || c.Port > 65535:
 		return fmt.Errorf("bad port %d", c.Port)
-	case len(c.Also) > maxAlso:
+	case len(c.Also) > MaxAlso:
 		return errors.New("the code has too many addresses")
 	}
 	for _, a := range c.Also {

@@ -49,6 +49,7 @@ var checks = []check{
 	{"news", []string{"watch", "attach"}, "a watch tells what lives, and then what starts and ends", news},
 	{"files", []string{"list", "read", "write"}, "a file that is written can be listed and read", files},
 	{"files", []string{"list", "read", "write"}, "nobody gets out of the shared folder with ..", outside},
+	{"machines", []string{"machines"}, "work that came through too many machines is refused", tooDeep},
 	{"terminal", []string{"terminal"}, "a session with a terminal has one, of the right size", terminal},
 }
 
@@ -587,6 +588,11 @@ func outside(g *gate) error {
 		}
 	}
 	return refused(g.one(object{"op": "read", "path": strings.Repeat("../", 30) + "etc/passwd"}, nil), "forbidden", "not_found", "bad_request")
+}
+
+func tooDeep(g *gate) error {
+	_, err := g.run(object{"command": sh("true"), "depth": 1000})
+	return refused(err, "forbidden")
 }
 
 func terminal(g *gate) error {

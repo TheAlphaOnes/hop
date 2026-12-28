@@ -4,6 +4,7 @@ package machine
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,7 +31,10 @@ func pair(id string, req proto.Request) error {
 		if time.Now().After(expires) {
 			return proto.NewProblem(proto.NoAccess, "this code has expired; run `hop share` again")
 		}
-		p := Peer{Name: name, Added: time.Now().UTC(), Code: id}
+		p := Peer{Name: name, Added: time.Now().UTC(), Code: id, Under: s.PairUnder[id]}
+		if _, known := s.Peers[p.Under]; p.Under != "" && !known {
+			return proto.NewProblem(proto.NoAccess, "the computer that made this code has no access any more")
+		}
 		if mode, own := s.PairModes[id]; own {
 			g := s.Grant
 			g.Mode, p.Grant = mode, &g
@@ -54,6 +58,7 @@ func pair(id string, req proto.Request) error {
 		delete(s.Pairs, id)
 		delete(s.PairKeys, id)
 		delete(s.PairModes, id)
+		delete(s.PairUnder, id)
 		s.Peers[peerID] = p
 		return nil
 	})
@@ -63,19 +68,24 @@ func pair(id string, req proto.Request) error {
 	return audit.Note(name+" ("+peerID+")", "pair", "", "paired")
 }
 
-// Revoke takes the right away first. What fails after that can't give it back.
+// Revoke takes the right away first, also from those that came in through this
+// computer. What fails after that can't give it back.
 func Revoke(id string) error {
+	var gone, lines []string
 	keys := ""
 	err := updateState(func(s *State) error {
 		if _, ok := s.Peers[id]; !ok {
 			return noPeer(id)
 		}
-		if s.Peers[id].Key == "" {
-			keys = s.AuthorizedKeys
+		gone = s.under(id)
+		for _, id := range gone {
+			if s.Peers[id].Key == "" { // the others came in directly, so SSH knows nothing about them
+				keys, lines = s.AuthorizedKeys, append(lines, "hop-peer-"+id)
+			}
+			delete(s.Peers, id)
 		}
-		delete(s.Peers, id)
 		for k, a := range s.Approvals {
-			if a.Peer == id {
+			if slices.Contains(gone, a.Peer) {
 				delete(s.Approvals, k)
 			}
 		}
@@ -84,11 +94,14 @@ func Revoke(id string) error {
 	if err != nil {
 		return err
 	}
-	stopped := StopAll(id)
-	if keys == "" { // it came in directly, so SSH knows nothing about it
+	var stopped error
+	for _, id := range gone {
+		stopped = errors.Join(stopped, stopAll(id))
+	}
+	if keys == "" {
 		return stopped
 	}
-	err = updateState(func(*State) error { return editAuthorizedKeys(keys, "", "hop-peer-"+id) })
+	err = updateState(func(*State) error { return editAuthorizedKeys(keys, "", lines...) })
 	return errors.Join(stopped, err)
 }
 

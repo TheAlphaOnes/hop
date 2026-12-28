@@ -149,7 +149,7 @@ The names follow the language: `readFile`, `ReadFile`, `read_file`.
   path is absolute. `list` returns up to 5000 entries and sets `more` when some
   are left out.
 - **Agents:** pass an agent task (`claude` or `codex`) with `task`, `model`,
-  `branch`, `continue`, `budget`, `json` and `browser`. The owner prepares the agent once
+  `branch`, `continue`, `budget`, `json`, `browser` and `machines`. The owner prepares the agent once
   with `hop login` on the machine; it runs in the sandbox and never sees the
   key.
 - **Approvals:** a command outside the sandbox fails with `approval_required`

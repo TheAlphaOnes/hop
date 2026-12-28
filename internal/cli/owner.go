@@ -141,6 +141,14 @@ func approveCommand() *cobra.Command {
 	return c
 }
 
+// through says which computer let another one in.
+func through(s *machine.State, p machine.Peer) string {
+	if p.Under == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (linked by %s, and never more than that has)", proto.Printable(s.Peers[p.Under].Name))
+}
+
 func peersCommand() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{Use: "peers", Short: "List the computers that have access", Args: cobra.NoArgs,
@@ -154,11 +162,12 @@ func peersCommand() *cobra.Command {
 					ID    string    `json:"id"`
 					Name  string    `json:"name"`
 					Added time.Time `json:"added"`
+					Under string    `json:"under,omitempty"`
 					machine.Grant
 				}
 				list := []peer{}
 				for _, p := range all {
-					list = append(list, peer{p.id, p.Name, p.Added, s.GrantOf(p.id)})
+					list = append(list, peer{p.id, p.Name, p.Added, p.Under, s.GrantOf(p.id)})
 				}
 				return printJSON(list)
 			}
@@ -167,7 +176,7 @@ func peersCommand() *cobra.Command {
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 			for _, p := range all {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", p.id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.GrantOf(p.id))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s%s\n", p.id, p.Name, p.Added.Local().Format("2006-01-02 15:04"), s.GrantOf(p.id), through(s, p.Peer))
 			}
 			return w.Flush()
 		}}
