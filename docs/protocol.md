@@ -61,6 +61,7 @@ Fields of `agent`. The machine knows how to start it, and uses the sandbox, exce
 | `budget` | US dollars, only for `claude` |
 | `json` | true: the events of the agent as JSON lines, in place of text |
 | `browser` | true: a browser for the agent, in the same session and behind the same walls. Only if `can` has `browser`: an older gate would start the agent without it |
+| `chat` | A file in the shared folder with a talk of this agent, under the name that the agent gave it. It goes on with that talk, and the gate moves the file away or deletes it. Not together with `continue`. Only if `can` has `chat` |
 
 It uses the login with its name, unless `env` brings a key. With full rights and without such a
 login, it uses the one that the agent has on the machine.
@@ -100,10 +101,10 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load`, `cores`, `busy` |
+| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load`, `cores`, `busy` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
-| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` |
+| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` and `talk`, the id that the agent gave its talk, if it is known |
 | `logs` | `session` as above, and `pos` for the next `from` |
 | `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |

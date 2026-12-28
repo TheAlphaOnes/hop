@@ -34,7 +34,8 @@ esac`
 
 // FetchWork brings the branch of a job into the repository of a folder here, and
 // with apply also changes the files there as the job did. It gives text for people.
-func FetchWork(ctx context.Context, machine, job, folder string, apply bool) (string, error) {
+// The chat only comes along when it is wanted.
+func FetchWork(ctx context.Context, machine, job, folder string, apply, chat bool) (string, error) {
 	here, err := findRepository(ctx, folder)
 	if err != nil {
 		return "", err
@@ -73,6 +74,11 @@ func FetchWork(ctx context.Context, machine, job, folder string, apply bool) (st
 		return "", fmt.Errorf("%scould not fetch %s:\n%w", note, rec.Branch, err)
 	}
 	text, err := report(ctx, here.top, machine, job, rec.Branch, apply)
+	if err == nil && chat {
+		var said string
+		said, err = fetchChat(ctx, t, rec, folder)
+		text += said
+	}
 	return proto.Printable(note + text), err
 }
 

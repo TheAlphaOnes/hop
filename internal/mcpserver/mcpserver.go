@@ -65,6 +65,15 @@ type fetchArgs struct {
 	Job         string `json:"job" jsonschema:"id of a job of an agent with a branch"`
 	LocalFolder string `json:"local_folder" jsonschema:"a folder of this computer, in the git repository that gets the branch"`
 	Apply       bool   `json:"apply,omitempty" jsonschema:"also change the files there as the job did, all or nothing, without a commit"`
+	Chat        bool   `json:"chat,omitempty" jsonschema:"also bring the chat of the agent, so that the user can go on with it on this computer"`
+}
+
+type moveArgs struct {
+	Machine     string `json:"machine" jsonschema:"name from list_machines, or @any, @linux, @darwin, @arm64 or @linux/arm64 for the least busy one that fits"`
+	LocalFolder string `json:"local_folder" jsonschema:"the folder of this computer in which the chat began; it must be in a git repository, which goes along with what is not committed"`
+	Agent       string `json:"agent,omitempty" jsonschema:"claude or codex; the one of the newest chat by default"`
+	Chat        string `json:"chat,omitempty" jsonschema:"id of the chat; the newest one of local_folder by default"`
+	Task        string `json:"task,omitempty" jsonschema:"what to do next; by default, to finish the work"`
 }
 
 type waitArgs struct {
@@ -238,11 +247,26 @@ func Serve(ctx context.Context) error {
 		}
 		return text, nil
 	})
+	tool(s, "move_agent", "Lets Claude Code or Codex go on on a machine with a chat of this computer and its project, and returns at once with the id of the job. Only when the user asks to move the work: the chat goes along, with everything that is in it.", func(ctx context.Context, a moveArgs) (string, error) {
+		if a.LocalFolder == "" {
+			return "", errors.New("name the folder of this computer with local_folder")
+		}
+		t, chosen, err := startOn(ctx, a.Machine)
+		if err != nil {
+			return "", err
+		}
+		m := client.Move{Chat: a.Chat, Agent: proto.Agent{Name: a.Agent, Task: a.Task}}
+		id, text, err := m.Start(ctx, t, a.LocalFolder)
+		if err != nil {
+			return "", onChosen(chosen, t, err)
+		}
+		return fmt.Sprintf("%s%s\njob %s runs; use wait_for_job, and then fetch_work", chosen, text, id), nil
+	})
 	tool(s, "fetch_work", "Brings the branch of an agent's job into a git repository on this computer, and shows what it changed. With apply, the files there get those changes too.", func(ctx context.Context, a fetchArgs) (string, error) {
 		if a.LocalFolder == "" {
 			return "", errors.New("name the folder of this computer with local_folder")
 		}
-		return client.FetchWork(ctx, a.Machine, a.Job, a.LocalFolder, a.Apply)
+		return client.FetchWork(ctx, a.Machine, a.Job, a.LocalFolder, a.Apply, a.Chat)
 	})
 	tool(s, "wait_for_job", "Waits until a job or an agent is over, or until the time is up, and shows its output. Better than asking for job_output again and again.", func(ctx context.Context, a waitArgs) (string, error) {
 		t, err := client.FindMachine(a.Machine)

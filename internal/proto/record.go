@@ -42,6 +42,7 @@ type Record struct {
 	Task    string     `json:"task,omitempty"`
 	Branch  string     `json:"branch,omitempty"`
 	Thread  string     `json:"thread,omitempty"` // first job of the same talk
+	Talk    string     `json:"talk,omitempty"`   // id that the agent gave the talk, if hop knows it
 
 	Terminal bool `json:"terminal,omitempty"`
 	Aside    bool `json:"aside,omitempty"` // a step of hop itself, which is no news

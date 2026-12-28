@@ -41,7 +41,7 @@ except the output that the user asked for.
 
 ## Levels
 
-A gate names in the `can` of `info` what it knows: each `op`, and `terminal`, `agent` and `browser` for what a `start` can have. A
+A gate names in the `can` of `info` what it knows: each `op`, and `terminal`, `agent`, `browser` and `chat` for what a `start` can have. A
 client should look there and not at the name or the version of the program.
 
 | Level | The gate can | For |
@@ -52,7 +52,7 @@ client should look there and not at the name or the version of the program.
 | **files** | `list`, `read`, `write` | Small files, without a shell |
 | **terminal** | `terminal` | A real terminal |
 
-Everything else, such as `agent`, `browser`, `connect`, `ports`, `pair` and `unpair`, is optional and has no level. A gate that
+Everything else, such as `agent`, `browser`, `chat`, `connect`, `ports`, `pair` and `unpair`, is optional and has no level. A gate that
 has only core answers `"keep":0`, whatever the client asked for, and the client then knows that the
 work ends with the connection.
 

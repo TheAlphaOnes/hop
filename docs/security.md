@@ -115,6 +115,10 @@ Please read this before you give an agent rights.
 - **A browser reads what others wrote.** With `hop agent --browser`, a web page can try to trick the agent, and in the
   sandbox Chrome runs without its own inner sandbox. The walls of hop still hold both: a page that breaks out of Chrome
   is where the agent is, and gets what the agent has. With full rights that is all of your user. Keep Chrome new.
+- **A chat can have secrets in it.** `hop move` sends all of it: what you wrote, and each file and output that the agent saw.
+  Other agents in the same shared folder can read it there. `hop fetch --chat` brings a chat back that the machine wrote,
+  so it can say things that never happened, or have orders for your agent in it. hop checks only its name and its form, and never
+  replaces a chat of yours that went another way. Take none from a machine that you don't trust.
 - **`hop network all` is all of it:** the internet, your home network, and services
   that listen on the machine itself. An agent with network can send away all
   that it can read. On Linux that includes abstract Unix sockets.

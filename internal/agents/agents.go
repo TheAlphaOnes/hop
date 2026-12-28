@@ -19,7 +19,7 @@ type harness struct {
 	Keys []string // variables with which a client brings a key of its own
 	// Env sends the program to the proxy, with a token in place of the key.
 	Env     func(base, token, key string) map[string]string
-	Command func(a proto.Agent, thread, base string) []string
+	Command func(a proto.Agent, r proto.Record, base string) []string
 }
 
 // Browser is the program that gives an agent a browser, as an MCP server.
@@ -50,7 +50,7 @@ var All = map[string]harness{
 			return env
 		},
 		// The sandbox of hop is what holds it, and nobody is there to answer.
-		Command: func(a proto.Agent, thread, _ string) []string {
+		Command: func(a proto.Agent, r proto.Record, _ string) []string {
 			c := []string{"claude", "-p", "--dangerously-skip-permissions"}
 			if a.Model != "" {
 				c = append(c, "--model", a.Model)
@@ -64,10 +64,13 @@ var All = map[string]harness{
 			if a.Browser {
 				c = append(c, "--mcp-config", `{"mcpServers":{"browser":{"command":"`+Browser+`","args":["mcp"]}}}`)
 			}
-			if a.Continue != "" {
-				c = append(c, "--resume", threadID(thread))
-			} else {
-				c = append(c, "--session-id", threadID(thread))
+			switch {
+			case a.Continue != "":
+				c = append(c, "--resume", r.Talk)
+			case a.Chat != "": // the one that was sent stays as it is, and this is a new one
+				c = append(c, "--resume", a.Chat, "--fork-session", "--session-id", r.Talk)
+			default:
+				c = append(c, "--session-id", r.Talk)
 			}
 			return append(c, "--", a.Task)
 		},
@@ -82,10 +85,13 @@ var All = map[string]harness{
 		Env: func(base, token, _ string) map[string]string {
 			return map[string]string{"OPENAI_BASE_URL": base + "/v1", "OPENAI_API_KEY": token, "CODEX_API_KEY": token}
 		},
-		Command: func(a proto.Agent, _, base string) []string {
+		Command: func(a proto.Agent, r proto.Record, base string) []string {
 			c := []string{"codex", "exec"}
-			if a.Continue != "" {
-				c = append(c, "resume", "--last")
+			switch {
+			case r.Talk != "":
+				c = append(c, "resume", r.Talk)
+			case a.Continue != "":
+				c = append(c, "resume", "--last") // of the folder that it works in
 			}
 			c = append(c, "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check")
 			if a.Model != "" {

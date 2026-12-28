@@ -32,6 +32,11 @@ export interface AgentTask {
   json?: boolean | undefined
   /** A browser on the machine, to look at the web app that it works on. */
   browser?: boolean | undefined
+  /**
+   * A file in the shared folder with a talk of this agent, to go on with it. The machine
+   * takes it away when it was used. Not together with `continue`.
+   */
+  chat?: string | undefined
 }
 
 export interface CommandOptions extends RequestOptions {
@@ -142,6 +147,8 @@ export interface SessionInfo {
   agent: string | undefined
   task: string | undefined
   branch: string | undefined
+  /** The id that the agent gave its talk, if it is known. */
+  talk: string | undefined
 }
 
 export interface WatchOptions extends RequestOptions {

@@ -423,5 +423,5 @@ func jobCommands() []*cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return client.AskMachine(cmd.Context(), args[0], proto.Request{Op: "stop", Session: args[1]}, nil)
 		}}
-	return []*cobra.Command{run, execute, start, jobs, logs, stop, fetchCommand()}
+	return []*cobra.Command{run, execute, start, jobs, logs, stop, moveCommand(), fetchCommand()}
 }

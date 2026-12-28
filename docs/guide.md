@@ -119,6 +119,27 @@ it. In the mode `host`, you also hear when a command waits for your yes.
 `--branch` gives an agent a branch and a working copy of its own, so several can work on one repository. What it did not commit,
 hop commits at the end. `--budget 2` stops Claude at two dollars.
 
+### Move an agent, with its chat
+
+You work with Claude Code or Codex in a folder, and want to close the laptop:
+
+```sh
+hop move box                             # the newest chat of this folder goes on there
+hop move box "finish the tests, then the docs"
+hop logs -f box <job>
+hop fetch --apply --chat box <job>       # the work and the chat are back
+```
+
+The project goes along as with `--here`, also what is not committed, so the folder must be in a git repository. The agent
+works there by itself, on a branch of its own, and is told that the older paths and running programs are not there. Your
+chat and your files here stay as they are. End the agent here before, or both go on.
+
+`--chat` of `hop fetch` puts the chat where the agent on your computer finds it, and prints the command to go on with it.
+One that went on here in the meantime is not replaced. `hop move --chat <id>` takes another chat than the newest one, and `--agent`
+says which one if you used both in this folder.
+
+A chat holds all that the agent read, perhaps also secrets. Move it only to a machine that you trust with them.
+
 ### A browser for the agent
 
 An agent that works on a web app can look at it: open the page, click, type and take a picture.

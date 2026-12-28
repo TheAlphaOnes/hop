@@ -11,6 +11,9 @@ changed is here. Computers with different versions of hop work together, see
 - `hop agent --browser`: Claude Code or Codex on a machine can open the web app that it works on, click, type and take
   pictures. Also in the MCP server and the SDKs. The machine needs `agent-browser` and Chrome, see
   [the guide](docs/guide.md#a-browser-for-the-agent).
+- `hop move box`: Claude Code or Codex goes on on a machine with the chat of this folder and the project as it is.
+  `hop fetch --chat` brings the chat back, to go on with it here. Also in the MCP server, see
+  [the guide](docs/guide.md#move-an-agent-with-its-chat).
 
 ### Fixed
 

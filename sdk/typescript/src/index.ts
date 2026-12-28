@@ -201,8 +201,8 @@ function what(command: Command): object {
   return { agent: { name, ...rest } }
 }
 
-function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch }: any): SessionInfo {
-  return { id, command, dir, host, agent, task, branch, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
+function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch, talk }: any): SessionInfo {
+  return { id, command, dir, host, agent, task, branch, talk, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
 }
 
 /** A line of a watch. What this version does not know gives nothing. */

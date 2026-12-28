@@ -289,13 +289,25 @@ func (p *Project) Send(ctx context.Context, t Target) (string, error) {
 
 // onMachine runs a short script in the shared folder of a machine.
 func onMachine(ctx context.Context, t Target, script string, args ...string) (string, error) {
+	return onMachineWith(ctx, t, nil, script, args...)
+}
+
+// onMachineWith also gives the script something to read.
+func onMachineWith(ctx context.Context, t Target, input []byte, script string, args ...string) (string, error) {
 	var out, complaints strings.Builder
-	req := proto.Request{Op: "start", Command: append(append(proto.Shell(script), "sh"), args...), Aside: true, Keep: int(KeepLost.Seconds())}
+	req := proto.Request{Op: "start", Command: append(append(proto.Shell(script), "sh"), args...), Aside: true, Keep: int(KeepLost.Seconds()), Input: input != nil}
 	r := NewRemote(t, req, func(f proto.Frame) error {
 		out.Write(f.Out)
 		complaints.Write(f.Err)
 		return nil
 	})
+	if input != nil {
+		go func() {
+			if _, err := r.Write(input); err == nil {
+				r.CloseInput()
+			}
+		}()
+	}
 	end, err := r.Run(ctx)
 	switch {
 	case ctx.Err() != nil:

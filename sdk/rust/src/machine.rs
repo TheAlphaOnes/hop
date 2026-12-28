@@ -122,6 +122,10 @@ pub struct Agent {
     pub json: bool,
     /// A browser on the machine, to look at the web app that it works on.
     pub browser: bool,
+    /// A file in the shared folder with a talk of this agent, to go on with it, or
+    /// empty. The machine takes it away when it was used. Not together with
+    /// [`Agent::continues`].
+    pub chat: String,
 }
 
 impl From<Agent> for Command {
@@ -497,6 +501,8 @@ pub struct SessionInfo {
     pub task: String,
     /// The git branch of the agent, if it has its own.
     pub branch: String,
+    /// The id that the agent gave its talk, or empty if it is not known.
+    pub talk: String,
 }
 
 /// What [`Machine::list`] gives.
