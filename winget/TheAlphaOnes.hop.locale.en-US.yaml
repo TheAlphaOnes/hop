@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 PackageIdentifier: TheAlphaOnes.hop
-PackageVersion: 0.6.1
+PackageVersion: 0.7.0
 PackageLocale: en-US
 Publisher: TheAlphaOnes
 PublisherUrl: https://github.com/TheAlphaOnes
@@ -8,7 +8,7 @@ PublisherSupportUrl: https://github.com/TheAlphaOnes/hop/issues
 PackageName: hop
 PackageUrl: https://github.com/TheAlphaOnes/hop
 License: Apache-2.0
-LicenseUrl: https://github.com/TheAlphaOnes/hop/blob/v0.6.1/LICENSE
+LicenseUrl: https://github.com/TheAlphaOnes/hop/blob/v0.7.0/LICENSE
 ShortDescription: "Machines for coding agents: run commands, jobs and agents on your servers"
 Tags:
 - agent
@@ -16,6 +16,6 @@ Tags:
 - mcp
 - remote
 - ssh
-ReleaseNotesUrl: https://github.com/TheAlphaOnes/hop/releases/tag/v0.6.1
+ReleaseNotesUrl: https://github.com/TheAlphaOnes/hop/releases/tag/v0.7.0
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
