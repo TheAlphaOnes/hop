@@ -183,6 +183,7 @@ hop link --remove web db
 ### When an agent takes too much
 
 One session can have 90% of the memory of a machine. One that wants more is ended, so that you can still reach the machine.
+A machine with swap can use that first, as without hop. With a limit that you set yourself, a session gets no swap where the kernel holds it.
 To change that, run on the machine:
 
 ```sh

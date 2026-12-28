@@ -136,7 +136,7 @@ Please read this before you give an agent rights.
   keychain, because hop works without anybody at the machine. A command that you
   approve outside of the sandbox can read it.
 - **An agent can still make the machine slow.** A session that takes more than 90% of the memory is ended, and `hop mode --max-memory`
-  and `--max-processes` set other limits. As root on Linux, the kernel holds them (cgroups). For other users, in most containers and
+  and `--max-processes` set other limits. As root on Linux, the kernel holds them (cgroups), and a limit that the owner set includes swap. For other users, in most containers and
   on macOS, hop looks once a second, and what grows faster than that, such as a fork bomb, can win. Limits are for each session,
   not for all together, and not for what a command hands to a service, such as Docker. On Linux, when all memory is
   gone, the kernel ends the work of hop first, before SSH or a database. Processors have no limit.

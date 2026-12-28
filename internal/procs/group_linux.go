@@ -18,7 +18,10 @@ func groupPath(id string) string { return filepath.Join(cgroups, "hop", id) }
 
 // NewGroup makes one, if this user may: root on a machine with cgroups version 2. In all
 // other cases it gives nil, and the keeper has to watch by itself. A limit of 0 is none.
-func NewGroup(id string, memory int64, processes int) *Group {
+//
+// The kernel counts swap on its own. Without swap, a limit is exact. With it, a small machine
+// can go on with work that needs more than its memory, as it did without hop.
+func NewGroup(id string, memory int64, swap bool, processes int) *Group {
 	if memory == 0 && processes == 0 || os.Getuid() != 0 {
 		return nil
 	}
@@ -37,6 +40,9 @@ func NewGroup(id string, memory int64, processes int) *Group {
 	}
 	if os.WriteFile(filepath.Join(filepath.Dir(g.path), "cgroup.subtree_control"), []byte(both), 0) != nil || os.Mkdir(g.path, 0o755) != nil {
 		return nil
+	}
+	if memory > 0 && !swap {
+		set("memory.swap.max", "0") // the file is only there when the kernel can swap
 	}
 	good := (memory == 0 || set("memory.max", strconv.FormatInt(memory, 10)) && set("memory.oom.group", "1")) &&
 		(processes == 0 || set("pids.max", strconv.Itoa(processes)))

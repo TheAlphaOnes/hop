@@ -214,7 +214,7 @@ func (k *keeper) start() error {
 	if err := procs.AdoptOrphans(); err != nil {
 		return err
 	}
-	k.group = procs.NewGroup(k.spec.ID, k.spec.MaxMemory, k.spec.MaxProcesses)
+	k.group = procs.NewGroup(k.spec.ID, k.spec.MaxMemory, k.spec.Swap, k.spec.MaxProcesses)
 	k.group.Hold(cmd.SysProcAttr)
 	done := procs.Expendable()
 	err = cmd.Start()
