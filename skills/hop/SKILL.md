@@ -19,6 +19,9 @@ hop status --json        # which ones answer, their mode, and how to fix what is
 hop info box --json      # system, mode, network, shared folder, load
 ```
 
+`hop status` also has `overload` (`memory` or `processor`) for a machine that has too much to do, and `seen`, when one
+that is off last answered.
+
 Look at `mode` before you plan, because it decides what can work:
 
 | `mode` | What you can do |
@@ -71,10 +74,31 @@ hop stop box "$job"
 ```
 
 Servers belong in a job too: `hop start box "npm run dev"`. Stop those that nobody needs any more.
-A machine that restarts ends its jobs. `hop start --restart` starts the command again then, so use it only for what does no harm
-when it runs twice, such as a server. With `hop agent --restart`, the agent goes on with its talk. (MCP: `restart`.)
 Don't add `--timeout`, unless the user wants a limit: hop has none by itself.
 To wait for a job, use `wait_for_job` or `hop logs -f` rather than `hop watch`, which is the news of all jobs.
+
+### A job that did not end well
+
+`end.reason` in `hop jobs --json` says why a job is over. Except for `exit`, the exit code tells you little:
+
+| `reason` | Means | Do |
+|---|---|---|
+| `lost` | The machine restarted, or hop was killed there | `end.message` names the new job if one goes on. Else look at what is done already before you start it again |
+| `resource_limit` | It took more memory or processes than the machine allows | Make it need less, such as fewer parallel builds. Or tell the user: the owner can change it with `hop mode --max-memory` |
+| `stopped`, `timeout` | Somebody stopped it, or your own `--timeout` did | Don't start it again without a reason |
+
+When a job has to survive a restart of the machine, say so at the start (MCP: `restart`):
+
+```sh
+hop start --restart --dir myapp box "npm run worker"    # runs the command again
+hop agent -d --restart --here box claude "..."          # goes on with its talk
+```
+
+Use `--restart` for a command only when it does no harm to run it twice: a server or a worker, but not a deploy, a
+migration or a payment. The new job has a new id, and `replaces` with the old one.
+
+Before you start something big, look at `hop status`. On an overloaded machine, see with `hop jobs box` what takes the
+memory. Stop only your own jobs, and ask the user about the others.
 
 ## Work on the project here
 
@@ -157,8 +181,15 @@ hop fetch --apply --chat box "$job"      # brings the work and the chat back
 For a web app, add `--browser`: the agent can then open the page there, click and take pictures. The machine needs
 `agent-browser` for it, and hop says so when it is missing.
 
-When the user linked machines (`hop link web db`), `hop agent --machines web claude "..."` lets the agent on `web` work on `db`
-by itself. A link is a lasting key on another server, so make one only when the user asks. (MCP: `other_machines`.)
+When one machine should work on another, it needs a link. With it, the agent on `web` can use `db` by itself, also when this
+computer sleeps (MCP: `other_machines`):
+
+```sh
+hop link --mode sandbox web db           # needs full rights on both; --remove takes it away
+hop agent -d --here --machines web claude "Port the app, and test it against the database on db."
+```
+
+A link is a lasting key on another server, so make one only when the user asks.
 
 ## When hop says no
 
@@ -168,7 +199,9 @@ by itself. A link is a lasting key on another server, so make one only when the 
 | read-only, or no sandbox | The owner changes it there with `hop mode sandbox`, or `hop mode full` for a server or container that is all for agents |
 | a program or the network is missing in the sandbox | The owner runs `hop allow <program>` or `hop network <host>` there |
 | the owner refused this command | Don't ask again. Tell the user, and find another way together |
-| can't reach the machine | See if it is on, and in the same network or Tailscale. `hop address box <new address>` if it moved |
+| nothing on this machine would start the job again | There is no systemd or `hop serve` that could. Start it without `--restart`, and tell the user |
+| hop on the machine is too old for this | `hop update box`, if the user agrees |
+| can't reach the machine | `hop status` says when it was last seen. See if it is on, and in the same network or Tailscale. `hop address box <new address>` if it moved |
 | doesn't accept this computer | The access was taken away. The user shares again |
 
 These are decisions of the user about their own machine. Tell them the exact line and why
