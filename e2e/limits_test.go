@@ -5,7 +5,6 @@ package e2e
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -91,7 +90,10 @@ func TestLimitsInCgroup(t *testing.T) {
 	if !strings.Contains(out, "0::/hop/") || !strings.Contains(out, "\n500\n") || !strings.Contains(out, "parent: 0") {
 		t.Fatal(out)
 	}
-	if left, _ := exec.Command("find", "/sys/fs/cgroup/hop", "-mindepth", "1", "-type", "d").Output(); len(left) > 0 {
-		t.Fatalf("groups stayed: %s", left)
+	// Other tests have groups of their own at the same time.
+	_, id, _ := strings.Cut(out, "0::/hop/")
+	id, _, _ = strings.Cut(id, "\n")
+	if _, err := os.Stat("/sys/fs/cgroup/hop/" + id); !os.IsNotExist(err) {
+		t.Fatalf("the group of %s stayed: %v", id, err)
 	}
 }
