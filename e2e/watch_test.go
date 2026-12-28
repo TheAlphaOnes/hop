@@ -167,11 +167,17 @@ func TestWatchTellsOfJobsAndApprovals(t *testing.T) {
 func TestWatchComesBackAfterACut(t *testing.T) {
 	r := paired(t)
 	other := filepath.Join(r.dir, "same computer") // that is not cut off
-	if err := os.CopyFS(other, os.DirFS(r.agent)); err != nil {
+	if err := os.MkdirAll(filepath.Join(other, "keys"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"box", "box.host"} { // ssh wants them to be private
-		os.Chmod(filepath.Join(other, "keys", f), 0o600)
+	for _, f := range []string{"machines.json", "keys/box", "keys/box.host"} { // not the socket of ssh
+		b, err := os.ReadFile(filepath.Join(r.agent, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(other, f), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	c := newCutter(t, r.port)
 	r.through(c)
