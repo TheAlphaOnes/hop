@@ -34,10 +34,15 @@ func processes() ([]proc, map[int]int64) {
 			continue
 		}
 		pid := int(p.Proc.P_pid)
-		all = append(all, proc{pid, int(p.Eproc.Ppid), int(p.Eproc.Pgid)})
+		all = append(all, proc{pid: pid, ppid: int(p.Eproc.Ppid), pgid: int(p.Eproc.Pgid)})
 		began[pid] = p.Proc.P_starttime.Nano()
 	}
 	return all, began
+}
+
+func allProcs() []proc {
+	all, _ := processes()
+	return all
 }
 
 func look(main int) (all []proc, began map[int]int64) {

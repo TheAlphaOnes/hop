@@ -10,16 +10,24 @@ import (
 // other fields are set.
 type News struct {
 	Machine string
-	// Type is state, started, ended, approval, answered, link or error.
+	// Type is state, started, ended, approval, answered, overloaded, relieved, link or error.
 	Type      string
 	Sessions  []SessionInfo // state: those that live
 	Approvals []Approval    // state: what waits for the owner
-	Session   *SessionInfo  // started, ended
+	Session   *SessionInfo  // started, ended; overloaded: yours that takes the most, or nil
+	Overload  *Overload     // overloaded, and state if it is so
 	Approval  *Approval     // approval, answered
 	Link      string        // link: lost, back
 	// Err is of type error: waiting does not help, and nothing more comes from
 	// this machine.
 	Err *Error
+}
+
+// Overload says what a machine has too little of.
+type Overload struct {
+	Why          string  // memory or processor
+	Memory, Free int64   // bytes
+	Busy         float64 // as in Info
 }
 
 // Approval is a command that waits for the owner of the machine, who runs
@@ -73,9 +81,11 @@ func (f frame) news() (News, bool) {
 		return n, false
 	default:
 		e := f.Event
-		n.Type, n.Sessions, n.Approvals, n.Session, n.Approval = e.Type, e.Sessions, e.Approvals, e.Session, e.Approval
+		n.Type, n.Sessions, n.Approvals, n.Session, n.Approval, n.Overload = e.Type, e.Sessions, e.Approvals, e.Session, e.Approval, e.Overload
 		switch e.Type {
-		case "state":
+		case "state", "relieved":
+		case "overloaded":
+			return n, e.Overload != nil
 		case "started", "ended":
 			return n, e.Session != nil
 		case "approval", "answered":
@@ -94,4 +104,5 @@ type event struct {
 	Approvals []Approval
 	Session   *SessionInfo
 	Approval  *Approval
+	Overload  *Overload
 }

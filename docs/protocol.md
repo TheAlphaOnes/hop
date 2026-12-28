@@ -90,6 +90,7 @@ before. It is not a count of bytes.
 | `signal` | 128 + signal | Ended by a signal from elsewhere |
 | `stopped` | | By a client, the owner, or because nobody was connected any more |
 | `timeout`, `output_limit` | | Over a limit of the owner, or its output almost filled the disk |
+| `resource_limit` | | It took more memory or processes than the owner allows |
 | `failed` | -1 | It never started |
 | `lost` | -1 | The machine restarted, or hop was killed there |
 
@@ -101,17 +102,18 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`; 0 is no limit), `load`, `cores`, `busy` |
+| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`, `memory`, `processes`; 0 is no limit), `load`, `cores`, `busy`, `memory`, `free`, `overload` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
-| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` and `talk`, the id that the agent gave its talk, if it is known |
+| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` and `talk`, the id that the agent gave its talk, if it is known. One that lives can have `uses`: the `memory` of its processes in bytes and how many `processes` there are |
 | `logs` | `session` as above, and `pos` for the next `from` |
 | `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
 
 `info` with `quick` leaves out `load`, which takes a moment to find out. `cores` is the number of processors, and
-`busy` the load of the last minute divided by them: 1 is full. It is left out when the machine can't know it. Both are
-there with `quick` too. A gate that is too old has neither.
+`busy` the load of the last minute divided by them: 1 is full. It is left out when the machine can't know it. `memory` and `free`
+are bytes; in a container, those of its share. `overload` is `memory` or `processor` when the machine has too little of it.
+All of these are there with `quick` too. A gate that is too old has none of them.
 
 An error can come at any time, as the last line:
 
@@ -145,6 +147,8 @@ The gate answers with news, one per line, until the client leaves. The first is 
     {"event":{"type":"ended","session":{...}}}
     {"event":{"type":"approval","approval":{...}}}
     {"event":{"type":"answered","approval":{...}}}
+    {"event":{"type":"overloaded","overload":{"why":"memory","memory":4123168604,"free":301989888,"busy":0.7},"session":{...}}}
+    {"event":{"type":"relieved"}}
 
 | `type` | Says |
 |---|---|
@@ -153,6 +157,8 @@ The gate answers with news, one per line, until the client leaves. The first is 
 | `ended` | A session is `ended` or `lost`. `end` is missing when the machine forgot it at once, as one with `keep` 0 |
 | `approval` | A command waits for the owner |
 | `answered` | It no longer waits: yes, no, or too late |
+| `overloaded` | The machine has too little `memory`, or its `processor` has far too much to do. `session` is the one of this client that takes the most; it is missing when there is none, and does not mean that it is the cause. A `state` has `overload` too when it is so |
+| `relieved` | It is no longer overloaded |
 
 A `session` is as in `sessions`. The gate looks once a second, so news is that late at most. It tells only of the
 sessions and approvals of this client, never of the steps of hop itself (`aside`), and nothing of what jobs write

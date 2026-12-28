@@ -199,6 +199,7 @@ func (c *visit) sessions(proto.Request) error {
 	if all == nil {
 		all = []proto.Record{}
 	}
+	session.Measure(all)
 	return proto.SendOK(c.out, map[string]any{"sessions": all})
 }
 

@@ -74,7 +74,7 @@ export interface AttachOptions extends RequestOptions {
 }
 
 export interface End {
-  reason: "exit" | "signal" | "stopped" | "timeout" | "output_limit" | "failed" | "lost" | (string & {})
+  reason: "exit" | "signal" | "stopped" | "timeout" | "output_limit" | "resource_limit" | "failed" | "lost" | (string & {})
   /** The exit code, or 128 + signal. 0 is only success with the reason `exit`, so look at `ok`. */
   code: number
   /** It ended by itself with exit code 0. */
@@ -125,12 +125,17 @@ export interface MachineInfo {
   /** Why there is no sandbox. */
   sandbox?: string
   sessions: number
-  /** 0 is no limit. */
-  limits: { sessions: number; seconds: number; output: number }
+  /** 0 is no limit. All but `sessions` are for each session. `memory` and `processes` are missing with an older hop. */
+  limits: { sessions: number; seconds: number; output: number; memory?: number; processes?: number }
   load: string
   cores?: number
   /** The load of the last minute for each core: 1 is all in use. */
   busy?: number
+  /** Bytes; in a container, its share. */
+  memory?: number
+  free?: number
+  /** What the machine has too little of. */
+  overload?: "memory" | "processor" | (string & {})
   /** The requests and features it knows, such as `watch` or `terminal`. Missing with an older hop. */
   can?: string[]
 }
@@ -149,6 +154,18 @@ export interface SessionInfo {
   branch: string | undefined
   /** The id that the agent gave its talk, if it is known. */
   talk: string | undefined
+  /** What its processes take, while it lives. Memory in bytes, without what programs share. */
+  uses: { memory: number; processes: number } | undefined
+}
+
+/** What a machine has too little of. */
+export interface Overload {
+  why: "memory" | "processor" | (string & {})
+  /** Bytes. */
+  memory?: number
+  free?: number
+  /** As in `info`. */
+  busy?: number
 }
 
 export interface WatchOptions extends RequestOptions {
@@ -168,7 +185,10 @@ export interface Approval {
  * that live, and what waits. A newer hop can add types, which this version leaves out.
  */
 export type News = { machine: string } & (
-  | { type: "state"; sessions: SessionInfo[]; approvals: Approval[] }
+  | { type: "state"; sessions: SessionInfo[]; approvals: Approval[]; overload: Overload | undefined }
+  /** The session is the one of this computer that takes the most, if it has one. */
+  | { type: "overloaded"; overload: Overload; session: SessionInfo | undefined }
+  | { type: "relieved" }
   | { type: "started" | "ended"; session: SessionInfo }
   | { type: "approval" | "answered"; approval: Approval }
   | { type: "link"; state: "lost" | "back" }

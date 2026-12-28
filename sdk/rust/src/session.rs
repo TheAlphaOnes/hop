@@ -58,6 +58,8 @@ words! {
         Timeout = "timeout",
         /// It wrote too much.
         OutputLimit = "output_limit",
+        /// It took more memory or processes than the owner allows.
+        ResourceLimit = "resource_limit",
         /// It never started.
         Failed = "failed",
         /// The machine restarted, or hop was killed there.

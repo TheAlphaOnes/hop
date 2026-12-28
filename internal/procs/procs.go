@@ -11,7 +11,10 @@ import (
 // Variable marks what belongs to a session, in its environment.
 const Variable = "HOP_SESSION"
 
-type proc struct{ pid, ppid, pgid int }
+type proc struct {
+	pid, ppid, pgid int
+	ticks           int64 // of a processor, on Linux
+}
 
 // below gives all processes that come from root, without root.
 func below(root int, all []proc) []proc {

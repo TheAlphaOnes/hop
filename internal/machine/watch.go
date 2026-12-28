@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TheAlphaOnes/hop/internal/procs"
 	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/session"
 )
 
 const lookEvery = time.Second
@@ -18,6 +20,9 @@ const lookEvery = time.Second
 type sight struct {
 	sessions  []proto.Record
 	approvals []proto.Approval
+	overload  *proto.Overload // nil when all is well
+	measured  session.Measured
+	most      *proto.Record // the session of this computer that takes the most
 }
 
 // watch tells what changes for this computer, until it leaves.
@@ -28,7 +33,7 @@ func (c *visit) watch(proto.Request) error {
 	silent := time.NewTimer(proto.DeadAfter)
 	var before *sight
 	for {
-		now, err := c.look()
+		now, err := c.look(before)
 		if err != nil {
 			return err
 		}
@@ -71,7 +76,7 @@ func signsOfLife(in *bufio.Reader) <-chan struct{} {
 }
 
 // look reads the state again each time, so that a revoke ends the watch.
-func (c *visit) look() (*sight, error) {
+func (c *visit) look(before *sight) (*sight, error) {
 	s, err := LoadState()
 	if err != nil {
 		return nil, err
@@ -95,7 +100,32 @@ func (c *visit) look() (*sight, error) {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
+	c.weigh(before, now)
 	return now, nil
+}
+
+// weigh says whether the machine has too much to do, and finds the session behind it.
+func (c *visit) weigh(before, now *sight) {
+	was := ""
+	if before != nil && before.overload != nil {
+		was = before.overload.Why
+	}
+	s := procs.Now()
+	why := s.Overloaded(was)
+	if why == "" {
+		return
+	}
+	now.overload = &proto.Overload{Why: why, Memory: s.Memory, Free: s.Free, Busy: s.Busy}
+	// Who has the processors shows only between two looks.
+	var then session.Measured
+	if why == proto.NoProcessor {
+		if then = (session.Measured{}); before != nil && before.measured != nil {
+			then = before.measured
+		}
+	}
+	if most, measured, ok := session.Biggest(c.peer, then); ok {
+		now.most, now.measured = &most, measured
+	}
 }
 
 // news is what changed between two looks. Without one before, it is the state.
@@ -106,6 +136,9 @@ func news(before, now *sight) []proto.Frame {
 			if r.Lives() {
 				e.Sessions = append(e.Sessions, r)
 			}
+		}
+		if e.Overload = now.overload; e.Overload != nil {
+			e.Session = now.most
 		}
 		return []proto.Frame{{V: proto.Version, Event: e}}
 	}
@@ -151,6 +184,12 @@ func news(before, now *sight) []proto.Frame {
 		if !waits(now.approvals, a.ID) {
 			approval(proto.EventAnswered, a)
 		}
+	}
+	switch {
+	case now.overload != nil && (before.overload == nil || before.overload.Why != now.overload.Why):
+		all = append(all, proto.Frame{Event: &proto.Event{Type: proto.EventOverload, Overload: now.overload, Session: now.most}})
+	case now.overload == nil && before.overload != nil:
+		all = append(all, proto.Frame{Event: &proto.Event{Type: proto.EventRelieved}})
 	}
 	return all
 }

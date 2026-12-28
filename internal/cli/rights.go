@@ -89,6 +89,12 @@ func modeCommand() *cobra.Command {
 			if cmd.Flags().Changed("max-output-mb") {
 				change.OutputMB = &limits.OutputMB
 			}
+			if cmd.Flags().Changed("max-memory") {
+				change.Memory = &limits.Memory
+			}
+			if cmd.Flags().Changed("max-processes") {
+				change.Processes = &limits.Processes
+			}
 			g, less, err := machine.ChangeRights(peer, change)
 			if err != nil {
 				return err
@@ -111,6 +117,8 @@ func modeCommand() *cobra.Command {
 	c.Flags().IntVar(&limits.Sessions, "max-sessions", 0, "how many sessions a computer can have at once (0: no limit)")
 	c.Flags().IntVar(&limits.Hours, "max-hours", 0, "how long a session can run (0: no limit)")
 	c.Flags().IntVar(&limits.OutputMB, "max-output-mb", 0, "how much a session can write to its output (0: no limit)")
+	c.Flags().StringVar(&limits.Memory, "max-memory", "90%", "how much memory a session can have, such as 4G, 800M or 50%, or off")
+	c.Flags().IntVar(&limits.Processes, "max-processes", 0, "how many processes a session can have (0: no limit)")
 	return c
 }
 

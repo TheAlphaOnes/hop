@@ -245,7 +245,7 @@ func TestTakingRightsAway(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	r := paired(t)
-	if out := r.ok(r.target, "mode"); !strings.Contains(out, "limits: none") {
+	if out := r.ok(r.target, "mode"); !strings.Contains(out, "limits: 90% memory for each") {
 		t.Fatal(out)
 	}
 	r.ok(r.target, "mode", "--max-sessions", "1", "--max-output-mb", "1")

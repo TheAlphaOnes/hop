@@ -36,7 +36,8 @@ type keeper struct {
 	mu   sync.Mutex
 	cond *sync.Cond // on every change of what follows
 
-	pid int // 0 until it runs
+	pid   int          // 0 until it runs
+	group *procs.Group // nil where the kernel does not hold the limits
 
 	output *os.File
 	size   int64
@@ -213,7 +214,13 @@ func (k *keeper) start() error {
 	if err := procs.AdoptOrphans(); err != nil {
 		return err
 	}
-	if err := cmd.Start(); err != nil {
+	k.group = procs.NewGroup(k.spec.ID, k.spec.MaxMemory, k.spec.MaxProcesses)
+	k.group.Hold(cmd.SysProcAttr)
+	done := procs.Expendable()
+	err = cmd.Start()
+	done()
+	if err != nil {
+		k.group.Remove()
 		return err
 	}
 	for _, f := range cmd.ExtraFiles {
@@ -232,8 +239,10 @@ func (k *keeper) start() error {
 	if err := saveRecord(k.rec); err != nil {
 		procs.Kill(cmd.Process.Pid, k.spec.ID)
 		cmd.Wait()
+		k.group.Remove()
 		return err
 	}
+	go k.guard()
 	var readers sync.WaitGroup
 	for _, o := range outputs {
 		readers.Go(func() { k.collect(o.from, o.kind) })
@@ -248,6 +257,14 @@ func (k *keeper) start() error {
 			o.from.SetReadDeadline(time.Now().Add(2 * time.Second))
 		}
 		readers.Wait()
+		if k.group.Overran() {
+			k.mu.Lock()
+			if k.stopping == nil {
+				k.stopping = &proto.End{Reason: proto.EndTooMuch, Message: tooMuch(k.spec.MaxMemory)}
+			}
+			k.mu.Unlock()
+		}
+		k.group.Remove()
 		k.finish(endOf(err))
 	}()
 	return nil

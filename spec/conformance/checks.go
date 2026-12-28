@@ -72,7 +72,17 @@ func infoIsComplete(g *gate) error {
 	if err := g.one(object{"op": "info"}, &got); err != nil {
 		return err
 	}
-	return g.info.Validate(got)
+	if err := g.info.Validate(got); err != nil {
+		return err
+	}
+	var room struct{ Memory, Free int64 }
+	if err := g.one(object{"op": "info"}, &room); err != nil {
+		return err
+	}
+	if room.Free > room.Memory {
+		return fmt.Errorf("%d bytes are free, of %d", room.Free, room.Memory)
+	}
+	return nil
 }
 
 func otherVersion(g *gate) error {

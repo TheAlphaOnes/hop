@@ -438,6 +438,12 @@ pub struct Info {
     pub cores: u32,
     /// The load of the last minute for each core: 1 is all in use.
     pub busy: Option<f64>,
+    /// Bytes, or 0 when unknown. In a container, its share.
+    pub memory: u64,
+    /// Bytes that are left of it.
+    pub free: u64,
+    /// What it has too little of: `memory`, `processor` or nothing.
+    pub overload: String,
     /// The requests and features it knows, such as `watch`. Empty with an older hop.
     pub can: Vec<String>,
 }
@@ -454,6 +460,11 @@ pub struct Limits {
     pub time: Duration,
     /// How many bytes one can write.
     pub output: u64,
+    /// How many bytes of memory one can have. A machine leaves some for itself, so
+    /// this is often not 0.
+    pub memory: u64,
+    /// How many processes one can have.
+    pub processes: u32,
 }
 
 fn from_seconds<'de, D: Deserializer<'de>>(value: D) -> Result<Duration, D::Error> {
@@ -503,6 +514,19 @@ pub struct SessionInfo {
     pub branch: String,
     /// The id that the agent gave its talk, or empty if it is not known.
     pub talk: String,
+    /// What its processes take, while it lives.
+    pub uses: Option<Uses>,
+}
+
+/// What the processes of a session take now.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct Uses {
+    /// Bytes, without what programs share.
+    pub memory: u64,
+    /// How many there are.
+    pub processes: u32,
 }
 
 /// What [`Machine::list`] gives.

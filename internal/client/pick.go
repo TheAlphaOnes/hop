@@ -133,6 +133,14 @@ func choose(text string, want selector, all []candidate) (string, error) {
 		return "", proto.NewProblem(proto.NotFound, "no machine fits %s: %s", text, strings.Join(why, ", "))
 	}
 	return slices.MinFunc(fit, func(a, b candidate) int {
-		return cmp.Or(cmp.Compare(busy(a.info), busy(b.info)), cmp.Compare(a.info.Sessions, b.info.Sessions), cmp.Compare(a.name, b.name))
+		return cmp.Or(cmp.Compare(overloaded(a.info), overloaded(b.info)), cmp.Compare(busy(a.info), busy(b.info)), cmp.Compare(a.info.Sessions, b.info.Sessions), cmp.Compare(a.name, b.name))
 	}).name, nil
+}
+
+// overloaded is 1 for a machine that others should come before.
+func overloaded(i proto.Info) int {
+	if i.Overload != "" {
+		return 1
+	}
+	return 0
 }

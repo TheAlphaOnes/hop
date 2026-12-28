@@ -30,6 +30,7 @@ type machineStatus struct {
 	Hop          string `json:"hop,omitempty"`
 	Mode         string `json:"mode,omitempty"`
 	Running      int    `json:"running"`
+	Overload     string `json:"overload,omitempty"` // what it has too little of: memory or processor
 	Error        string `json:"error,omitempty"`
 	At           string `json:"at,omitempty"`   // the address that answered, of several
 	Code         string `json:"code,omitempty"` // of the error, see docs/protocol.md
@@ -88,7 +89,7 @@ func askStatus(ctx context.Context, m client.MachineEntry) machineStatus {
 		return s
 	}
 	s.Online, s.Milliseconds = true, time.Since(began).Milliseconds()
-	s.Hop, s.Mode, s.Running = i.Hop, i.Mode, i.Sessions
+	s.Hop, s.Mode, s.Running, s.Overload = i.Hop, i.Mode, i.Sessions, i.Overload
 	if len(m.Also) > 0 {
 		s.At = client.UsedAddress(m.Name)
 	}
@@ -142,6 +143,9 @@ func look(ctx context.Context, names []string) (status, error) {
 	}
 	all.Wait()
 	for _, m := range s.Machines {
+		if m.Overload != "" {
+			s.Problems = append(s.Problems, trouble{m.Name + " is overloaded: too little " + m.Overload, "see what takes it with `hop jobs " + m.Name + "`, and end a job with `hop stop`"})
+		}
 		if !m.Online {
 			s.Problems = append(s.Problems, trouble{m.Name + " does not answer: " + m.Error, fixFor(m)})
 		} else if older(m.Hop, proto.Hop) {

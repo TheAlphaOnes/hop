@@ -10,6 +10,9 @@ func (r Record) String() string {
 	if r.End != nil {
 		s += ", " + r.End.String()
 	}
+	if r.Uses != nil {
+		s += ", " + r.Uses.String()
+	}
 	return fmt.Sprintf("%s  %s  started %s  %s", r.ID, s, r.Started.Local().Format("2006-01-02 15:04:05"), r.What())
 }
 
@@ -44,6 +47,8 @@ type Record struct {
 	Thread  string     `json:"thread,omitempty"` // first job of the same talk
 	Talk    string     `json:"talk,omitempty"`   // id that the agent gave the talk, if hop knows it
 
+	Uses *Uses `json:"uses,omitempty"` // now; never on disk
+
 	Terminal bool `json:"terminal,omitempty"`
 	Aside    bool `json:"aside,omitempty"` // a step of hop itself, which is no news
 }
@@ -54,5 +59,22 @@ const (
 	StateEnded    = "ended"
 	StateLost     = "lost"
 )
+
+// Uses is what the processes of a session take.
+type Uses struct {
+	Memory    int64         `json:"memory"` // bytes, without what programs share
+	Processes int           `json:"processes"`
+	CPU       time.Duration `json:"-"` // that they had so far
+}
+
+func (u Uses) String() string { return Bytes(u.Memory) }
+
+// Bytes is how people read a number of bytes.
+func Bytes(bytes int64) string {
+	if bytes < 1<<30 {
+		return fmt.Sprintf("%d MB", bytes>>20)
+	}
+	return fmt.Sprintf("%.1f GB", float64(bytes)/(1<<30))
+}
 
 func (r Record) Lives() bool { return r.State == StateRunning || r.State == StateStarting }

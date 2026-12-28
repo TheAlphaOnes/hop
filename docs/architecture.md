@@ -151,6 +151,21 @@ paired, and what it starts runs until it is done or somebody stops it. The keepe
 free space of the disk while it writes output, and ends a command only before the disk is
 full. What has ended stays for 30 days, big outputs for at least one.
 
+### When a machine has too much to do
+
+With full rights, nothing but hop stands between an agent and a server without memory. There is still no daemon: each keeper
+looks after its own session, and reads the state of the machine once a second, which is a few small files.
+
+    keeper ── before the start: the kernel should end this work first, if it must (oom_score_adj)
+      ├── root on Linux: a cgroup for the session, and the kernel holds the limits
+      ├── all others: adds up its processes, but only when the machine is so full that it could be this session
+      └── the machine has little memory left, and no session takes more: one notice to the owner
+
+A session over its limit ends with `resource_limit`, and the rest of the machine goes on. In a container, hop counts with the share of
+the container and not with the memory of the computer. The gate tells the same to everybody who watches (`overloaded`, `relieved`), and
+names only sessions of the one who asks. `@any` takes an overloaded machine last. The code is in `internal/procs` (`usage`, `group`)
+and `internal/session/guard.go`.
+
 ## Grants
 
 The owner gives each paired computer a grant. A new one gets the default:
@@ -164,7 +179,7 @@ of `hop share --mode` gives its computer another mode.
 | `hosts` | What the sandbox can reach without network, from `hop network` |
 | `logins` | Agents that can use a key of the owner, from `hop login` |
 | `read` | Folders with programs that the sandbox may start, from `hop allow` |
-| `limits` | Sessions at once, time and output of each. None unless the owner sets them |
+| `limits` | Sessions at once, and for each: time, output, memory and processes. Only the memory has one that the owner did not set: 90% |
 
 A harness and a phone can so have different rights on the same machine. The
 shared folder is one for the machine. More about all this: [security.md](security.md).

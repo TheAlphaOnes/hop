@@ -164,6 +164,20 @@ started is out of its reach there; with full access it is not. The sandbox of a 
 To see the app yourself, use `hop open`. To give the browser of a machine to the agent on *your* computer, where the
 machine has full access: `claude mcp add box-browser -- hop exec box -- agent-browser mcp`.
 
+### When an agent takes too much
+
+One session can have 90% of the memory of a machine. One that wants more is ended, so that you can still reach the machine.
+To change that, run on the machine:
+
+```sh
+hop mode --max-memory 4G                 # for each session; also 50%, or off
+hop mode --max-processes 5000            # none by default
+hop mode --for <id> --max-memory 2G      # only for one computer, with its id from hop peers
+```
+
+`hop jobs box` shows how much each job takes. `hop watch` and `hop status` say when a machine has too little memory or far too much
+work, and with `hop config notify` you hear on your phone when the memory runs out because of a job.
+
 ## Git
 
 To work on the project of the folder that you are in, also with what you have not committed, add `--here` to

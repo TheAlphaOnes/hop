@@ -188,6 +188,13 @@ type SessionInfo struct {
 	Agent, Task    string // when an agent works in place of a command
 	Branch         string // of the agent, if it has its own
 	Talk           string // id that the agent gave its talk, if it is known
+	Uses           *Uses  // what its processes take, while it lives; nil when unknown
+}
+
+// Uses is what the processes of a session take now.
+type Uses struct {
+	Memory    int64 // bytes, without what programs share
+	Processes int
 }
 
 // Sessions lists those that this computer started, newest first.
@@ -238,6 +245,8 @@ type Info struct {
 	Load               string   // for people
 	Cores              int      // 0 when unknown
 	Busy               *float64 // load of the last minute for each core, 1 is all in use; nil when unknown
+	Memory, Free       int64    // bytes; in a container, its share
+	Overload           string   // what it has too little of: memory, processor or nothing
 	Can                []string // the requests and features it knows, such as "watch"; nil with an older hop
 }
 
@@ -247,13 +256,16 @@ type Limits struct {
 	Sessions int           // at the same time
 	Time     time.Duration // for one session
 	Output   int64         // bytes for one session
+	// For one session too. A machine leaves some memory for itself, so this is often not 0.
+	Memory    int64 // bytes
+	Processes int
 }
 
 // UnmarshalJSON reads the seconds that hop sends as a Duration.
 func (l *Limits) UnmarshalJSON(b []byte) error {
-	var raw struct{ Sessions, Seconds, Output int64 }
+	var raw struct{ Sessions, Seconds, Output, Memory, Processes int64 }
 	err := json.Unmarshal(b, &raw)
-	*l = Limits{int(raw.Sessions), time.Duration(raw.Seconds) * time.Second, raw.Output}
+	*l = Limits{int(raw.Sessions), time.Duration(raw.Seconds) * time.Second, raw.Output, raw.Memory, int(raw.Processes)}
 	return err
 }
 

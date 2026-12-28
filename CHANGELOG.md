@@ -14,6 +14,11 @@ changed is here. Computers with different versions of hop work together, see
 - `hop move box`: Claude Code or Codex goes on on a machine with the chat of this folder and the project as it is.
   `hop fetch --chat` brings the chat back, to go on with it here. Also in the MCP server, see
   [the guide](docs/guide.md#move-an-agent-with-its-chat).
+- One agent can't take a server down so easily any more. A session that takes more than 90% of the memory is ended, and says
+  so. `hop mode --max-memory 4G` and `--max-processes` set other limits, and `--max-memory off` takes it away. On Linux,
+  the kernel ends work of hop before SSH or a database when no memory is left.
+- `hop watch`, `hop status` and a notice on your phone say when a machine is overloaded, and which job takes the most.
+  `hop jobs` shows the memory of each job, and `@any` takes an overloaded machine last. Also in the protocol and the SDKs.
 
 ### Fixed
 
