@@ -9,6 +9,7 @@ Pair once. No accounts, no cloud, no time limits.
 
 [![Release](https://img.shields.io/github/v/release/TheAlphaOnes/hop?color=black)](https://github.com/TheAlphaOnes/hop/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-black)](LICENSE)
+[![skills.sh](https://skills.sh/b/TheAlphaOnes/hop)](https://skills.sh/thealphaones/hop)
 
 [Install](#install) · [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Access](#access) · [Guide](docs/guide.md)
 
@@ -79,6 +80,13 @@ scoop install hop/hop
 [releases](https://github.com/TheAlphaOnes/hop/releases/latest). There is one for each of 22 systems.
 
 `hop update` gets the next version, and `hop update box` does it on a machine.
+
+**The skill for your agent,** from [skills.sh](https://skills.sh/thealphaones/hop). It teaches Claude Code, Codex, Cursor and
+others how to use hop. It doesn't install hop itself:
+
+```sh
+npx skills add TheAlphaOnes/hop
+```
 
 ## Quick start
 
@@ -248,7 +256,7 @@ Only the owner decides, on the machine itself.
 | [Architecture](docs/architecture.md) | How it works, and why it is built this way |
 | [SDKs](docs/sdk.md) | For your own harness |
 | [The protocol](spec/README.md) | Open, with a schema and a program that checks your implementation |
-| [Agent skill](skills/hop/SKILL.md) | What agents learn about hop. For other agents: `npx skills add TheAlphaOnes/hop` |
+| [Agent skill](skills/hop/SKILL.md) | What agents learn about hop. Install it with `npx skills add TheAlphaOnes/hop`, or with `hop skill claude codex` |
 | [Roadmap](docs/roadmap.md) and [changes](CHANGELOG.md) | What comes next, and what is new |
 
 ## An open protocol

@@ -1,6 +1,10 @@
 ---
 name: hop
 description: Work on the user's other computers (servers, containers, a Raspberry Pi, a phone, another Mac) with the hop command. Use it to run commands and tests there, start and watch long jobs, copy files or git branches, hand a task to Claude Code or Codex on that machine, or pair a new one. Use this skill whenever the user names a machine that is not this computer ("on box", "on the server", "on my pi", "in the container", "deploy it there"), mentions hop, a hop_ code or a hop:// address, or wants work to go on after the laptop sleeps, even if they don't say "hop".
+license: Apache-2.0
+compatibility: Needs the hop program on this computer (Linux, macOS, Windows or Termux) and network access to the user's machines.
+metadata:
+  homepage: https://github.com/TheAlphaOnes/hop
 ---
 
 # hop
@@ -10,6 +14,17 @@ expires, and work there goes on when this computer sleeps or the network drops.
 
 If you have the tools of hop's MCP server (`run_command`, `start_job`, ...), use them for
 commands, jobs and small files. Use the command line below for git, for pipes and for larger files.
+
+## When hop is missing
+
+This skill needs the program `hop`. If `hop --version` finds nothing, ask the user before you install it:
+
+```sh
+brew tap TheAlphaOnes/hop https://github.com/TheAlphaOnes/hop && brew install TheAlphaOnes/hop/hop    # with Homebrew
+scoop bucket add hop https://github.com/TheAlphaOnes/hop; scoop install hop/hop                      # Windows, with Scoop
+```
+
+Every other way is in https://github.com/TheAlphaOnes/hop#install. Then [pair a machine](#pair-a-machine).
 
 ## Find out where you are
 
@@ -232,6 +247,5 @@ hop add --name box hop_...         # here
 - The code is a password until it is used, within 10 minutes. Don't write it into files or repeat it.
 - In a container: `docker run -d --init -p 4670:4670 ... hop serve`, then
   `docker exec <container> hop share --direct --name box --address <address of the host>`.
-- Without hop on a computer yet: https://github.com/TheAlphaOnes/hop#install
 
 `hop <command> --help` has all flags.
