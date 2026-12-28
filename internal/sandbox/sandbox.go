@@ -39,6 +39,7 @@ type Spec struct {
 	MaxOutput int64
 
 	MaxMemory    int64 // bytes
+	Swap         bool  // what does not fit in MaxMemory may go there
 	MaxProcesses int
 	Depth        int // the machines that its work came through, with this one
 

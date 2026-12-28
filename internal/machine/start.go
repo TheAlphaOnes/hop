@@ -152,7 +152,7 @@ func (c *visit) startOnce(req proto.Request) error {
 	spec := sandbox.Spec{ID: req.ID, Peer: c.peer, Who: c.who, Command: req.Command, Folder: folder, Dir: dir, Env: req.Env,
 		Host: req.Host, Full: full, Input: req.Input, Network: c.grant.Network, Keep: keep,
 		Aside: req.Aside, Terminal: req.Terminal, Timeout: timeout, MaxOutput: c.grant.Limits.MaxOutput(),
-		MaxMemory: c.grant.Limits.MaxMemory(procs.Now().Memory), MaxProcesses: c.grant.Limits.Processes, Hosts: c.grant.Hosts, Logins: req.Logins, Depth: req.Depth + 1}
+		MaxMemory: c.grant.Limits.MaxMemory(procs.Now().Memory), Swap: c.grant.Limits.Memory == "", MaxProcesses: c.grant.Limits.Processes, Hosts: c.grant.Hosts, Logins: req.Logins, Depth: req.Depth + 1}
 	for _, p := range c.grant.Read {
 		if r, err := store.RealPath(p); err == nil && checkShared(r, false) == nil {
 			spec.Read = append(spec.Read, r)

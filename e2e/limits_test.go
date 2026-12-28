@@ -79,6 +79,10 @@ func TestLimitsInCgroup(t *testing.T) {
 	if os.Getenv("HOP_TEST_CGROUP") == "" {
 		t.Skip("needs root on a machine with cgroups: set HOP_TEST_CGROUP=1")
 	}
+	// GitHub starts its jobs with 500 already. What hop starts must differ from hop itself.
+	if err := os.WriteFile("/proc/self/oom_score_adj", []byte("0"), 0); err != nil {
+		t.Fatal(err)
+	}
 	r := paired(t)
 	if out, err := r.hop(r.target, "mode", "full"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
