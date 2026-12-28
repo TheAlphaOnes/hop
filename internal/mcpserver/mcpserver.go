@@ -44,6 +44,7 @@ type jobArgs struct {
 	OutsideSandbox bool   `json:"outside_sandbox,omitempty" jsonschema:"run on the real system; the owner must approve it"`
 	LocalFolder    string `json:"local_folder,omitempty" jsonschema:"a folder of this computer to take along, with what is not committed; the command starts in the copy. It must be in a git repository."`
 	TimeoutSeconds int    `json:"timeout_seconds,omitempty" jsonschema:"stop it after this time; never by default"`
+	Restart        bool   `json:"restart,omitempty" jsonschema:"start the command again when the machine restarts; only for one that does no harm when it runs twice"`
 }
 
 type agentArgs struct {
@@ -59,6 +60,7 @@ type agentArgs struct {
 	BudgetUSD      float64 `json:"budget_usd,omitempty" jsonschema:"most that it may spend; only for claude"`
 	LocalFolder    string  `json:"local_folder,omitempty" jsonschema:"a folder of this computer to take along, with what is not committed; the command starts in the copy. It must be in a git repository."`
 	TimeoutSeconds int     `json:"timeout_seconds,omitempty" jsonschema:"stop it after this time; never by default"`
+	Restart        bool    `json:"restart,omitempty" jsonschema:"when the machine restarts, let the agent go on with its talk"`
 }
 
 type fetchArgs struct {
@@ -210,7 +212,7 @@ func Serve(ctx context.Context) error {
 		if err != nil {
 			return "", err
 		}
-		req := proto.Request{Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds}
+		req := proto.Request{Command: proto.Shell(a.Command), Dir: a.Folder, Host: a.OutsideSandbox, Timeout: a.TimeoutSeconds, Restart: a.Restart}
 		_, note, err := bring(ctx, t, a.LocalFolder, &req)
 		if err != nil {
 			return "", onChosen(chosen, t, err)
@@ -224,7 +226,7 @@ func Serve(ctx context.Context) error {
 			return "", err
 		}
 		agent := &proto.Agent{Name: a.Agent, Task: a.Task, Model: a.Model, Branch: a.OwnBranch, Browser: a.Browser, Machines: a.OtherMachines, Continue: a.ContinueJob, Budget: a.BudgetUSD}
-		req := proto.Request{ID: proto.LongID(), Dir: a.Folder, Timeout: a.TimeoutSeconds, Agent: agent}
+		req := proto.Request{ID: proto.LongID(), Dir: a.Folder, Timeout: a.TimeoutSeconds, Agent: agent, Restart: a.Restart}
 		here, note, err := bring(ctx, t, a.LocalFolder, &req)
 		if err != nil {
 			return "", onChosen(chosen, t, err)

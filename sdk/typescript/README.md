@@ -102,6 +102,8 @@ runs without questions, in the sandbox, and never sees the key.
 - `continue: job.id` continues the same conversation in its folder and branch.
 - `browser: true` gives it a browser on the machine, to look at the web app it
   works on.
+- `restart: true` in the options of `start` lets it go on with its talk after the machine
+  restarted. A command starts again, so only for what may run twice.
 - `machines: true` lets it work on the machines that its own is linked to with
   `hop link`.
 - Other `AgentTask` fields: `model`, `budget` (US dollars, Claude only), and

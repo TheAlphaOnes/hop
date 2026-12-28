@@ -115,11 +115,11 @@ class Machine {
 
   /** Gives a session when the machine has started it. From then on, `signal` does nothing any more. */
   async start(command: Command, options: StartOptions = {}): Promise<Session> {
-    const { dir, env, host, logins, input = false, keepSeconds = 7 * 24 * 3600, timeoutSeconds, signal } = options
+    const { dir, env, host, logins, input = false, restart, keepSeconds = 7 * 24 * 3600, timeoutSeconds, signal } = options
     const id = options.id ?? randomBytes(16).toString("hex")
     signal?.throwIfAborted()
     const request = {
-      op: "start", id, dir, env, host, logins, input, keep: keepSeconds, timeout: timeoutSeconds,
+      op: "start", id, dir, env, host, logins, input, keep: keepSeconds, timeout: timeoutSeconds, restart,
       ...what(command),
     }
     try {

@@ -29,7 +29,7 @@ The client sends one line and keeps its side open.
 | `logs` | The output so far. Takes the session from nobody | `session`, `from`, `max` |
 | `stop` | Ends a session, and answers when it is over | `session` |
 | `ports` | The TCP ports that listen. Same rights as `connect` | |
-| `watch` | Tells what happens to the sessions and approvals of this client, until it leaves. Being paired is enough | |
+| `watch` | Tells what happens to the sessions and approvals of this client, until it leaves. Being paired is enough | `since`: see [below](#watch) |
 | `connect` | Joins the connection with a port of the machine itself. Full rights or the whole network | `port` |
 
 Fields of `start`:
@@ -47,6 +47,7 @@ Fields of `start`:
 | `timeout` | Seconds until it is stopped. 0: never. The owner can set a limit that is shorter |
 | `aside` | A step of a client itself, such as sending files. The session is forgotten once a client saw its end; the log keeps it |
 | `depth` | Through how many machines this work came already. 0 when it began on the computer of the client. A gate with `machines` in `can` refuses more than 3 with `forbidden`, so that agents can't give each other work in a circle. A session with full rights gets the next number as `HOP_DEPTH`, and hop there sends it on |
+| `restart` | Start it again after a restart of the machine. Only without `input` and `terminal`, with a `keep`, and not for `host` in the mode `host`; else `bad_request` or `forbidden`. `unavailable` when nothing on the machine would do it. See [below](#after-a-restart-of-the-machine) |
 | `terminal` | `{"cols":120,"rows":40,"name":"xterm-256color"}`: a terminal in place of pipes, with `input`. 1 to 1000 columns and rows, the name is `TERM` there. Without `command`, the machine starts its shell: the login shell with full rights or `host`, else one of the sandbox |
 | `id` | 16 to 64 hex digits, random, chosen by the client. The same `start` twice, because the answer was lost, starts one process. The same `id` for something else is an error |
 
@@ -94,7 +95,7 @@ before. It is not a count of bytes.
 | `timeout`, `output_limit` | | Over a limit of the owner, or its output almost filled the disk |
 | `resource_limit` | | It took more memory or processes than the owner allows |
 | `failed` | -1 | It never started |
-| `lost` | -1 | The machine restarted, or hop was killed there |
+| `lost` | -1, or that of the program | The machine restarted or shut down, or hop was killed there |
 
 `message` in an end is for people, and can be missing.
 
@@ -104,10 +105,10 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat`, `machines` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`, `memory`, `processes`; 0 is no limit), `load`, `cores`, `busy`, `memory`, `free`, `overload` |
+| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat`, `machines`, `restart` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`, `memory`, `processes`; 0 is no limit), `load`, `cores`, `busy`, `memory`, `free`, `overload` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
-| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` and `talk`, the id that the agent gave its talk, if it is known. One that lives can have `uses`: the `memory` of its processes in bytes and how many `processes` there are |
+| `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` and `talk`, the id that the agent gave its talk, if it is known. `replaces` is the session whose place it took after a restart. One that lives can have `uses`: the `memory` of its processes in bytes and how many `processes` there are |
 | `logs` | `session` as above, and `pos` for the next `from` |
 | `ports` | `ports`: `port`, `address`, `program`, `pid`, sorted by port, one for each. `program` and `pid` are left out when they are not known. The port of `hop serve` is not in it. A gate that is too old answers `bad_request`, `unknown request` |
 | `connect` | nothing. After this line, the connection is one to `port` on the machine itself, byte for byte in both directions |
@@ -144,7 +145,7 @@ Codes are for programs and never change their meaning. Messages are for people.
 
 The gate answers with news, one per line, until the client leaves. The first is the state:
 
-    {"v":1,"event":{"type":"state","sessions":[...],"approvals":[{"id":"5b8e02c1","command":["..."],"expires":"2026-12-27T14:10:00Z"}]}}
+    {"v":1,"event":{"type":"state","time":"2026-12-27T14:02:11.52Z","sessions":[...],"approvals":[{"id":"5b8e02c1","command":["..."],"expires":"2026-12-27T14:10:00Z"}]}}
     {"event":{"type":"started","session":{...}}}
     {"event":{"type":"ended","session":{...}}}
     {"event":{"type":"approval","approval":{...}}}
@@ -166,6 +167,15 @@ A `session` is as in `sessions`. The gate looks once a second, so news is that l
 sessions and approvals of this client, never of the steps of hop itself (`aside`), and nothing of what jobs write
 or of the values of variables. It loads the rights at each look: after `hop revoke`, the watch ends with `no_access`.
 A reader ignores a `type` that it does not know.
+
+A client that lost its connection asks again with `since`, the `time` of the last `state` that it got from this machine:
+
+    {"v":1,"op":"watch","since":"2026-12-27T14:02:11.52Z"}
+
+The `state` then has `ended` too: the sessions that ended after that, newest first, and all that were `lost`, because nobody
+knows when that was. So it can have some that the client knows about, by their `id`. `time` is the clock of the machine, so a
+client only gives it back, and never compares it with its own. A gate that is too old has no `time` and ignores `since`: what
+lived before and is not in `sessions` has ended, but how is only in `sessions` of the `op` with that name.
 
 The client sends `{}` every 15 seconds. The watch ends when its input ends, or after 60 seconds without a line.
 
@@ -199,6 +209,16 @@ A session that has ended is replayed from the disk. How long it stays is up to t
 until 500 newer ones of this client have ended; one with a big output can go after a day. One with `keep` 0 is
 deleted at once.
 
+## After a restart of the machine
+
+A `start` with `restart` is made once more when the session was `lost`: the same request, for the same client, with the rights
+that this client has then. So one that was revoked gets nothing, and one that got fewer rights keeps to those. An agent does
+not begin again: it goes on with its talk, in its folder, and is told that the machine restarted.
+
+The new session has an `id` of its own, and `replaces` with that of the old one. The `message` in the `end` of the old one names
+the new one, or says why there is none. A session that ended in any other way, also with an error, does not start again.
+One that was lost 5 times within an hour does not either, because it may be the cause.
+
 ## Compatibility
 
 - `v` goes up only when an old reader would do something wrong. New fields and
@@ -221,14 +241,18 @@ The differences:
       {"machine":"box","event":{"type":"state","sessions":[],"approvals":[]}}
       {"machine":"box","link":"lost"}             not reachable, told once, also when it never answered
       {"machine":"box","link":"back"}             right before the `state` that follows a loss
+      {"machine":"box","event":{"type":"ended","session":{...}}}
       {"machine":"box","error":{"code":"no_access","message":"..."}}
+
+  hop does what `since` is for: after a loss, right after the `state`, it tells what began and ended in between as usual
+  news. So a program that only looks at `ended` misses none.
 
   An `error` with a `machine` is not the last line: it ends the news of that machine only, because waiting does not
   help (`no_access`, `wrong_host_key`, a machine that is too old). A name that does not exist fails at once with
   `not_found`. When all named machines ended with an error, the watch ends with the last one, without `machine`.
   When the program closes its input, the last line is `{"ok":{}}`.
 - More `op`: `version` (`version`, `protocol`), `machines` (`machines`: `name`,
-  `address`, `port`, `user`, `via`, and `also`: more addresses of the same machine as `host:port`, if it has any), `add` (`code`, `name`; gives `name`) and `remove`
+  `address`, `port`, `user`, `via`, and `also`: more addresses of the same machine as `host:port`, if it has any, and `seen`: when it last answered this computer), `add` (`code`, `name`; gives `name`) and `remove`
   (`machine`). They need no `machine` except the last. `pair` and `unpair` don't
   exist here.
 - Input has no `at`, and no `took` comes back. When the program on the machine

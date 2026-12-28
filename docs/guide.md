@@ -90,6 +90,23 @@ Time, output and jobs have no limit unless you set one, such as `hop mode --max-
 only stops a command whose output is about to fill the disk. When a connection is lost, a command that
 you wait for lives on for a week (`--keep`), and a job until it is done.
 
+### Jobs that survive a restart
+
+When a machine restarts, what ran there is gone. A job that may run twice can start again by itself:
+
+```sh
+hop start --restart box "npm run worker"
+hop agent -d --restart --here box claude "port the tests"   # goes on with its conversation
+```
+
+- It is a new job with a new id. `hop jobs` says at the old one under which id it goes on.
+- The rights of that moment count. After `hop revoke`, nothing starts again.
+- A job that ended by itself, or that you stopped, stays ended. One that was lost 5 times within an hour does too.
+- On Linux with systemd, it starts with the machine if your user may linger, else when you log in; on a Mac, when you log in.
+  In a container, it starts with `hop serve`. Where nothing would do it, hop says so at once.
+- `hop config autostart off` on the machine turns it off.
+- hop keeps the command and its variables on the machine until the job ends, in a file that only your user can read.
+
 Files in the shared folder can come from an agent. On a machine that you want to protect, don't run them outside of hop.
 
 ## Agents on the machine
@@ -283,6 +300,8 @@ offline, one line for each, until you press ctrl+c:
     14:02:11  box  started  9f2c41d07ab35e18  sh: "npm test"
     14:02:19  box  ended    9f2c41d07ab35e18  exit code: 0  sh: "npm test"
     14:03:00  pi   offline
+
+When a machine comes back, you also see what ended while it was away. `hop status` says when an offline one was last seen.
 
 `hop watch box,pi` takes some of them, and `--json` prints lines for programs, such as the sidebar of a harness. It
 tells only of what this computer started. An agent that waits for one job uses `wait_for_job` or `hop logs -f` instead.

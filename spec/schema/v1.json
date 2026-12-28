@@ -69,6 +69,7 @@
         "task": { "type": "string" },
         "branch": { "type": "string" },
         "talk": { "type": "string" },
+        "replaces": { "$ref": "#/$defs/id" },
         "uses": {
           "type": "object",
           "required": ["memory", "processes"],
@@ -107,6 +108,8 @@
         "type": { "type": "string" },
         "sessions": { "type": "array", "items": { "$ref": "#/$defs/record" } },
         "approvals": { "type": "array", "items": { "$ref": "#/$defs/approval" } },
+        "time": { "type": "string" },
+        "ended": { "type": "array", "items": { "$ref": "#/$defs/record" } },
         "session": { "$ref": "#/$defs/record" },
         "approval": { "$ref": "#/$defs/approval" },
         "overload": { "$ref": "#/$defs/overload" }
@@ -184,6 +187,8 @@
         "logins": { "$ref": "#/$defs/strings" },
         "agent": { "$ref": "#/$defs/agent" },
         "depth": { "type": "integer", "minimum": 0 },
+        "restart": { "type": "boolean" },
+        "since": { "type": "string" },
         "terminal": {
           "allOf": [{ "$ref": "#/$defs/size" }],
           "required": ["name"],

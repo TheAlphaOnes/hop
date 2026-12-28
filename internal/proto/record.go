@@ -47,6 +47,8 @@ type Record struct {
 	Thread  string     `json:"thread,omitempty"` // first job of the same talk
 	Talk    string     `json:"talk,omitempty"`   // id that the agent gave the talk, if hop knows it
 
+	Replaces string `json:"replaces,omitempty"` // the job that a restart of the machine ended
+
 	Uses *Uses `json:"uses,omitempty"` // now; never on disk
 
 	Terminal bool `json:"terminal,omitempty"`

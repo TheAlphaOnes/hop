@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -99,9 +100,9 @@ func (w *watcher) tell(ctx context.Context, n News) {
 
 // machine watches one until ctx is over, or an error that waiting does not cure.
 func (w *watcher) machine(ctx context.Context, name string) {
-	wait, begun, lost, fresh := firstWait, false, false, false
+	wait, begun, lost, fresh, seen := firstWait, false, false, false, &memory{}
 	for ctx.Err() == nil {
-		err := w.connection(ctx, name, fresh, func() {
+		err := w.connection(ctx, name, fresh, seen, func() {
 			begun = true
 			if lost {
 				w.tell(ctx, News{Machine: name, Link: "back"})
@@ -153,13 +154,13 @@ func onTheWay(name string, p *proto.Problem) bool {
 
 // connection passes on the news of one connection, until it is over. It calls met
 // when the first state is there.
-func (w *watcher) connection(ctx context.Context, name string, fresh bool, met func()) error {
+func (w *watcher) connection(ctx context.Context, name string, fresh bool, seen *memory, met func()) error {
 	t, err := FindMachine(name)
 	if err != nil {
 		return err
 	}
 	t.fresh = fresh
-	l, err := dial(ctx, t, proto.Request{Op: "watch"})
+	l, err := dial(ctx, t, proto.Request{Op: "watch", Since: seen.at})
 	if err != nil {
 		return err
 	}
@@ -187,8 +188,65 @@ func (w *watcher) connection(ctx context.Context, name string, fresh bool, met f
 			known = true
 			met()
 		}
-		w.tell(ctx, News{Machine: name, Event: e})
+		for _, e := range seen.take(e) {
+			w.tell(ctx, News{Machine: name, Event: e})
+		}
 	}
+}
+
+// memory is what a watch knows of a machine, so that after a lost connection it can tell
+// what ended in between.
+type memory struct {
+	at    time.Time               // of the last state, by the clock of the machine
+	lives map[string]proto.Record // what was not over yet
+	told  map[string]bool         // whose end was told since that state
+}
+
+// take gives the news to tell for one event: itself, and after a state what was missed.
+func (m *memory) take(e *proto.Event) []*proto.Event {
+	switch e.Type {
+	case proto.EventStarted:
+		m.lives[e.Session.ID] = *e.Session
+	case proto.EventEnded:
+		delete(m.lives, e.Session.ID)
+		m.told[e.Session.ID] = true
+	case proto.EventState:
+		return m.state(e)
+	}
+	return []*proto.Event{e}
+}
+
+func (m *memory) state(e *proto.Event) []*proto.Event {
+	lived, told, since, over := m.lives, m.told, m.at, e.Ended
+	m.at, m.lives, m.told, e.Ended = e.Time, map[string]proto.Record{}, map[string]bool{}, nil
+	all := []*proto.Event{e}
+	for _, r := range e.Sessions {
+		m.lives[r.ID] = r
+		delete(lived, r.ID)
+	}
+	if since.IsZero() && lived == nil {
+		return all // the first one: all before it is no news
+	}
+	tell := func(kind string, r proto.Record) { all = append(all, &proto.Event{Type: kind, Session: &r}) }
+	for _, r := range slices.Backward(over) { // the oldest first
+		_, known := lived[r.ID]
+		// Of those that were lost, the machine sends old ones too.
+		if m.lives[r.ID].ID != "" || told[r.ID] || !known && r.Ended == nil && !r.Started.After(since) {
+			continue
+		}
+		if !known {
+			tell(proto.EventStarted, r)
+		}
+		tell(proto.EventEnded, r)
+		m.told[r.ID] = true
+		delete(lived, r.ID)
+	}
+	// The machine forgot these, or is too old to say how they ended.
+	for _, r := range slices.SortedFunc(maps.Values(lived), func(a, b proto.Record) int { return a.Started.Compare(b.Started) }) {
+		r.State = proto.StateEnded
+		tell(proto.EventEnded, r)
+	}
+	return all
 }
 
 // trusted gives what of an event can be passed on, or nil: a machine may lie.
@@ -208,10 +266,15 @@ func trusted(e *proto.Event) *proto.Event {
 	approval := func(a proto.Approval) bool { return proto.ApprovalRe.MatchString(a.ID) }
 	switch e.Type {
 	case proto.EventState:
-		state := &proto.Event{Type: e.Type, Sessions: []proto.Record{}, Approvals: []proto.Approval{}}
+		state := &proto.Event{Type: e.Type, Time: e.Time, Sessions: []proto.Record{}, Approvals: []proto.Approval{}}
 		for _, r := range e.Sessions {
 			if record(&r) {
 				state.Sessions = append(state.Sessions, r)
+			}
+		}
+		for _, r := range e.Ended {
+			if record(&r) && !r.Lives() {
+				state.Ended = append(state.Ended, r)
 			}
 		}
 		for _, a := range e.Approvals {

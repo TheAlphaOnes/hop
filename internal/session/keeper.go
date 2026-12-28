@@ -105,7 +105,7 @@ func RunKeeper(id string, in io.Reader) error {
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGHUP, syscall.SIGPIPE)
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
-	go func() { <-quit; k.stop(proto.EndStopped, "the machine is shutting down") }()
+	go func() { <-quit; k.stop(proto.EndLost, "the machine was shut down") }()
 
 	k.leave(nil)
 	if k.spec.Timeout > 0 {
@@ -265,6 +265,7 @@ func (k *keeper) start() error {
 			k.mu.Unlock()
 		}
 		k.group.Remove()
+		k.awaitShutdown()
 		k.finish(endOf(err))
 	}()
 	return nil
@@ -290,6 +291,23 @@ func endOf(err error) proto.End {
 	return proto.End{Reason: proto.EndExit, Code: exit.ExitCode()}
 }
 
+// awaitShutdown is for a job that is to start again. A system that shuts down tells all
+// processes to end, and the command can be faster than the keeper.
+func (k *keeper) awaitShutdown() {
+	if _, again := SavedRequest(k.spec.ID); !again {
+		return
+	}
+	for range 20 {
+		k.mu.Lock()
+		known := k.stopping != nil
+		k.mu.Unlock()
+		if known {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func (k *keeper) finish(e proto.End) {
 	k.spec.Proxy.Close()
 	k.mu.Lock()
@@ -300,6 +318,9 @@ func (k *keeper) finish(e proto.End) {
 	now := time.Now().UTC()
 	k.rec.State, k.rec.End, k.rec.Ended = proto.StateEnded, &e, &now
 	saveRecord(k.rec)
+	if e.Reason != proto.EndLost {
+		os.Remove(againFile) // the keeper is in its folder
+	}
 	outcome := fmt.Sprintf("%s %d", e.Reason, e.Code)
 	if e.Message != "" {
 		outcome += ": " + e.Message

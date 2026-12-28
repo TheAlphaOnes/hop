@@ -95,7 +95,7 @@ func (c *visit) handlers() map[string]func(proto.Request) error {
 // can tells a client what this gate knows, whatever the rights are: each op, and
 // what a start can have.
 func (c *visit) can() []string {
-	all := append(slices.Collect(maps.Keys(c.handlers())), "agent", "browser", "chat", "machines", "terminal")
+	all := append(slices.Collect(maps.Keys(c.handlers())), "agent", "browser", "chat", "machines", "restart", "terminal")
 	slices.Sort(all)
 	return all
 }
@@ -119,6 +119,9 @@ func describe(req proto.Request) string {
 		}
 		if req.Terminal != nil {
 			d = "[terminal] " + d
+		}
+		if req.Restart {
+			d = "[restart] " + d
 		}
 		if req.Host {
 			d = "[host] " + d

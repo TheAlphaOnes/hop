@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -22,6 +23,44 @@ import (
 	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
+
+// An agent goes on with its talk, in its copy of the repository.
+func TestAgentAfterARestart(t *testing.T) {
+	r, _ := agentRig(t)
+	r.ok(r.agent, "run", "box", "git init -q -b main app && cd app && git -c user.name=a -c user.email=a@b commit -q --allow-empty -m first")
+	// In the sandbox and with SSH, hop itself is what the system would start.
+	if !r.direct {
+		serve := exec.Command(r.bin, "--home", r.target, "serve", "--listen", "127.0.0.1:"+freePort(t))
+		if err := serve.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { serve.Process.Kill(); serve.Wait() })
+		eventually(t, func() bool { _, err := os.Stat(filepath.Join(r.target, "serve.pid")); return err == nil })
+	}
+	id := strings.Fields(r.ok(r.agent, "agent", "-d", "--restart", "--dir", "app", "--branch", "box", "claude", "do it slowly"))[0]
+	eventually(t, func() bool { return strings.Contains(r.ok(r.agent, "logs", "box", id), "waiting") })
+	first := r.ok(r.agent, "logs", "box", id)
+	talk := regexp.MustCompile(`--session-id (\S+)`).FindStringSubmatch(first)[1]
+	syscall.Kill(r.keeperOf(id), syscall.SIGKILL)
+	eventually(t, func() bool { return !r.sessions()[0].Lives() })
+	r.ok(r.target, "again")
+	now := r.sessions()[0]
+	if now.Replaces != id || now.Task != "do it slowly" || now.Branch != proto.BranchOf(id) {
+		t.Fatalf("%+v", now)
+	}
+	eventually(t, func() bool { return strings.Contains(r.ok(r.agent, "logs", "box", now.ID), "waiting") })
+	out := r.ok(r.agent, "logs", "box", now.ID)
+	for _, want := range []string{"--resume " + talk, "The machine restarted", "do it slowly", "dir: app." + strings.ReplaceAll(now.Branch, "/", "-")} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+	r.ok(r.agent, "stop", "box", now.ID)
+	r.ok(r.target, "again")
+	if n := len(r.sessions()); r.sessions()[0].Lives() {
+		t.Fatalf("one that was stopped runs again: %d", n)
+	}
+}
 
 // The agent of these tests: it tells what it got, and tries what it must not.
 const fakeClaude = `#!/bin/sh

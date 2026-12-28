@@ -40,6 +40,7 @@ what a remote agent needs comes first.
 - A browser for the agent on a machine, to look at the web app that it works on: `hop agent --browser`
 - Moving an agent with its chat, its code and what is not committed, to a machine and back: `hop move`, `hop fetch --chat`
 - An overloaded machine says so and names the session, and no session gets all of the memory: `hop watch`, `hop mode --max-memory`
+- Jobs that start again after a restart of the machine, and agents that go on with their talk: `hop start --restart`
 - Work from machine to machine, with rights that can only get smaller on the way: `hop link`, `hop agent --machines`
 
 ## Next: a machine that feels like your own

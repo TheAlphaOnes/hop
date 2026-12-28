@@ -22,6 +22,7 @@ type link struct {
 	out    *bufio.Reader
 	errors tailBuffer
 	met    bool
+	spoke  bool // it gave an answer
 
 	// Only with ssh:
 	complained chan struct{} // closed when all of errors is there
@@ -51,6 +52,10 @@ func (l *link) read() (proto.Frame, error) {
 		l.used()
 		l.used = nil
 	}
+	if err == nil && !l.spoke {
+		l.spoke = true
+		saw(l.target.Name)
+	}
 	if f.Error != nil {
 		f.Error.Message = proto.Printable(f.Error.Message)
 	}
@@ -77,6 +82,10 @@ func (l *link) neverReached() bool {
 
 // close ends the connection and says why there was none.
 func (l *link) close() *proto.Problem {
+	if l.spoke { // a long connection can end hours after its first answer
+		l.spoke = false
+		saw(l.target.Name)
+	}
 	if l.failed != nil {
 		return l.failed
 	}

@@ -93,6 +93,11 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 	defer l.Close()
 	context.AfterFunc(ctx, func() { l.Close() })
 	ready(l.Addr())
+	go func() {
+		if err := startAgainAside(); err != nil {
+			fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), "can't start the jobs again:", err)
+		}
+	}()
 	visits := make(chan struct{}, maxVisits)
 	strangers := &strangers{waiting: map[string]int{}, refused: map[string]int{}}
 	go strangers.report(ctx)
@@ -289,7 +294,7 @@ func startServing(listen string) (string, error) {
 
 // StopServing ends hop serve, also for the time after a restart.
 func StopServing() error {
-	removed, err := removeAutostart()
+	removed, err := serveService.remove()
 	if err != nil {
 		return err
 	}

@@ -45,7 +45,7 @@ func (m Move) Start(ctx context.Context, t Target, folder string) (id, text stri
 	a.Chat = ".hop-chats/" + req.ID + "/" + filepath.Base(chat.Path)
 	// Ask before anything is sent: a chat is private, and must not stay on a
 	// machine that can't use it.
-	if err := NewRemote(t, req, nil).checkAgent(ctx); err != nil {
+	if err := NewRemote(t, req, nil).checkCan(ctx); err != nil {
 		return "", "", err
 	}
 	if req.Dir, err = p.Send(ctx, t); err != nil {

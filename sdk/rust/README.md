@@ -154,7 +154,7 @@ The owner prepares the agent once, with `hop login claude` on the machine. It
 runs without questions, in the sandbox, and never sees the key. Its branch is in
 [`Machine::sessions`]: `git fetch hop://box/app <branch>` brings its work back.
 `Agent::branch` needs `Options::dir`. Set `Agent::json` for the agent's own
-JSON-lines events, `Agent::browser` to let it look at the web app it works on, `Agent::machines` to let it use linked machines, `Agent::model` and `Agent::budget` (Claude only) to limit it,
+JSON-lines events, `Agent::browser` to let it look at the web app it works on, `Agent::machines` to let it use linked machines, `Options::restart` to let it go on after the machine restarted, `Agent::model` and `Agent::budget` (Claude only) to limit it,
 and `Agent::continues` to an earlier session id to continue the same
 conversation. For a plain command, `Options::logins` gives it the same hidden
 login.

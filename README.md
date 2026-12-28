@@ -144,6 +144,7 @@ mount the Docker socket, or folders of the host that agents must not change.
 hop run box "npm test"              # wait for it
 hop run pi,mac "npm test"           # on several machines, or on "all"
 hop start box "make release"        # in the background; prints a job id
+hop start --restart box "./worker"  # and again when the machine restarts
 hop run @linux/arm64 "npm test"     # on the least busy machine that fits, or @any
 hop logs -f box <job>               # watch it from anywhere
 hop watch                           # what starts, ends or waits for you, on all machines

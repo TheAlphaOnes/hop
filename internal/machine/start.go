@@ -49,8 +49,15 @@ func useTerminal(req *proto.Request, full bool) error {
 // start begins again when the owner changes the rights in the middle, so that
 // what runs always has the rights of the moment in which it began.
 func (c *visit) start(req proto.Request) error {
+	if req.ID == "" {
+		req.ID = proto.LongID()
+	}
 	for range 5 {
-		if err := c.startOnce(req); !errors.Is(err, errRights) {
+		err := c.begin(req, "")
+		if err == nil {
+			return session.Attach(req.ID, 0, false, c.in, c.out.W)
+		}
+		if !errors.Is(err, errRights) {
 			return err
 		}
 		s, err := LoadState()
@@ -65,10 +72,12 @@ func (c *visit) start(req proto.Request) error {
 	return proto.NewProblem(proto.Unavailable, "the owner is changing the rights; ask again")
 }
 
-func (c *visit) startOnce(req proto.Request) error {
-	if req.ID == "" {
-		req.ID = proto.LongID()
-	} else if !proto.SessionRe.MatchString(req.ID) {
+// begin starts what was asked for, unless the session is there already. After a restart
+// of the machine, it takes the place of the one that was lost.
+func (c *visit) begin(req proto.Request, lost string) error {
+	asked := req
+	req = goOn(req, lost)
+	if !proto.SessionRe.MatchString(req.ID) {
 		return proto.NewProblem(proto.BadRequest, "an id has 16 to 64 hex digits")
 	}
 	if err := checkDepth(req.Depth); err != nil {
@@ -83,7 +92,7 @@ func (c *visit) startOnce(req proto.Request) error {
 	if err != nil {
 		return err
 	}
-	rec := proto.Record{ID: req.ID, Peer: c.peer}
+	rec := proto.Record{ID: req.ID, Peer: c.peer, Replaces: lost}
 	if req.Terminal != nil {
 		if err := useTerminal(&req, full); err != nil {
 			return err
@@ -93,6 +102,7 @@ func (c *visit) startOnce(req proto.Request) error {
 		if err := c.useAgent(&req, &rec, folder); err != nil {
 			return err
 		}
+		rec.Task = asked.Agent.Task
 	}
 	if len(req.Command) == 0 || req.Command[0] == "" {
 		return proto.NewProblem(proto.BadRequest, "there is no command")
@@ -166,7 +176,10 @@ func (c *visit) startOnce(req proto.Request) error {
 		if !slices.Equal(old.Command, rec.Command) || old.Dir != rec.Dir || old.Host != rec.Host || old.Terminal != rec.Terminal {
 			return proto.NewProblem(proto.BadRequest, "this id belongs to another command")
 		}
-		return session.Attach(req.ID, 0, false, c.in, c.out.W)
+		return nil
+	}
+	if err := c.checkRestart(asked); err != nil {
+		return err
 	}
 	switch {
 	case full:
@@ -201,11 +214,17 @@ func (c *visit) startOnce(req proto.Request) error {
 	if err != nil {
 		return err
 	}
-	if fresh {
-		if err := session.Start(spec); err != nil {
-			os.RemoveAll(store.SessionPath(req.ID))
-			return err
-		}
+	if !fresh {
+		return nil
 	}
-	return session.Attach(req.ID, 0, false, c.in, c.out.W)
+	if req.Restart {
+		err = session.SaveRequest(req.ID, asked)
+	}
+	if err == nil {
+		err = session.Start(spec)
+	}
+	if err != nil {
+		os.RemoveAll(store.SessionPath(req.ID))
+	}
+	return err
 }

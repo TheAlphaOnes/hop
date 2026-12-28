@@ -22,9 +22,16 @@ changed is here. Computers with different versions of hop work together, see
 - `hop link web db`: one machine works on another without your computer in between, and never with more rights than yours.
   `hop agent --machines` gives the agent there hop as a tool, so it can hand work on. See
   [the guide](docs/guide.md#work-from-machine-to-machine).
+- `hop start --restart` and `hop agent --restart`: when the machine restarts, the job starts again, and an agent goes on with
+  its conversation. Only with the rights that you have then. Also in the MCP server and the SDKs. See
+  [the guide](docs/guide.md#jobs-that-survive-a-restart).
+- `hop status` says when an offline machine was last seen. `hop list --json` and the SDKs have it as `seen`.
 
 ### Fixed
 
+- `hop watch` and the `watch` of the SDKs told nothing of a job that ended while the connection was lost, so a sidebar could
+  show it as running. Now the end comes as soon as the machine is back. Both computers need this version to hear how it ended.
+- A job that a shutdown of the machine ended is `lost`, not `stopped`.
 - Rust SDK: `Session::wait` could say "hop ended too early" for a program that ended well.
 - `go build ./...` and `go vet ./...` work on Windows, and on all systems that hop can't control.
 

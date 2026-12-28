@@ -8,6 +8,7 @@ package hop
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // Hop says where the hop program is. The zero value takes hop from the PATH and
@@ -67,6 +68,8 @@ type MachineEntry struct {
 	User    string // SSH user
 	// Also has more addresses of the same machine, as host:port.
 	Also []string
+	// Seen is when it last answered this computer, or zero.
+	Seen time.Time
 }
 
 // Machines lists the machines paired on this computer.

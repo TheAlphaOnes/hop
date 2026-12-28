@@ -314,6 +314,8 @@ fn machines_and_pairing() {
     assert_eq!(fs::canonicalize(info.folder).unwrap(), Path::new(&env::var("HOP_FOLDER").unwrap()));
     assert!(info.sandbox.is_empty() && info.limits.sessions == 0 && info.limits.time.is_zero());
 
+    assert!(!hop.machines().unwrap()[0].seen.is_empty());
+
     let unknown = hop.machine("nowhere").run(["true"], Options::default()).unwrap_err();
     assert_eq!((unknown.code(), unknown.approval()), (&ErrorCode::NotFound, None));
 
@@ -329,6 +331,19 @@ fn machines_and_pairing() {
     hop.remove("second").unwrap();
     assert_eq!(names(), ["box"]);
     assert!(hop.add(code, None).is_err());
+}
+
+/// Nothing would start hop again on the machine of these tests, so it says no.
+/// That shows that it was asked.
+#[test]
+fn a_restart_needs_somebody_who_does_it() {
+    let Some(machine) = machine() else { return };
+    let error = |stdin| {
+        let options = Options { restart: true, stdin, ..Options::default() };
+        machine.start("cat", options).err().unwrap().code().clone()
+    };
+    assert_eq!(error(Input::Empty), ErrorCode::Unavailable);
+    assert_eq!(error(Input::Open), ErrorCode::BadRequest);
 }
 
 #[test]

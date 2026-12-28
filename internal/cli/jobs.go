@@ -325,6 +325,7 @@ func jobCommands() []*cobra.Command {
 	execute.Flags().BoolVar(&tty, "tty", false, "give the program a terminal, as `hop terminal` does")
 	execute.Flags().BoolVar(&eo.verbose, "verbose", false, "tell when the connection is lost")
 
+	var restart bool
 	start := flags(&so, &cobra.Command{Use: "start <machine> <command>", Short: "Start a job that goes on by itself",
 		Example: "  hop start box \"make release\"\n  hop start @any \"make release\"   on the least busy machine\n  hop start --here box \"npm test\"\n  hop logs -f box <job>", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -345,12 +346,15 @@ func jobCommands() []*cobra.Command {
 					return err
 				}
 			}
+			req.Restart = restart
 			id, err := client.StartJob(cmd.Context(), name, req)
 			if err == nil {
 				fmt.Println(id)
 			}
 			return err
 		}})
+
+	start.Flags().BoolVar(&restart, "restart", false, "start it again when the machine restarts, so only for what may run twice")
 
 	var asJSON bool
 	jobs := &cobra.Command{Use: "jobs [<machine>[,<machine>...]]", Aliases: []string{"ps"}, Short: "List jobs and how they ended, on all machines by default", Args: cobra.MaximumNArgs(1),

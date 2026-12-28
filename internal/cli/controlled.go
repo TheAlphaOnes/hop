@@ -55,5 +55,6 @@ func otherMachineCommands() []*cobra.Command {
 	gate.Flags().StringVar(&peerID, "peer", "", "")
 	keeper := &cobra.Command{Use: "keeper", Hidden: true, Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error { return session.RunKeeper(args[0], os.Stdin) }}
-	return []*cobra.Command{gate, keeper}
+	again := &cobra.Command{Use: "again", Hidden: true, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return machine.StartAgain() }}
+	return []*cobra.Command{gate, keeper, again}
 }

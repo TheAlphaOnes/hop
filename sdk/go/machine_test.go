@@ -365,9 +365,19 @@ func TestMachineInfo(t *testing.T) {
 		t.Fatalf("%+v %v", v, err)
 	}
 	all, err := m.hop.Machines(t.Context())
-	if err != nil || len(all) != 1 || all[0].Name != "box" || fmt.Sprint(all[0].Port) != os.Getenv("HOP_PORT") {
+	if err != nil || len(all) != 1 || all[0].Name != "box" || fmt.Sprint(all[0].Port) != os.Getenv("HOP_PORT") || time.Since(all[0].Seen) > time.Hour {
 		t.Fatalf("%+v %v", all, err)
 	}
+}
+
+// Nothing would start hop again on the machine of these tests, so it says no. That shows
+// that it was asked.
+func TestMachineStartAgain(t *testing.T) {
+	m := box(t)
+	_, err := m.Start(t.Context(), Shell("true"), Options{Restart: true})
+	wantCode(t, err, CodeUnavailable)
+	_, err = m.Start(t.Context(), Shell("cat"), Options{Restart: true, Stdin: Pipe})
+	wantCode(t, err, CodeBadRequest)
 }
 
 func TestMachineAgent(t *testing.T) {

@@ -47,9 +47,11 @@ var checks = []check{
 	{"sessions", []string{"logs"}, "logs gives the output so far, and a pos to go on from", logs},
 	{"sessions", []string{"attach", "stop", "logs"}, "a session that is not there gives not_found", notFound},
 	{"news", []string{"watch", "attach"}, "a watch tells what lives, and then what starts and ends", news},
+	{"news", []string{"watch", "attach"}, "a watch with since tells what ended after that, if the state has a time", missed},
 	{"files", []string{"list", "read", "write"}, "a file that is written can be listed and read", files},
 	{"files", []string{"list", "read", "write"}, "nobody gets out of the shared folder with ..", outside},
 	{"machines", []string{"machines"}, "work that came through too many machines is refused", tooDeep},
+	{"restart", []string{"restart"}, "only a job can start again after a restart, and nothing with input", restartWithInput},
 	{"terminal", []string{"terminal"}, "a session with a terminal has one, of the right size", terminal},
 }
 
@@ -588,6 +590,49 @@ func outside(g *gate) error {
 		}
 	}
 	return refused(g.one(object{"op": "read", "path": strings.Repeat("../", 30) + "etc/passwd"}, nil), "forbidden", "not_found", "bad_request")
+}
+
+// missed looks twice, as a client does that lost its connection in between.
+func missed(g *gate) error {
+	look := func(since string) (*event, error) {
+		w, err := g.ask(object{"op": "watch", "since": since})
+		if since == "" {
+			w, err = g.ask(object{"op": "watch"})
+		}
+		if err != nil {
+			return nil, err
+		}
+		defer w.cut()
+		l, err := w.next()
+		if err == nil && (l.Event == nil || l.Event.Type != "state") {
+			err = errors.New("the first line is not a state")
+		}
+		return l.Event, err
+	}
+	first, err := look("")
+	if err != nil || first.Time == "" {
+		return err
+	}
+	if len(first.Ended) > 0 {
+		return errors.New("a watch without since tells what ended")
+	}
+	id := newID()
+	if _, err := g.run(object{"id": id, "keep": 60, "command": sh("true")}); err != nil {
+		return err
+	}
+	second, err := look(first.Time)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(second.Ended, func(s struct{ ID string }) bool { return s.ID == id }) {
+		return errors.New("the session that ended since then is missing")
+	}
+	return nil
+}
+
+func restartWithInput(g *gate) error {
+	_, err := g.run(object{"command": sh("true"), "restart": true, "input": true, "keep": 60})
+	return refused(err, "bad_request")
 }
 
 func tooDeep(g *gate) error {

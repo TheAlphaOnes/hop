@@ -18,6 +18,7 @@ const lookEvery = time.Second
 // sight is what a watch saw at one look: the sessions of the computer, newest
 // first, and its commands that wait for a yes.
 type sight struct {
+	at        time.Time // before it looked, so that nothing falls between two watches
 	sessions  []proto.Record
 	approvals []proto.Approval
 	overload  *proto.Overload // nil when all is well
@@ -26,7 +27,7 @@ type sight struct {
 }
 
 // watch tells what changes for this computer, until it leaves.
-func (c *visit) watch(proto.Request) error {
+func (c *visit) watch(req proto.Request) error {
 	lines := signsOfLife(c.in)
 	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
@@ -37,7 +38,11 @@ func (c *visit) watch(proto.Request) error {
 		if err != nil {
 			return err
 		}
-		for _, f := range news(before, now) {
+		told := news(before, now)
+		if before == nil && !req.Since.IsZero() {
+			told[0].Event.Ended = overSince(now.sessions, req.Since)
+		}
+		for _, f := range told {
 			if c.out.Send(f) != nil {
 				return nil // the client is gone
 			}
@@ -77,6 +82,7 @@ func signsOfLife(in *bufio.Reader) <-chan struct{} {
 
 // look reads the state again each time, so that a revoke ends the watch.
 func (c *visit) look(before *sight) (*sight, error) {
+	at := time.Now().UTC()
 	s, err := LoadState()
 	if err != nil {
 		return nil, err
@@ -88,7 +94,7 @@ func (c *visit) look(before *sight) (*sight, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := &sight{sessions: all}
+	now := &sight{at: at, sessions: all}
 	for id, a := range s.Approvals {
 		if a.Peer == c.peer && !a.Approved && !a.Denied && time.Now().Before(a.Expires) {
 			now.approvals = append(now.approvals, proto.Approval{ID: id, Command: a.Command, Expires: a.Expires})
@@ -128,10 +134,22 @@ func (c *visit) weigh(before, now *sight) {
 	}
 }
 
+// overSince gives the sessions that ended after a time. When one was lost, nobody knows
+// when that was, so all of those are in it.
+func overSince(all []proto.Record, since time.Time) []proto.Record {
+	var over []proto.Record
+	for _, r := range all {
+		if !r.Lives() && (r.Ended == nil || !r.Ended.Before(since)) {
+			over = append(over, r)
+		}
+	}
+	return over
+}
+
 // news is what changed between two looks. Without one before, it is the state.
 func news(before, now *sight) []proto.Frame {
 	if before == nil {
-		e := &proto.Event{Type: proto.EventState, Sessions: []proto.Record{}, Approvals: append([]proto.Approval{}, now.approvals...)}
+		e := &proto.Event{Type: proto.EventState, Time: now.at, Sessions: []proto.Record{}, Approvals: append([]proto.Approval{}, now.approvals...)}
 		for _, r := range now.sessions {
 			if r.Lives() {
 				e.Sessions = append(e.Sessions, r)

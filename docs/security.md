@@ -26,9 +26,10 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | No record, no action. The keeper writes how it ended | A | `audit` |
 | A watch tells only of the sessions and approvals of the computer that asks, and ends when that computer is revoked | A | `machine`: `watch` |
 | A machine that was linked with `hop link` never has more rights than the computer that linked it, and loses them with it. The gate works that out for each request | A | `machine`: `GrantOf` |
+| A job that starts again after a restart of the machine is a new request: the gate looks at the pairing and the rights of now, not those of the first start. What the owner approves each time never starts again | A | `machine`: `StartAgain` |
 | Only the owner approves and changes rights. MCP, `hop api` and the SDKs can't | A | `docs/protocol.md` |
 | An approval is for one computer, these arguments, this folder, with or without input and terminal, once, for 10 minutes | A | `machine`: `Approval.same` |
-| Commands are lists of arguments and never go through a shell of hop. None begins with a dash | A | `machine`: `startOnce` |
+| Commands are lists of arguments and never go through a shell of hop. None begins with a dash | A | `machine`: `begin` |
 | Variables never reach what makes the sandbox. `LD_*` and `DYLD_*` are refused | A | `sandbox`: `CheckEnv`, `bubblewrap` |
 | A sandbox without network has one way out, a proxy of hop. It lets through the hosts that the owner named, and checks the address behind the name, so a name can't lead to your home network | A | `sandbox`: `reach` |
 | Agents get a token in place of your key. hop swaps it outside of the sandbox, only for the address of the model and only for the requests that an agent needs | A | `sandbox`: `model` |
@@ -135,6 +136,8 @@ Please read this before you give an agent rights.
 - **Keys of `hop login` are in a file** that only your user can read, not in the
   keychain, because hop works without anybody at the machine. A command that you
   approve outside of the sandbox can read it.
+- **A job with `--restart` leaves something behind**: a file with its command and variables, for your user only, until it ends, and one
+  that lets systemd or launchd run `hop again`. `hop config autostart off` forbids both.
 - **An agent can still make the machine slow.** A session that takes more than 90% of the memory is ended, and `hop mode --max-memory`
   and `--max-processes` set other limits. As root on Linux, the kernel holds them (cgroups), and a limit that the owner set includes swap. For other users, in most containers and
   on macOS, hop looks once a second, and what grows faster than that, such as a fork bomb, can win. Limits are for each session,

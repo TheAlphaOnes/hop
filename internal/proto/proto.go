@@ -78,6 +78,7 @@ type Request struct {
 	From     int64             `json:"from,omitempty"`
 	Max      int64             `json:"max,omitempty"`
 	Watch    bool              `json:"watch,omitempty"`
+	Since    time.Time         `json:"since,omitzero"` // with watch: the time of an earlier state of this machine
 	Port     int               `json:"port,omitempty"`
 	Quick    bool              `json:"quick,omitempty"`  // info without the load, which takes a moment
 	Agent    *Agent            `json:"agent,omitempty"`  // in place of command
@@ -85,6 +86,8 @@ type Request struct {
 
 	Tail  int64 `json:"tail,omitempty"`  // with attach: only about the last bytes, in place of from
 	Aside bool  `json:"aside,omitempty"` // with start: a step of hop itself, forgotten once its end was seen
+
+	Restart bool `json:"restart,omitempty"` // with start: again after a restart of the machine
 
 	Depth int `json:"depth,omitempty"` // with start: through how many machines this work came already
 

@@ -71,6 +71,8 @@ hop stop box "$job"
 ```
 
 Servers belong in a job too: `hop start box "npm run dev"`. Stop those that nobody needs any more.
+A machine that restarts ends its jobs. `hop start --restart` starts the command again then, so use it only for what does no harm
+when it runs twice, such as a server. With `hop agent --restart`, the agent goes on with its talk. (MCP: `restart`.)
 Don't add `--timeout`, unless the user wants a limit: hop has none by itself.
 To wait for a job, use `wait_for_job` or `hop logs -f` rather than `hop watch`, which is the news of all jobs.
 

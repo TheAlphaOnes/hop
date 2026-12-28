@@ -11,11 +11,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type status struct {
 	Machines []struct {
 		Name, Via, Mode, Hop, Error, Code string
+		Seen                              time.Time
 		Online                            bool
 	}
 	Here *struct {
@@ -54,7 +56,7 @@ func TestStatus(t *testing.T) {
 	r.server.Process.Kill()
 	r.server.Wait()
 	s = r.status(r.agent)
-	if s.Machines[0].Online || s.Machines[0].Code != "unreachable" || len(s.Problems) != 1 || !strings.Contains(s.Problems[0].Fix, "hop serve") {
+	if s.Machines[0].Online || time.Since(s.Machines[0].Seen) > time.Minute || s.Machines[0].Code != "unreachable" || len(s.Problems) != 1 || !strings.Contains(s.Problems[0].Fix, "hop serve") {
 		t.Fatalf("%+v", s)
 	}
 	r.fails("does not answer", r.agent, "status", "box") // so that scripts can ask

@@ -48,6 +48,10 @@ type Options struct {
 	// Timeout ends the command. 0 is never. Like Keep, it is
 	// rounded up to seconds.
 	Timeout time.Duration
+	// Restart starts it again when the machine restarts, so it is only for what may run
+	// twice. An agent goes on with its talk. The new session has Replaces. Not with
+	// Stdin. It fails with CodeUnavailable when nothing there could do it.
+	Restart bool
 	// ID can be chosen: 16 to 64 random hex digits. Starting the same again with
 	// it, after an error, never runs the command twice.
 	ID string
@@ -102,7 +106,7 @@ func (m *Machine) Start(ctx context.Context, command []string, o Options) (*Sess
 	s, err := m.open(ctx, request{"op": "start", "command": command, "dir": o.Dir, "env": o.Env, "host": o.Host,
 		"agent": o.Agent, "logins": o.Logins,
 		"input": o.Stdin != nil, "keep": seconds(max(cmp.Or(o.Keep, keepLost), 0)),
-		"timeout": seconds(o.Timeout), "id": o.ID}, o)
+		"timeout": seconds(o.Timeout), "restart": o.Restart, "id": o.ID}, o)
 	if err != nil && begun && err == ctx.Err() && !chosen {
 		m.giveUp(o.ID)
 	}
@@ -189,6 +193,7 @@ type SessionInfo struct {
 	Agent, Task    string // when an agent works in place of a command
 	Branch         string // of the agent, if it has its own
 	Talk           string // id that the agent gave its talk, if it is known
+	Replaces       string // ID of the one whose place it took after a restart of the machine
 	Uses           *Uses  // what its processes take, while it lives; nil when unknown
 }
 

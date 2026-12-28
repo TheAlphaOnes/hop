@@ -132,6 +132,7 @@ func RenameMachine(old, name string) error {
 			return err
 		}
 		os.Rename(routePath(old), routePath(name)) // only a memory: it may be gone
+		os.Rename(seenPath(old), seenPath(name))
 		os.Remove(routeLockPath(old))
 		delete(all, old)
 		all[name] = m
