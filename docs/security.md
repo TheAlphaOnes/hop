@@ -25,6 +25,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | The machine checks the rights, not the client | A | `machine`: `gate` |
 | No record, no action. The keeper writes how it ended | A | `audit` |
 | A watch tells only of the sessions and approvals of the computer that asks, and ends when that computer is revoked | A | `machine`: `watch` |
+| A machine that was linked with `hop link` never has more rights than the computer that linked it, and loses them with it. The gate works that out for each request | A | `machine`: `GrantOf` |
 | Only the owner approves and changes rights. MCP, `hop api` and the SDKs can't | A | `docs/protocol.md` |
 | An approval is for one computer, these arguments, this folder, with or without input and terminal, once, for 10 minutes | A | `machine`: `Approval.same` |
 | Commands are lists of arguments and never go through a shell of hop. None begins with a dash | A | `machine`: `startOnce` |
@@ -142,6 +143,10 @@ Please read this before you give an agent rights.
   This is against accidents: with full rights, an agent could also change the limits.
 - **With SSH, your shell starts first.** sshd starts the gate with your login shell, so
   what is in a file like `~/.zshenv` runs with each connection.
+- **A link is a key on another server.** After `hop link web db`, whoever takes over web has the rights of the link on db.
+  Give it `--mode sandbox` when that is enough. The link can never do more than the computer that made it, but if that has
+  full rights on db, an agent with a link in full mode could also change the rules there. `hop link --remove`, or `hop revoke` on db, ends it.
+  hop stops work that came through more than 3 machines. That is against accidents: with full rights, a program can lie about it.
 - **`--direct` is new.** The encryption is Go's own TLS, but the code around it has not
   had the years and the eyes that OpenSSH had. Strangers can also keep it busy, so that
   you don't get in. Use it at home or in Tailscale, and SSH on the open internet.

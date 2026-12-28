@@ -32,6 +32,7 @@ type ShareOptions struct {
 	Direct                             bool
 	Listen                             string // for a direct connection
 	Life                               time.Duration
+	Link                               bool // for a computer under the one in whose session this runs
 }
 
 // Fill takes what was not said from the settings.
@@ -113,6 +114,13 @@ func hostKey(port int) (string, error) {
 
 func Share(o ShareOptions) (keys.Code, error) {
 	var c keys.Code
+	above := ""
+	if o.Link {
+		var err error
+		if above, err = whoShares(); err != nil {
+			return c, err
+		}
+	}
 	if o.Mode != "" {
 		if err := checkMode(o.Mode); err != nil {
 			return c, err
@@ -216,11 +224,15 @@ func Share(o ShareOptions) (keys.Code, error) {
 				delete(s.Pairs, id)
 				delete(s.PairKeys, id)
 				delete(s.PairModes, id)
+				delete(s.PairUnder, id)
 			}
 		}
 		s.Pairs[c.ID] = expires.UTC()
 		if o.Mode != "" {
 			s.PairModes[c.ID] = o.Mode
+		}
+		if above != "" {
+			s.PairUnder[c.ID] = above
 		}
 		if o.Direct {
 			return nil

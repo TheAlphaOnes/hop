@@ -95,7 +95,7 @@ func (c *visit) handlers() map[string]func(proto.Request) error {
 // can tells a client what this gate knows, whatever the rights are: each op, and
 // what a start can have.
 func (c *visit) can() []string {
-	all := append(slices.Collect(maps.Keys(c.handlers())), "agent", "browser", "chat", "terminal")
+	all := append(slices.Collect(maps.Keys(c.handlers())), "agent", "browser", "chat", "machines", "terminal")
 	slices.Sort(all)
 	return all
 }
@@ -140,8 +140,23 @@ func describe(req proto.Request) string {
 	return req.Path
 }
 
-// StopAll ends the sessions of one computer, or of all if peer is empty.
+// StopAll ends the sessions of one computer and of those under it, or of all if
+// peer is empty.
 func StopAll(peer string) error {
+	if peer == "" {
+		return stopAll("")
+	}
+	s, err := LoadState()
+	if err != nil {
+		return err
+	}
+	for _, id := range s.under(peer) {
+		err = errors.Join(err, stopAll(id))
+	}
+	return err
+}
+
+func stopAll(peer string) error {
 	all, err := session.All(peer)
 	for _, r := range all {
 		if r.Lives() {

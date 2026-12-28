@@ -24,6 +24,9 @@ type watching struct {
 	lines chan string
 }
 
+// ofLoad is news that comes by itself when the computer of the tests is busy.
+var ofLoad = regexp.MustCompile(`"type":"(overloaded|relieved)"|^\S+  box  (overload|relieved)`)
+
 func (r *rig) running(home string, args ...string) *watching {
 	r.t.Helper()
 	cmd := exec.Command(r.bin, append([]string{"--home", home}, args...)...)
@@ -36,7 +39,9 @@ func (r *rig) running(home string, args ...string) *watching {
 	go func() {
 		defer close(lines)
 		for s := bufio.NewScanner(out); s.Scan(); {
-			lines <- s.Text()
+			if !ofLoad.MatchString(s.Text()) {
+				lines <- s.Text()
+			}
 		}
 		cmd.Wait()
 	}()

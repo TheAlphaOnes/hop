@@ -40,6 +40,7 @@ type Spec struct {
 
 	MaxMemory    int64 // bytes
 	MaxProcesses int
+	Depth        int // the machines that its work came through, with this one
 
 	Hosts  []string // what it can reach without Network
 	Logins []string

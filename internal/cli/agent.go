@@ -93,6 +93,7 @@ func agentCommand() *cobra.Command {
 	c.Flags().BoolVar(&o.here, "here", false, hereUsage+", on a branch of its own")
 	c.Flags().BoolVar(&a.Branch, "branch", false, "work on a git branch of its own, and commit there at the end")
 	c.Flags().BoolVar(&a.Browser, "browser", false, "give it a browser, to look at the web app that it works on")
+	c.Flags().BoolVar(&a.Machines, "machines", false, "let it work on the machines that its own is linked to, see `hop link`")
 	c.Flags().StringVar(&a.Continue, "continue", "", "go on with the talk of an earlier job, by its id")
 	c.Flags().StringVar(&a.Model, "model", "", "model for the agent")
 	c.Flags().Float64Var(&a.Budget, "budget", 0, "most that it may spend, in US dollars (only claude)")

@@ -8,9 +8,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/TheAlphaOnes/hop/internal/procs"
+	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
 // termux is where the Android app Termux has its programs. The path is a part
@@ -100,6 +103,8 @@ func onHost(s Spec) *exec.Cmd {
 		for name, value := range s.Env {
 			env[name] = value
 		}
+		// The hop that it may start uses the machines of this one.
+		env["HOP_HOME"], env["HOP_BIN"], env[proto.DepthVariable] = store.Home, store.Program(), strconv.Itoa(s.Depth)
 	}
 	env[procs.Variable] = s.ID
 	program := command[0]

@@ -214,6 +214,7 @@ func changeGrant(peer string, change func(*Grant) error, others func(*Grant)) (G
 		}
 		p.Grant = &g
 		s.Peers[peer] = p
+		g = s.GrantOf(peer) // one that is under another gets no more than that
 		return nil
 	})
 	return g, err

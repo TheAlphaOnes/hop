@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -62,6 +64,9 @@ func NewRemote(t Target, req proto.Request, show func(proto.Frame) error) *remot
 	r.cond = sync.NewCond(&r.mu)
 	if req.Op == "start" && r.req.ID == "" {
 		r.req.ID = proto.LongID()
+	}
+	if req.Op == "start" { // 0 when nobody started this from another computer
+		r.req.Depth, _ = strconv.Atoi(os.Getenv(proto.DepthVariable))
 	}
 	if req.Terminal != nil {
 		r.size = req.Terminal.Size
@@ -206,6 +211,9 @@ func (r *remoteSession) checkAgent(ctx context.Context) error {
 	var needed []string
 	if r.req.Agent.Browser {
 		needed = append(needed, "browser")
+	}
+	if r.req.Agent.Machines {
+		needed = append(needed, "machines")
 	}
 	if r.req.Agent.Chat != "" {
 		needed = append(needed, "chat")

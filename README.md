@@ -175,6 +175,13 @@ git push hop://box/myapp main
 hop copy box:out/report.pdf .
 ```
 
+**Let your servers work together**, never with more rights than you have
+
+```sh
+hop link web db --mode sandbox
+hop agent --machines web claude "run the slow tests on db, and fix what fails"
+```
+
 **See what it built**, in your own browser
 
 ```sh

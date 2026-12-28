@@ -66,6 +66,7 @@ type Agent struct {
 	Budget   float64 `json:"budget,omitempty"`   // in US dollars, only for claude
 	JSON     bool    `json:"json,omitempty"`     // its events as JSON lines, in place of text
 	Browser  bool    `json:"browser,omitempty"`  // a browser on the machine, to look at the web app that it works on
+	Machines bool    `json:"machines,omitempty"` // it can work on those that its machine is linked to, with full rights there
 	// Chat is a file in the shared folder with a talk of this agent, to go on with
 	// it. The machine takes it away when it was used. Not together with Continue.
 	Chat string `json:"chat,omitempty"`

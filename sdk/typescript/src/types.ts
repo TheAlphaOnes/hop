@@ -32,6 +32,8 @@ export interface AgentTask {
   json?: boolean | undefined
   /** A browser on the machine, to look at the web app that it works on. */
   browser?: boolean | undefined
+  /** It can work on the machines that its own is linked to (`hop link`). Needs full rights there. */
+  machines?: boolean | undefined
   /**
    * A file in the shared folder with a talk of this agent, to go on with it. The machine
    * takes it away when it was used. Not together with `continue`.

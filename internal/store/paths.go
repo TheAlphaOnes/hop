@@ -1,6 +1,7 @@
 package store
 
 import (
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -40,6 +41,15 @@ func Lasting(exe string) string {
 		return exe
 	}
 	return link
+}
+
+// Program is the path to this hop. There can be another one with that name in the PATH.
+func Program() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "hop"
+	}
+	return Lasting(exe)
 }
 
 const cellar = "/Cellar/hop/"

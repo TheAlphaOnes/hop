@@ -46,6 +46,7 @@ Fields of `start`:
 | `keep` | Seconds that it lives on without a connection. 0: it ends with the connection |
 | `timeout` | Seconds until it is stopped. 0: never. The owner can set a limit that is shorter |
 | `aside` | A step of a client itself, such as sending files. The session is forgotten once a client saw its end; the log keeps it |
+| `depth` | Through how many machines this work came already. 0 when it began on the computer of the client. A gate with `machines` in `can` refuses more than 3 with `forbidden`, so that agents can't give each other work in a circle. A session with full rights gets the next number as `HOP_DEPTH`, and hop there sends it on |
 | `terminal` | `{"cols":120,"rows":40,"name":"xterm-256color"}`: a terminal in place of pipes, with `input`. 1 to 1000 columns and rows, the name is `TERM` there. Without `command`, the machine starts its shell: the login shell with full rights or `host`, else one of the sandbox |
 | `id` | 16 to 64 hex digits, random, chosen by the client. The same `start` twice, because the answer was lost, starts one process. The same `id` for something else is an error |
 
@@ -61,6 +62,7 @@ Fields of `agent`. The machine knows how to start it, and uses the sandbox, exce
 | `budget` | US dollars, only for `claude` |
 | `json` | true: the events of the agent as JSON lines, in place of text |
 | `browser` | true: a browser for the agent, in the same session and behind the same walls. Only if `can` has `browser`: an older gate would start the agent without it |
+| `machines` | true: the agent gets hop itself as an MCP server, for the machines that its own machine is [linked to](guide.md#work-from-machine-to-machine). Only with full rights, and only if `can` has `machines` |
 | `chat` | A file in the shared folder with a talk of this agent, under the name that the agent gave it. It goes on with that talk, and the gate moves the file away or deletes it. Not together with `continue`. Only if `can` has `chat` |
 
 It uses the login with its name, unless `env` brings a key. With full rights and without such a
@@ -102,7 +104,7 @@ All others: `logs` first sends output as above. Then one last line.
 
 | `op` | In `ok` |
 |---|---|
-| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`, `memory`, `processes`; 0 is no limit), `load`, `cores`, `busy`, `memory`, `free`, `overload` |
+| `info` | `name`, `system`, `arch`, `can` (each `op` that this gate knows, and `agent`, `browser`, `chat`, `machines` and `terminal` if a `start` can have them), `hop`, `mode`, `network`, `hosts`, `logins`, `folder`, `read`, `sandbox` (why there is none), `sessions`, `limits` (`sessions`, `seconds`, `output`, `memory`, `processes`; 0 is no limit), `load`, `cores`, `busy`, `memory`, `free`, `overload` |
 | `list` | `files`: `name`, `kind` (`file`, `folder`, `link`, `other`), `size`, `modified`. `more` if some are left out |
 | `read` | `data` |
 | `sessions` | `sessions`: `id`, `command`, `dir`, `host`, `terminal`, `state` (`starting`, `running`, `ended`, `lost`), `end`, `started`, `ended`, `aside`, and for agents `agent`, `task`, `branch` and `talk`, the id that the agent gave its talk, if it is known. One that lives can have `uses`: the `memory` of its processes in bytes and how many `processes` there are |

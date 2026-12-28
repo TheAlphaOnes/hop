@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,9 @@ func (r *rig) status(home string, args ...string) (s status) {
 	if err := json.Unmarshal(out, &s); err != nil {
 		r.t.Fatalf("%v\n%s", err, out)
 	}
+	s.Problems = slices.DeleteFunc(s.Problems, func(p struct{ What, Fix string }) bool {
+		return strings.Contains(p.What, "is overloaded") // the tests themselves can do that
+	})
 	return s
 }
 

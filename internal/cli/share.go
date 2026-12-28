@@ -86,6 +86,7 @@ func shareCommand() *cobra.Command {
 	c.Flags().BoolVar(&o.Direct, "direct", false, "without SSH: hop itself listens, and lets in only paired computers")
 	c.Flags().StringVar(&o.Mode, "mode", "", "rights of the computer that uses this code: read-only, sandbox, host, or full (default that of `hop mode`)")
 	c.Flags().StringVar(&o.Name, "name", "", "name for this machine")
+	c.Flags().BoolVar(&o.Link, "link", false, "for hop link: at most the rights of the computer that asks, and only as long as it has access")
 	c.Flags().StringVar(&o.Dir, "dir", "", "folder that agents may use (default ~/hop-workspace)")
 	c.Flags().StringVar(&o.AuthorizedKeys, "authorized-keys", "", "SSH's list of allowed keys (default ~/.ssh/authorized_keys)")
 	return c

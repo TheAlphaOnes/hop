@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/TheAlphaOnes/hop/internal/proto"
+	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
 // harness is a coding agent that hop can start by itself, without a person.
@@ -29,6 +30,23 @@ const Browser = "agent-browser"
 // server only what it is told to. Claude Code gives all.
 const browserVariables = `["AGENT_BROWSER_SESSION","AGENT_BROWSER_EXECUTABLE_PATH","AGENT_BROWSER_ARGS","AGENT_BROWSER_SOCKET_DIR",` +
 	`"AGENT_BROWSER_NO_VERSION_CHECK","TMPDIR","HTTP_PROXY","HTTPS_PROXY","NO_PROXY","http_proxy","https_proxy","no_proxy"]`
+
+// server is an MCP server that hop gives to an agent, started with "mcp".
+type server struct {
+	name, program string
+	variables     string // for Codex, as above
+	patience      string // seconds that Codex waits for an answer
+}
+
+func servers(a proto.Agent) (all []server) {
+	if a.Browser {
+		all = append(all, server{name: "browser", program: Browser, variables: browserVariables})
+	}
+	if a.Machines { // wait_for_job takes up to half an hour
+		all = append(all, server{name: "hop", program: store.Program(), variables: `["HOP_HOME","` + proto.DepthVariable + `"]`, patience: "1900"})
+	}
+	return all
+}
 
 func under(path, folder string) bool { return path == folder || strings.HasPrefix(path, folder+"/") }
 
@@ -61,8 +79,12 @@ var All = map[string]harness{
 			if a.JSON {
 				c = append(c, "--output-format", "stream-json", "--verbose")
 			}
-			if a.Browser {
-				c = append(c, "--mcp-config", `{"mcpServers":{"browser":{"command":"`+Browser+`","args":["mcp"]}}}`)
+			if own := servers(a); len(own) > 0 {
+				all := make([]string, len(own))
+				for i, s := range own {
+					all[i] = `"` + s.name + `":{"command":` + strconv.Quote(s.program) + `,"args":["mcp"]}`
+				}
+				c = append(c, "--mcp-config", `{"mcpServers":{`+strings.Join(all, ",")+`}}`)
 			}
 			switch {
 			case a.Continue != "":
@@ -100,9 +122,12 @@ var All = map[string]harness{
 			if a.JSON {
 				c = append(c, "--json")
 			}
-			if a.Browser {
-				c = append(c, "-c", `mcp_servers.browser.command="`+Browser+`"`, "-c", `mcp_servers.browser.args=["mcp"]`,
-					"-c", "mcp_servers.browser.env_vars="+browserVariables)
+			for _, s := range servers(a) {
+				is := "mcp_servers." + s.name + "."
+				c = append(c, "-c", is+"command="+strconv.Quote(s.program), "-c", is+`args=["mcp"]`, "-c", is+"env_vars="+s.variables)
+				if s.patience != "" {
+					c = append(c, "-c", is+"tool_timeout_sec="+s.patience)
+				}
 			}
 			if base != "" {
 				c = append(c, "-c", `openai_base_url="`+base+`/v1"`)
