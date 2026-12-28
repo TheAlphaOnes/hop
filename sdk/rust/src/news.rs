@@ -22,6 +22,21 @@ pub struct Approval {
     pub expires: String,
 }
 
+/// What a machine has too little of.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct Overload {
+    /// `memory` or `processor`.
+    pub why: String,
+    /// Bytes.
+    pub memory: u64,
+    /// Bytes that are left of it.
+    pub free: u64,
+    /// The load of the last minute for each core.
+    pub busy: f64,
+}
+
 /// One thing that a watch tells about a machine.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -34,6 +49,22 @@ pub enum News {
         sessions: Vec<SessionInfo>,
         /// What waits for the owner.
         approvals: Vec<Approval>,
+        /// Set if the machine has too much to do.
+        overload: Option<Overload>,
+    },
+    /// The machine has too much to do.
+    Overloaded {
+        /// Its name on this computer.
+        machine: String,
+        /// What it has too little of.
+        overload: Overload,
+        /// The session of this computer that takes the most, if it has one.
+        session: Option<SessionInfo>,
+    },
+    /// It is no longer overloaded.
+    Relieved {
+        /// Its name on this computer.
+        machine: String,
     },
     /// A session began.
     Started {
@@ -99,6 +130,7 @@ struct Event {
     approvals: Vec<Approval>,
     session: Option<SessionInfo>,
     approval: Option<Approval>,
+    overload: Option<Overload>,
 }
 
 impl Hop {
@@ -133,8 +165,13 @@ fn news(mut frame: Frame) -> Result<Option<News>, Error> {
     let event: Event = serde_json::from_value(event).map_err(broken)?;
     Ok(match (event.r#type.as_str(), event.session, event.approval) {
         ("state", ..) => {
-            Some(News::State { machine, sessions: event.sessions, approvals: event.approvals })
+            let Event { sessions, approvals, overload, .. } = event;
+            Some(News::State { machine, sessions, approvals, overload })
         }
+        ("overloaded", session, _) => {
+            event.overload.map(|overload| News::Overloaded { machine, overload, session })
+        }
+        ("relieved", ..) => Some(News::Relieved { machine }),
         ("started", Some(session), _) => Some(News::Started { machine, session }),
         ("ended", Some(session), _) => Some(News::Ended { machine, session }),
         ("approval", _, Some(approval)) => Some(News::Approval { machine, approval }),

@@ -1,18 +1,40 @@
 package proto
 
 import (
+	"fmt"
 	"regexp"
 	"time"
 )
 
 // Event is one piece of news of a watch: state, started, ended, approval or
-// answered. The first one is the state.
+// answered, overloaded or relieved. The first one is the state.
 type Event struct {
 	Type      string     `json:"type"`
 	Sessions  []Record   `json:"sessions,omitzero"`  // with state: those that live, newest first
 	Approvals []Approval `json:"approvals,omitzero"` // with state: those that wait
-	Session   *Record    `json:"session,omitempty"`  // with started and ended
+	Session   *Record    `json:"session,omitempty"`  // with started and ended; with overloaded, your own that takes the most
 	Approval  *Approval  `json:"approval,omitempty"` // with approval and answered
+	Overload  *Overload  `json:"overload,omitempty"` // with overloaded, and with state if it is so
+}
+
+// Overload says that a machine has too much to do, and what is missing.
+type Overload struct {
+	Why    string  `json:"why"`
+	Memory int64   `json:"memory,omitempty"` // bytes, all that there is
+	Free   int64   `json:"free,omitempty"`
+	Busy   float64 `json:"busy,omitempty"` // as in info
+}
+
+const (
+	LowMemory   = "memory"
+	NoProcessor = "processor"
+)
+
+func (o Overload) String() string {
+	if o.Why == LowMemory {
+		return fmt.Sprintf("only %s of %s memory left", Bytes(o.Free), Bytes(o.Memory))
+	}
+	return fmt.Sprintf("its processors have %.0f times the work that they can do", o.Busy)
 }
 
 const (
@@ -21,6 +43,8 @@ const (
 	EventEnded    = "ended"
 	EventApproval = "approval"
 	EventAnswered = "answered"
+	EventOverload = "overloaded"
+	EventRelieved = "relieved"
 )
 
 // Approval is a command that waits for the yes of the owner.

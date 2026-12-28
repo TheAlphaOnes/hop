@@ -36,7 +36,7 @@
       "type": "object",
       "required": ["reason", "code"],
       "properties": {
-        "reason": { "enum": ["exit", "signal", "stopped", "timeout", "output_limit", "failed", "lost"] },
+        "reason": { "enum": ["exit", "signal", "stopped", "timeout", "output_limit", "resource_limit", "failed", "lost"] },
         "code": { "type": "integer" },
         "message": { "type": "string" }
       }
@@ -67,7 +67,26 @@
         "agent": { "type": "string" },
         "task": { "type": "string" },
         "branch": { "type": "string" },
-        "talk": { "type": "string" }
+        "talk": { "type": "string" },
+        "uses": {
+          "type": "object",
+          "required": ["memory", "processes"],
+          "properties": {
+            "memory": { "type": "integer", "minimum": 0 },
+            "processes": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "overload": {
+      "description": "What a machine has too little of: memory or processor. More kinds can come",
+      "type": "object",
+      "required": ["why"],
+      "properties": {
+        "why": { "type": "string" },
+        "memory": { "type": "integer", "minimum": 0 },
+        "free": { "type": "integer", "minimum": 0 },
+        "busy": { "type": "number", "minimum": 0 }
       }
     },
     "approval": {
@@ -88,9 +107,11 @@
         "sessions": { "type": "array", "items": { "$ref": "#/$defs/record" } },
         "approvals": { "type": "array", "items": { "$ref": "#/$defs/approval" } },
         "session": { "$ref": "#/$defs/record" },
-        "approval": { "$ref": "#/$defs/approval" }
+        "approval": { "$ref": "#/$defs/approval" },
+        "overload": { "$ref": "#/$defs/overload" }
       },
       "allOf": [
+        { "if": { "properties": { "type": { "const": "overloaded" } } }, "then": { "required": ["overload"] } },
         { "if": { "properties": { "type": { "const": "state" } } }, "then": { "required": ["sessions", "approvals"] } },
         { "if": { "properties": { "type": { "enum": ["started", "ended"] } } }, "then": { "required": ["session"] } },
         { "if": { "properties": { "type": { "enum": ["approval", "answered"] } } }, "then": { "required": ["approval"] } }
@@ -126,7 +147,10 @@
         "sessions": { "type": "integer", "minimum": 0 },
         "load": { "type": "string" },
         "cores": { "type": "integer", "minimum": 1 },
-        "busy": { "type": "number", "minimum": 0 }
+        "busy": { "type": "number", "minimum": 0 },
+        "memory": { "type": "integer", "minimum": 0 },
+        "free": { "type": "integer", "minimum": 0 },
+        "overload": { "type": "string" }
       }
     },
     "request": {

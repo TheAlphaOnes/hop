@@ -16,6 +16,8 @@ type Change struct {
 	Mode                      *string
 	Network                   *Network
 	Sessions, Hours, OutputMB *int
+	Processes                 *int
+	Memory                    *string
 }
 
 // Network is what a sandbox can reach: all, some hosts, or nothing.
@@ -67,6 +69,11 @@ func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
 		g, err = rightsOf(peer)
 		return g, false, err
 	}
+	if c.Memory != nil {
+		if err := CheckMemory(*c.Memory); err != nil {
+			return g, false, err
+		}
+	}
 	if c.Mode != nil {
 		if err := checkMode(*c.Mode); err != nil {
 			return g, false, err
@@ -86,10 +93,13 @@ func ChangeRights(peer string, c Change) (g Grant, less bool, err error) {
 		if c.Network != nil {
 			less = g.setNetwork(*c.Network) || less
 		}
-		for to, n := range map[*int]*int{&g.Limits.Sessions: c.Sessions, &g.Limits.Hours: c.Hours, &g.Limits.OutputMB: c.OutputMB} {
+		for to, n := range map[*int]*int{&g.Limits.Sessions: c.Sessions, &g.Limits.Hours: c.Hours, &g.Limits.OutputMB: c.OutputMB, &g.Limits.Processes: c.Processes} {
 			if n != nil {
 				*to = *n
 			}
+		}
+		if c.Memory != nil {
+			g.Limits.Memory = *c.Memory
 		}
 		return nil
 	}, func(g *Grant) { // to take away means from everybody

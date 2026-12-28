@@ -37,8 +37,12 @@ type Spec struct {
 	Keep      time.Duration
 	Timeout   time.Duration
 	MaxOutput int64
-	Hosts     []string // what it can reach without Network
-	Logins    []string
+
+	MaxMemory    int64 // bytes
+	MaxProcesses int
+
+	Hosts  []string // what it can reach without Network
+	Logins []string
 
 	Aside bool // forget it once a client saw its end
 

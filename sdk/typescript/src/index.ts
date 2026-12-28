@@ -201,8 +201,8 @@ function what(command: Command): object {
   return { agent: { name, ...rest } }
 }
 
-function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch, talk }: any): SessionInfo {
-  return { id, command, dir, host, agent, task, branch, talk, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
+function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch, talk, uses }: any): SessionInfo {
+  return { id, command, dir, host, agent, task, branch, talk, uses, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
 }
 
 /** A line of a watch. What this version does not know gives nothing. */
@@ -212,7 +212,11 @@ function readNews({ machine, link, error, event }: Frame): News | undefined {
   if (link) return link === "lost" || link === "back" ? { machine, type: "link", state: link } : undefined
   switch (event?.type) {
     case "state":
-      return { machine, type: event.type, sessions: (event.sessions ?? []).map(sessionInfo), approvals: (event.approvals ?? []).map(approval) }
+      return { machine, type: event.type, sessions: (event.sessions ?? []).map(sessionInfo), approvals: (event.approvals ?? []).map(approval), overload: event.overload }
+    case "overloaded":
+      return { machine, type: event.type, overload: event.overload, session: event.session && sessionInfo(event.session) }
+    case "relieved":
+      return { machine, type: event.type }
     case "started":
     case "ended":
       return { machine, type: event.type, session: sessionInfo(event.session) }

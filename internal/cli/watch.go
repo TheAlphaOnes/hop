@@ -96,6 +96,16 @@ func newsText(n client.News) []string {
 	case n.Link == "back":
 		return []string{line("online")}
 	}
+	overloaded := func(e *proto.Event) string {
+		if e.Session == nil {
+			return line("overload", e.Overload.String())
+		}
+		most := "most goes to " + e.Session.ID
+		if u := e.Session.Uses; u != nil {
+			most += " (" + u.String() + ")"
+		}
+		return line("overload", e.Overload.String(), most, e.Session.What())
+	}
 	var all []string
 	switch e := n.Event; e.Type {
 	case proto.EventState:
@@ -105,6 +115,13 @@ func newsText(n client.News) []string {
 		for _, a := range e.Approvals {
 			all = append(all, waits(a))
 		}
+		if e.Overload != nil {
+			all = append(all, overloaded(e))
+		}
+	case proto.EventOverload:
+		all = []string{overloaded(e)}
+	case proto.EventRelieved:
+		all = []string{line("relieved")}
 	case proto.EventStarted:
 		r := *e.Session
 		r.End = nil // one that is over already says so in the next line

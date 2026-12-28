@@ -219,11 +219,24 @@ func trusted(e *proto.Event) *proto.Event {
 				state.Approvals = append(state.Approvals, a)
 			}
 		}
+		if state.Overload = e.Overload; e.Overload != nil && record(e.Session) {
+			state.Session = e.Session
+		}
 		return state
 	case proto.EventStarted, proto.EventEnded:
 		if record(e.Session) {
 			return &proto.Event{Type: e.Type, Session: e.Session}
 		}
+	case proto.EventOverload:
+		if e.Overload != nil {
+			told := &proto.Event{Type: e.Type, Overload: e.Overload}
+			if record(e.Session) {
+				told.Session = e.Session
+			}
+			return told
+		}
+	case proto.EventRelieved:
+		return &proto.Event{Type: e.Type}
 	case proto.EventApproval, proto.EventAnswered:
 		if e.Approval != nil && approval(*e.Approval) {
 			return &proto.Event{Type: e.Type, Approval: e.Approval}

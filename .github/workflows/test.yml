@@ -54,6 +54,11 @@ jobs:
         run: go test -count=1 -v -run TestAutostart ./e2e
         env:
           HOP_TEST_AUTOSTART: 1
+      - name: Limits that the kernel holds, which needs root
+        if: runner.os == 'Linux'
+        run: |
+          go test -c -o /tmp/e2e.test ./e2e
+          cd e2e && sudo env PATH="$PATH" HOME=/root HOP_TEST_CGROUP=1 HOP_TEST_VIA=direct /tmp/e2e.test -test.v -test.run TestLimits
       - name: An agent with a real browser
         if: matrix.os == 'ubuntu-latest'
         run: |

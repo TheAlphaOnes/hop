@@ -28,7 +28,7 @@ func (e End) String() string {
 		return fmt.Sprintf("exit code: %d", e.Code)
 	case EndSignal:
 		s = "ended by a signal"
-	case EndTimeout, EndStopped, EndOutput:
+	case EndTimeout, EndStopped, EndOutput, EndTooMuch:
 		s = "stopped"
 	default:
 		s = e.Reason
@@ -131,6 +131,7 @@ const (
 	EndStopped = "stopped"
 	EndTimeout = "timeout"
 	EndOutput  = "output_limit"
+	EndTooMuch = "resource_limit" // more memory or processes than the owner allows
 	EndLost    = "lost"
 	EndFailed  = "failed"
 )

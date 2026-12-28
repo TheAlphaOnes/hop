@@ -26,12 +26,14 @@ func allProcs() []proc {
 		}
 		// The name is in brackets and can hold anything, also brackets.
 		f := bytes.Fields(b[bytes.LastIndexByte(b, ')')+1:])
-		if len(f) < 3 {
+		if len(f) < 13 {
 			continue
 		}
 		ppid, _ := strconv.Atoi(string(f[1]))
 		pgid, _ := strconv.Atoi(string(f[2]))
-		all = append(all, proc{pid, ppid, pgid})
+		user, _ := strconv.ParseInt(string(f[11]), 10, 64)
+		system, _ := strconv.ParseInt(string(f[12]), 10, 64)
+		all = append(all, proc{pid, ppid, pgid, user + system})
 	}
 	return all
 }
@@ -91,6 +93,7 @@ func SignalCommand(main int, host bool, sig syscall.Signal) {
 // The kernel does all of this on Linux: see adoptOrphans and dieTogether.
 func WatchFamily(int) {}
 
-func CleanLost(int, string, int64) {}
+// CleanLost takes away the cgroup, which a killed keeper leaves empty.
+func CleanLost(_ int, id string, _ int64) { os.Remove(groupPath(id)) }
 
 func BeganAt(int) int64 { return 0 }

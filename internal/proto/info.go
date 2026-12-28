@@ -21,13 +21,19 @@ type Info struct {
 	Sandbox  string   `json:"sandbox,omitempty"` // why there is none
 	Sessions int      `json:"sessions"`
 	Limits   struct { // 0 is no limit
-		Sessions int   `json:"sessions"`
-		Seconds  int   `json:"seconds"`
-		Output   int64 `json:"output"`
+		Sessions  int   `json:"sessions"`
+		Seconds   int   `json:"seconds"`
+		Output    int64 `json:"output"`
+		Memory    int64 `json:"memory"`
+		Processes int   `json:"processes"`
 	} `json:"limits"`
 	Load  string   `json:"load"` // for people
 	Cores int      `json:"cores,omitempty"`
 	Busy  *float64 `json:"busy,omitempty"` // load of one minute for each core; missing when unknown
+
+	Memory   int64  `json:"memory,omitempty"` // bytes; in a container, its share
+	Free     int64  `json:"free,omitempty"`
+	Overload string `json:"overload,omitempty"` // what is missing: memory or processor
 }
 
 // DescribeRights is how people see rights, on both computers.
@@ -67,5 +73,15 @@ func (i Info) String() string {
 	if i.Sandbox != "" {
 		s += "\nno sandbox: " + i.Sandbox
 	}
+	if i.Overload != "" {
+		s += "\noverloaded: " + Overload{Why: i.Overload, Memory: i.Memory, Free: i.Free, Busy: busy(i)}.String()
+	}
 	return s + "\n\n" + i.Load
+}
+
+func busy(i Info) float64 {
+	if i.Busy == nil {
+		return 0
+	}
+	return *i.Busy
 }

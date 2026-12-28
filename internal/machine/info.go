@@ -34,10 +34,12 @@ func (c *visit) info(req proto.Request) error {
 	}
 	i.Limits.Sessions, i.Limits.Seconds, i.Limits.Output = c.grant.Limits.Sessions, int(c.grant.Limits.MaxTime().Seconds()), c.grant.Limits.MaxOutput()
 	i.Cores = runtime.NumCPU()
-	if load, known := procs.Load(); known {
-		busy := load / float64(i.Cores)
-		i.Busy = &busy
+	now := procs.Now()
+	if _, known := procs.Load(); known {
+		i.Busy = &now.Busy
 	}
+	i.Memory, i.Free, i.Overload = now.Memory, now.Free, now.Overloaded("")
+	i.Limits.Memory, i.Limits.Processes = c.grant.Limits.MaxMemory(now.Memory), c.grant.Limits.Processes
 	if req.Quick {
 		return proto.SendOK(c.out, i)
 	}

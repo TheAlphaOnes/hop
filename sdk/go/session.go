@@ -48,7 +48,7 @@ type Output struct {
 
 // End tells how a session ended.
 type End struct {
-	Reason  string // exit, signal, stopped, timeout, output_limit, failed, lost
+	Reason  string // exit, signal, stopped, timeout, output_limit, resource_limit, failed, lost
 	Code    int    // exit code, or 128 + signal
 	Message string // for people
 }
