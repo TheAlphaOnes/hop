@@ -133,7 +133,7 @@ The names follow the language: `readFile`, `ReadFile`, `read_file`.
 
 ## Features
 
-- **Pairing and machines:** `version`, `machines`, `add` (returns a `Machine`),
+- **Pairing and machines:** `version`, `machines` (with `seen`, when each last answered), `add` (returns a `Machine`),
   `remove`, and `machine` (does not connect).
 - **Commands and sessions:** `run` waits for the end and collects output;
   `start` returns a session once the machine has started it; `attach` resumes by
@@ -143,6 +143,8 @@ The names follow the language: `readFile`, `ReadFile`, `read_file`.
   and `wait`.
 - **Reconnect:** `link` events report `lost` and `back`; output is not lost, only
   late. Save `id` and `position` to resume after a restart.
+- **Restart of the machine:** `restart` in the options of `start` (`Restart` in Go) starts the command again after it, so only
+  for what may run twice; an agent goes on with its talk. The new session has `replaces`. Without somebody who would start it, `unavailable`.
 - **Files:** `list`, `readFile` and `writeFile` in the shared folder, up to
   4 MiB. Writes replace the file at once and create missing folders. Paths are
   relative to the shared folder unless the machine has `full` rights and the
@@ -190,6 +192,7 @@ for news in hop.watch(&[])? {
 ```
 
 The first news of a machine is its state, and again after a lost connection, between a `link` back and what follows.
+After that state comes what ended while the connection was lost, as usual `ended` news.
 An error of one machine is news of type `error` (`News::Error` in Rust) and ends only that one. An error that ends the
 watch is thrown (TypeScript) or is the last item (Go, Rust). Types of news that the SDK does not know are left out.
 In Rust, `next` waits, and dropping the watch ends it. Fields: [protocol.md](protocol.md#watch).

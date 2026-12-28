@@ -46,7 +46,7 @@ var SettingList = []setting{
 		return nil
 	}},
 	{"listen", ":4670", "where hop listens for direct connections, such as :4670 or 192.168.1.5:4670", CheckListen},
-	{"autostart", "on", "whether hop listens again after a restart, once you used `hop share --direct`: on or off", func(v string) error {
+	{"autostart", "on", "whether hop starts by itself after a restart, to listen (`hop share --direct`) and for jobs with --restart: on or off", func(v string) error {
 		if v != "on" && v != "off" {
 			return errors.New("use on or off")
 		}

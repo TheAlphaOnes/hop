@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/store"
@@ -22,11 +23,13 @@ type MachineEntry struct {
 	Via     string `json:"via"` // direct or ssh
 	// Also has the other addresses of the machine, as host:port.
 	Also []string `json:"also,omitempty"`
+	// Seen is when it last answered this computer.
+	Seen time.Time `json:"seen,omitzero"`
 }
 
 // Entry is the machine as a list has it.
 func (t Target) Entry() MachineEntry {
-	return MachineEntry{Name: t.Name, Address: t.Address, Port: t.Port, User: t.User, Via: cmp.Or(t.Via, "ssh"), Also: t.Also}
+	return MachineEntry{Name: t.Name, Address: t.Address, Port: t.Port, User: t.User, Via: cmp.Or(t.Via, "ssh"), Also: t.Also, Seen: lastSeen(t.Name)}
 }
 
 func MachineList() ([]MachineEntry, error) {
@@ -77,6 +80,7 @@ func forgetMachine(name string) error {
 		os.Remove(knownHostPath(name))
 		forgetRoute(name)
 		os.Remove(routeLockPath(name))
+		os.Remove(seenPath(name))
 		return nil
 	})
 }

@@ -115,11 +115,11 @@ class Machine {
 
   /** Gives a session when the machine has started it. From then on, `signal` does nothing any more. */
   async start(command: Command, options: StartOptions = {}): Promise<Session> {
-    const { dir, env, host, logins, input = false, keepSeconds = 7 * 24 * 3600, timeoutSeconds, signal } = options
+    const { dir, env, host, logins, input = false, restart, keepSeconds = 7 * 24 * 3600, timeoutSeconds, signal } = options
     const id = options.id ?? randomBytes(16).toString("hex")
     signal?.throwIfAborted()
     const request = {
-      op: "start", id, dir, env, host, logins, input, keep: keepSeconds, timeout: timeoutSeconds,
+      op: "start", id, dir, env, host, logins, input, keep: keepSeconds, timeout: timeoutSeconds, restart,
       ...what(command),
     }
     try {
@@ -201,8 +201,8 @@ function what(command: Command): object {
   return { agent: { name, ...rest } }
 }
 
-function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch, talk, uses }: any): SessionInfo {
-  return { id, command, dir, host, agent, task, branch, talk, uses, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
+function sessionInfo({ id, command, dir, host = false, state, end, started, ended, agent, task, branch, talk, replaces, uses }: any): SessionInfo {
+  return { id, command, dir, host, agent, task, branch, talk, replaces, uses, state, end: end && readEnd(end), started: new Date(started), ended: ended && new Date(ended) }
 }
 
 /** A line of a watch. What this version does not know gives nothing. */

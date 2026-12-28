@@ -134,7 +134,7 @@ func (r *remoteSession) change(fn func()) {
 // Run stays until the session is over, or until ctx is.
 func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	defer r.change(func() { r.over = true })
-	if err := r.checkAgent(ctx); err != nil {
+	if err := r.checkCan(ctx); err != nil {
 		return proto.End{}, err
 	}
 	contact, wait, lost, tries := time.Now(), firstWait, false, 0
@@ -202,21 +202,21 @@ func (r *remoteSession) Run(ctx context.Context) (proto.End, error) {
 	}
 }
 
-// checkAgent asks first, because an older machine would start the agent without
-// its browser or its chat and say nothing.
-func (r *remoteSession) checkAgent(ctx context.Context) error {
-	if r.req.Op != "start" || r.req.Agent == nil {
+// checkCan asks first, because an older machine would leave out what it does not know,
+// such as the browser of an agent, and say nothing.
+func (r *remoteSession) checkCan(ctx context.Context) error {
+	if r.req.Op != "start" {
 		return nil
 	}
+	a := r.req.Agent
+	if a == nil {
+		a = &proto.Agent{}
+	}
 	var needed []string
-	if r.req.Agent.Browser {
-		needed = append(needed, "browser")
-	}
-	if r.req.Agent.Machines {
-		needed = append(needed, "machines")
-	}
-	if r.req.Agent.Chat != "" {
-		needed = append(needed, "chat")
+	for name, wanted := range map[string]bool{"browser": a.Browser, "machines": a.Machines, "chat": a.Chat != "", "restart": r.req.Restart} {
+		if wanted {
+			needed = append(needed, name)
+		}
 	}
 	if len(needed) == 0 {
 		return nil

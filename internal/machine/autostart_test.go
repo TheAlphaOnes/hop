@@ -13,7 +13,7 @@ import (
 
 func TestStartFile(t *testing.T) {
 	for _, system := range []string{"darwin", "linux"} {
-		f := startFileIn(t.TempDir(), system)
+		f := serveService.fileIn(t.TempDir(), system)
 		if was, err := f.remove(); was || err != nil {
 			t.Fatal(system, was, err)
 		}
@@ -41,7 +41,7 @@ func TestStartFile(t *testing.T) {
 // A path must stay one word, and can't add settings of its own.
 func TestStartFileQuotes(t *testing.T) {
 	path := "/a b/<\"&%h$HOME\nExecStartPre=x"
-	unit := systemdText([]string{path, "serve"}, "/x:/y%")
+	unit := systemdText(serveService, []string{path, "serve"}, "/x:/y%")
 	if !strings.Contains(unit, `ExecStart="/a b/<\"&%%h$$HOME\nExecStartPre=x" "serve"`+"\n") {
 		t.Error(unit)
 	}
@@ -49,7 +49,7 @@ func TestStartFileQuotes(t *testing.T) {
 		t.Error(unit)
 	}
 	var found bool
-	d := xml.NewDecoder(strings.NewReader(launchdText([]string{path, "serve"}, "/x", "/log")))
+	d := xml.NewDecoder(strings.NewReader(launchdText(serveService, []string{path, "serve"}, "/x", "/log")))
 	for {
 		token, err := d.Token()
 		if err == io.EOF {

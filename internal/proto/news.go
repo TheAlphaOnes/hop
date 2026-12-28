@@ -15,6 +15,8 @@ type Event struct {
 	Session   *Record    `json:"session,omitempty"`  // with started and ended; with overloaded, your own that takes the most
 	Approval  *Approval  `json:"approval,omitempty"` // with approval and answered
 	Overload  *Overload  `json:"overload,omitempty"` // with overloaded, and with state if it is so
+	Time      time.Time  `json:"time,omitzero"`      // with state: when that was, by the clock of the machine
+	Ended     []Record   `json:"ended,omitempty"`    // with state, if the watch has a since: what is over since then
 }
 
 // Overload says that a machine has too much to do, and what is missing.

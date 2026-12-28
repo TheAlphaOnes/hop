@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -165,8 +166,22 @@ func TestWatchTellsOfJobsAndApprovals(t *testing.T) {
 
 func TestWatchComesBackAfterACut(t *testing.T) {
 	r := paired(t)
+	other := filepath.Join(r.dir, "same computer") // that is not cut off
+	if err := os.MkdirAll(filepath.Join(other, "keys"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"machines.json", "keys/box", "keys/box.host"} { // not the socket of ssh
+		b, err := os.ReadFile(filepath.Join(r.agent, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(other, f), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	c := newCutter(t, r.port)
 	r.through(c)
+	r.ok(r.agent, "run", "box", "true") // over before the watch, so no news
 	id := r.job(r.agent, "sleep 30")
 	w := r.watch(r.agent, watchBox)
 	if got := w.event("state").Sessions; len(got) != 1 {
@@ -174,11 +189,37 @@ func TestWatchComesBackAfterACut(t *testing.T) {
 	}
 	c.setDown(true)
 	w.link("lost")
-	r.ok(r.target, "kill") // while nobody can see it
+	// While nobody can see it, one ends, and another one begins and ends.
+	r.ok(other, "stop", "box", id)
+	unseen := r.job(other, "exit 3")
+	for began := time.Now(); !strings.Contains(r.ok(other, "jobs", "box"), "exit code: 3"); time.Sleep(100 * time.Millisecond) {
+		if time.Since(began) > 10*time.Second {
+			t.Fatal("it does not end")
+		}
+	}
 	c.setDown(false)
 	w.link("back")
-	if got := w.event("state").Sessions; len(got) != 0 {
-		t.Fatal(id, got)
+	if got := w.event("state"); len(got.Sessions) != 0 || len(got.Ended) != 0 {
+		t.Fatalf("%+v", got)
+	}
+	if s := w.event("ended").Session; s.ID != id || s.End == nil || s.End.Reason != proto.EndStopped {
+		t.Fatalf("%+v", s)
+	}
+	if s := w.event("started").Session; s.ID != unseen {
+		t.Fatalf("%+v", s)
+	}
+	if s := w.event("ended").Session; s.ID != unseen || s.End == nil || s.End.Code != 3 {
+		t.Fatalf("%+v", s)
+	}
+	// After one more loss, nothing of it comes twice.
+	c.setDown(true)
+	w.link("lost")
+	c.setDown(false)
+	w.link("back")
+	w.event("state")
+	next := r.job(r.agent, "sleep 30")
+	if s := w.event("started").Session; s.ID != next {
+		t.Fatalf("%+v", s)
 	}
 }
 

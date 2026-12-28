@@ -29,6 +29,7 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     assert.deepEqual((await hop.version()).protocol, [1])
     assert.deepEqual((await hop.machines()).map(m => [m.name, m.address]), [["box", "127.0.0.1"]])
     const info = await box.info()
+    assert.ok(Date.now() - Date.parse((await hop.machines())[0]!.seen!) < 60_000)
     assert.equal(info.mode, "sandbox")
     assert.equal(info.folder, HOP_FOLDER)
     assert.ok(info.cores! > 0 && info.busy! >= 0 && info.can!.includes("watch"))
@@ -229,6 +230,12 @@ describe("with a machine", { skip: !home && "run it with ../testing/machine.sh" 
     assert.match(error.approval!, /^[0-9a-f]{8}$/)
     assert.equal((await ask()).approval, error.approval)
     spawnSync(program!, ["--home", HOP_TARGET, "mode", "sandbox"])
+  })
+
+  // Nothing would start hop again on the machine of these tests, so it says no. That shows that it was asked.
+  test("restart", async () => {
+    await assert.rejects(box.start("true", { restart: true }), code("unavailable"))
+    await assert.rejects(box.start("cat", { restart: true, input: true }), code("bad_request"))
   })
 
   test("watch", async () => {

@@ -191,6 +191,11 @@ pub struct Options {
     pub keep: Option<Duration>,
     /// Stops the program after this time. Zero: never.
     pub timeout: Duration,
+    /// Starts it again when the machine restarts, so only for what may run twice.
+    /// An agent goes on with its talk. The new session has
+    /// [`SessionInfo::replaces`]. Not with an input. It fails with
+    /// [`ErrorCode::Unavailable`] when nothing there could do it.
+    pub restart: bool,
     /// Your own id for the session: 16 to 64 random hex digits. Starting the
     /// same twice, because you don't know if it worked, starts one program.
     pub id: String,
@@ -313,7 +318,7 @@ impl Machine {
         let fields = json!({
             what: value, "logins": options.logins, "dir": options.dir, "env": options.env, "host": options.host,
             "input": has_stdin, "keep": seconds(options.keep.unwrap_or(KEEP_LOST)),
-            "timeout": seconds(options.timeout), "id": options.id,
+            "timeout": seconds(options.timeout), "restart": options.restart, "id": options.id,
         });
         let session = self.connect("start", fields, 0, has_stdin)?;
         if let Input::Data(data) = options.stdin
@@ -401,6 +406,8 @@ pub struct MachineEntry {
     pub user: String,
     /// More addresses of the same machine, as host:port.
     pub also: Vec<String>,
+    /// When it last answered this computer, as in RFC 3339. Empty if it never did.
+    pub seen: String,
 }
 
 /// What [`Machine::info`] gives.
@@ -516,6 +523,8 @@ pub struct SessionInfo {
     pub branch: String,
     /// The id that the agent gave its talk, or empty if it is not known.
     pub talk: String,
+    /// The session whose place it took after a restart of the machine, or empty.
+    pub replaces: String,
     /// What its processes take, while it lives.
     pub uses: Option<Uses>,
 }

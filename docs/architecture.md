@@ -74,8 +74,13 @@ The first plan had a service, `hopd`. A keeper per session is better:
 - There is no program that listens all the time, unless you choose `--direct`. That
   one holds no sessions, so they survive its end too.
 
-The price: nothing starts work by itself after a restart of the machine. A
-session is then marked as lost. That is honest, because the process is gone too.
+The price: work does not go on by itself after a restart of the machine. A session is
+then marked as lost. That is honest, because the process is gone too.
+
+A job with `--restart` is the exception. The gate saves its request beside the session, and leaves a file for systemd or
+launchd that runs `hop again` once at the start; `hop serve` does the same, for containers. That makes each request
+once more, as if the client had sent it: the rights are not saved, so only those of now count. The new id comes from the old
+one, so two that do this at the same time start one job. Then it ends, so there is still no daemon. The code is in `internal/machine/again.go`.
 
 A screen needs no daemon of ours either. See [below](#screen-control-planned).
 
@@ -128,6 +133,7 @@ limits them and one that logs them.
     starting ──> running ──> ended (exit code | stopped | timed out | over a limit)
                     │
                     └──────> lost  (the machine restarted, or the keeper died)
+                                 └──> a new session, if it was started with --restart
 
 ### Connecting again without losing a byte
 
@@ -135,6 +141,9 @@ The keeper writes each piece of output to disk before it sends it, with its
 position. A client that comes back says the last position that it saw. Input has
 positions too: the keeper says how much it took, and the client sends the rest
 again. So a harness sees one unbroken process. Details: [protocol.md](protocol.md).
+
+A watch has no positions. The state that begins it has the time of the machine, and after a loss the client gives that back
+and gets what ended since. It tells only what it did not tell before, so a sidebar never shows a job as running that is over.
 
 ### Taking the project along
 

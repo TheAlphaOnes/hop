@@ -200,6 +200,9 @@ func (s status) print() {
 	}
 	for _, m := range s.Machines {
 		how := "offline"
+		if !m.Seen.IsZero() {
+			how += ", seen " + ago(time.Since(m.Seen))
+		}
 		if m.Online {
 			how = fmt.Sprintf("online, %d ms", m.Milliseconds)
 		}
@@ -257,6 +260,19 @@ func (s status) print() {
 	default:
 		fmt.Println("All is well.")
 	}
+}
+
+// ago says roughly how long something is over.
+func ago(d time.Duration) string {
+	for _, u := range []struct {
+		name string
+		long time.Duration
+	}{{"day", 24 * time.Hour}, {"hour", time.Hour}, {"minute", time.Minute}} {
+		if n := int(d / u.long); n > 0 {
+			return fmt.Sprintf("%d %s ago", n, plural(n, u.name))
+		}
+	}
+	return "just now"
 }
 
 func plural(n int, word string) string {

@@ -64,6 +64,11 @@ export interface RunOptions extends CommandOptions {
 export interface StartOptions extends CommandOptions {
   /** You will write to `session.stdin`. Without it, the input is empty. */
   input?: boolean | undefined
+  /**
+   * Starts it again when the machine restarts, so only for what may run twice. An agent goes on with its talk.
+   * The new session has `replaces`. Not with `input`. Fails with `unavailable` when nothing there could do it.
+   */
+  restart?: boolean | undefined
   /** 16 to 64 random hex digits. The same start again, with the same id, never starts a second process. */
   id?: string | undefined
 }
@@ -85,7 +90,7 @@ export interface End {
 }
 
 export type SessionEvent =
-  | { type: "stdout" | "stderr"; data: Buffer }
+  | { type: "stdout" | "stderr"; data: Buffer<ArrayBuffer> }
   | { type: "link"; state: "lost" | "back" }
 
 export interface RunResult {
@@ -109,6 +114,8 @@ export interface MachineEntry {
   user: string
   /** More addresses of the same machine, as host:port. */
   also?: string[]
+  /** When it last answered this computer, as in RFC 3339. */
+  seen?: string
 }
 
 export interface MachineInfo {
@@ -156,6 +163,8 @@ export interface SessionInfo {
   branch: string | undefined
   /** The id that the agent gave its talk, if it is known. */
   talk: string | undefined
+  /** The session whose place it took after a restart of the machine. */
+  replaces: string | undefined
   /** What its processes take, while it lives. Memory in bytes, without what programs share. */
   uses: { memory: number; processes: number } | undefined
 }

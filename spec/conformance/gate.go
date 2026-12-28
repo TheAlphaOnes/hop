@@ -40,6 +40,8 @@ type event struct {
 	Type     string
 	Sessions []struct{ ID string }
 	Session  struct{ ID string }
+	Time     string
+	Ended    []struct{ ID string }
 }
 
 type end struct {

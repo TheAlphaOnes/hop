@@ -25,15 +25,23 @@ import (
 
 const launchdLabel = "io.github.thealphaones.hop"
 
+// service is one thing that the system starts.
+type service struct{ unit, label, what string }
+
+var (
+	serveService = service{"hop.service", launchdLabel, "hop: lets paired computers in"}
+	jobsService  = service{"hop-jobs.service", launchdLabel + ".jobs", "hop: starts jobs again after a restart"}
+)
+
 // startFile is what the system reads. enabled is a link to it, for systemd.
 type startFile struct{ path, enabled string }
 
-func startFileIn(home, system string) startFile {
+func (s service) fileIn(home, system string) startFile {
 	if system == "darwin" {
-		return startFile{path: filepath.Join(home, "Library", "LaunchAgents", launchdLabel+".plist")}
+		return startFile{path: filepath.Join(home, "Library", "LaunchAgents", s.label+".plist")}
 	}
 	units := filepath.Join(home, ".config", "systemd", "user")
-	return startFile{filepath.Join(units, "hop.service"), filepath.Join(units, "default.target.wants", "hop.service")}
+	return startFile{filepath.Join(units, s.unit), filepath.Join(units, "default.target.wants", s.unit)}
 }
 
 func (f startFile) write(text string) error {
@@ -83,6 +91,24 @@ func Autostart(listen string) (when string, err error) {
 	if err != nil {
 		return "", err
 	}
+	args := []string{"serve"}
+	if listen != set.Get("listen") { // else the setting can still change
+		args = append(args, "--listen", listen)
+	}
+	return autostart(set, serveService, args)
+}
+
+// autostartJobs lets the system start the jobs again that wait for that.
+func autostartJobs() error {
+	set, err := LoadSettings()
+	if err != nil {
+		return err
+	}
+	_, err = autostart(set, jobsService, []string{"again"})
+	return err
+}
+
+func autostart(set settings, s service, args []string) (when string, err error) {
 	if set.Get("autostart") == "off" {
 		return "", errors.New("`hop config autostart` is off")
 	}
@@ -97,18 +123,15 @@ func Autostart(listen string) (when string, err error) {
 	if exe, err = store.RealPath(exe); err != nil {
 		return "", err
 	}
-	args := []string{store.Lasting(exe), "--home", store.Home, "serve"}
-	if listen != set.Get("listen") { // else the setting can still change
-		args = append(args, "--listen", listen)
-	}
-	file := startFileIn(home, runtime.GOOS)
+	args = append([]string{store.Lasting(exe), "--home", store.Home}, args...)
+	file := s.fileIn(home, runtime.GOOS)
 	if runtime.GOOS == "darwin" {
-		return "when you log in", file.write(launchdText(args, os.Getenv("PATH"), serveLogPath()))
+		return "when you log in", file.write(launchdText(s, args, os.Getenv("PATH"), serveLogPath()))
 	}
 	if _, err := os.Stat("/run/systemd/system"); err != nil {
 		return "", errors.New("this system has no systemd that could do it")
 	}
-	if err := file.write(systemdText(args, os.Getenv("PATH"))); err != nil {
+	if err := file.write(systemdText(s, args, os.Getenv("PATH"))); err != nil {
 		return "", err
 	}
 	u, err := user.Current()
@@ -127,22 +150,27 @@ func StartsAgain() bool {
 	if !ok {
 		return false
 	}
-	_, err := os.Stat(startFileIn(home, runtime.GOOS).path)
+	_, err := os.Stat(serveService.fileIn(home, runtime.GOOS).path)
 	return err == nil
 }
 
 // NoAutostart leaves alone what runs now.
 func NoAutostart() error {
-	_, err := removeAutostart()
+	return errors.Join(removeAutostartOf(serveService), removeAutostartOf(jobsService))
+}
+
+func removeAutostartOf(s service) error {
+	_, err := s.remove()
 	return err
 }
 
-func removeAutostart() (bool, error) {
+// remove says whether the system would have started it.
+func (s service) remove() (bool, error) {
 	home, ok := usualHome()
 	if !ok {
 		return false, nil
 	}
-	return startFileIn(home, runtime.GOOS).remove()
+	return s.fileIn(home, runtime.GOOS).remove()
 }
 
 // lingers makes systemd start what belongs to the user before a login, which
@@ -161,7 +189,7 @@ func lingers(name string) bool {
 // launchdText starts hop again only after a failure, so that --stop counts. The
 // jobs are not in the group that launchd ends with it. The PATH is that of the
 // owner, so that agents with full rights find the same programs after a restart.
-func launchdText(args []string, path, log string) string {
+func launchdText(s service, args []string, path, log string) string {
 	text := func(s string) string {
 		var b bytes.Buffer
 		xml.EscapeText(&b, []byte(s)) // a buffer never fails
@@ -174,7 +202,7 @@ func launchdText(args []string, path, log string) string {
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key>` + text(launchdLabel) + `
+<key>Label</key>` + text(s.label) + `
 <key>ProgramArguments</key><array>` + all.String() + `</array>
 <key>EnvironmentVariables</key><dict><key>PATH</key>` + text(path) + `</dict>
 <key>RunAtLoad</key><true/>
@@ -185,15 +213,15 @@ func launchdText(args []string, path, log string) string {
 `
 }
 
-// systemdText: KillMode keeps the jobs alive when hop serve ends.
-func systemdText(args []string, path string) string {
+// systemdText: KillMode keeps the jobs alive when what started them ends.
+func systemdText(s service, args []string, path string) string {
 	var all []string
 	percent := strings.NewReplacer("%", "%%")
 	for _, a := range args {
 		all = append(all, strings.NewReplacer("%", "%%", "$", "$$").Replace(strconv.Quote(a)))
 	}
 	return fmt.Sprintf(`[Unit]
-Description=hop: lets paired computers in
+Description=%s
 
 [Service]
 Environment=%s
@@ -204,5 +232,5 @@ KillMode=process
 
 [Install]
 WantedBy=default.target
-`, percent.Replace(strconv.Quote("PATH="+path)), strings.Join(all, " "))
+`, s.what, percent.Replace(strconv.Quote("PATH="+path)), strings.Join(all, " "))
 }

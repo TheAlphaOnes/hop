@@ -110,6 +110,9 @@ switch (how) {
     for await (const _ of { [Symbol.asyncIterator]: () => input }) continue
     await line({ ok: {} })
     break
+  case "sessions": // a job after a restart of the machine
+    await line({ ok: { sessions: [{ id: "b".repeat(16), command: ["true"], dir: "/", state: "running", started: "2026-12-28T10:00:00Z", talk: "t", replaces: "a".repeat(16) }] } })
+    break
   case "echo": // tells what it was asked
     await line({ ok: { name: JSON.stringify(request) } })
     break
