@@ -32,6 +32,7 @@ changed is here. Computers with different versions of hop work together, see
 - `hop watch` and the `watch` of the SDKs told nothing of a job that ended while the connection was lost, so a sidebar could
   show it as running. Now the end comes as soon as the machine is back. Both computers need this version to hear how it ended.
 - A job that a shutdown of the machine ended is `lost`, not `stopped`.
+- TypeScript SDK: `session.stdout.pipeThrough(new TextDecoderStream())` passes the type check with new versions of `@types/node`.
 - Rust SDK: `Session::wait` could say "hop ended too early" for a program that ended well.
 - `go build ./...` and `go vet ./...` work on Windows, and on all systems that hop can't control.
 

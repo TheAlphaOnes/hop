@@ -90,7 +90,7 @@ export interface End {
 }
 
 export type SessionEvent =
-  | { type: "stdout" | "stderr"; data: Buffer }
+  | { type: "stdout" | "stderr"; data: Buffer<ArrayBuffer> }
   | { type: "link"; state: "lost" | "back" }
 
 export interface RunResult {

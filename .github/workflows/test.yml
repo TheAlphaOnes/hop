@@ -181,7 +181,7 @@ jobs:
       - name: TypeScript
         if: contains(matrix.sdk, 'typescript')
         working-directory: sdk/typescript
-        run: pnpm install --frozen-lockfile && pnpm build && ../testing/machine.sh pnpm test
+        run: pnpm install --frozen-lockfile && pnpm check && pnpm build && ../testing/machine.sh pnpm test
       - name: Go
         if: contains(matrix.sdk, 'go')
         working-directory: sdk/go

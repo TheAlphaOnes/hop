@@ -176,6 +176,12 @@ test("input that was not asked for", async () => {
   await session.detach()
 })
 
+test("a session names the one whose place it took", async () => {
+  const [session] = await box("sessions").sessions()
+  assert.equal(session!.replaces, "a".repeat(16))
+  assert.equal(session!.talk, "t")
+})
+
 test("a hop that does not listen is ended", async () => {
   const session: Session = await box("deaf").start("x", { input: true })
   session.stdin.write(Buffer.alloc(5 << 20))

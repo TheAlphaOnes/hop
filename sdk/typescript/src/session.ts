@@ -34,8 +34,8 @@ export class Session implements AsyncIterable<SessionEvent>, AsyncDisposable {
   #error: unknown
   #ended = Promise.withResolvers<End>()
   #changed = Promise.withResolvers<void>()
-  #stdout: ReadableStream<Uint8Array> | undefined
-  #stderr: ReadableStream<Uint8Array> | undefined
+  #stdout: ReadableStream<Uint8Array<ArrayBuffer>> | undefined
+  #stderr: ReadableStream<Uint8Array<ArrayBuffer>> | undefined
 
   /** @internal */
   constructor(call: Call, id: string, machine: string, position: number, noInput: string | undefined, stop: (options?: RequestOptions) => Promise<void>) {
@@ -65,11 +65,11 @@ export class Session implements AsyncIterable<SessionEvent>, AsyncDisposable {
     return this.#position
   }
 
-  get stdout(): ReadableStream<Uint8Array> {
+  get stdout(): ReadableStream<Uint8Array<ArrayBuffer>> {
     return (this.#stdout ??= this.#stream("stdout"))
   }
 
-  get stderr(): ReadableStream<Uint8Array> {
+  get stderr(): ReadableStream<Uint8Array<ArrayBuffer>> {
     return (this.#stderr ??= this.#stream("stderr"))
   }
 
@@ -176,10 +176,10 @@ export class Session implements AsyncIterable<SessionEvent>, AsyncDisposable {
     }
   }
 
-  #stream(type: "stdout" | "stderr"): ReadableStream<Uint8Array> {
+  #stream(type: "stdout" | "stderr"): ReadableStream<Uint8Array<ArrayBuffer>> {
     if (this.#reading) throw new Error(taken)
     this.#wanted.add(type)
-    return new ReadableStream<Uint8Array>({
+    return new ReadableStream<Uint8Array<ArrayBuffer>>({
       pull: async controller => {
         this.#reading = true
         this.#change()
