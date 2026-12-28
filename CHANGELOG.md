@@ -35,6 +35,7 @@ changed is here. Computers with different versions of hop work together, see
 - TypeScript SDK: `session.stdout.pipeThrough(new TextDecoderStream())` passes the type check with new versions of `@types/node`.
 - Rust SDK: `Session::wait` could say "hop ended too early" for a program that ended well.
 - `go build ./...` and `go vet ./...` work on Windows, and on all systems that hop can't control.
+- The TypeScript SDK on npm and the Rust crate have the same version as hop.
 
 ## 0.6.1
 

@@ -34,7 +34,7 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile && pnpm check
-      # The SDK has versions of its own, so most releases of hop bring nothing new.
+      # The SDK has the same version as hop, so every release publishes it.
       - run: |
           this="$(node -p 'const p = require("./package.json"); p.name + "@" + p.version')"
           if npm view "$this" version >/dev/null 2>&1; then echo "$this is there already"; exit 0; fi

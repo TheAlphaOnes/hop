@@ -1,6 +1,6 @@
 {
   "name": "hop-machines",
-  "version": "0.2.0",
+  "version": "0.7.0",
   "description": "Run commands and coding agents on your servers, containers and other computers, through hop",
   "license": "Apache-2.0",
   "homepage": "https://github.com/TheAlphaOnes/hop/tree/master/sdk/typescript",
