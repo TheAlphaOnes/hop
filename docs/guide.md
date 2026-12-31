@@ -333,6 +333,14 @@ to do.
 **Remove hop:** `hop revoke` each computer from `hop peers`, then `hop serve --stop`, and delete the program, `git-remote-hop` beside
 it, and `~/.hop`. Your shared folder stays.
 
+### QUIC
+
+Experimental, and only for machines that you share with `--direct`. `hop serve` listens on TCP and UDP with the same port.
+A computer that sets `HOP_TRANSPORT=auto` tries QUIC and then TCP, and one that sets `quic` uses only QUIC. Without it, hop
+uses TCP. QUIC is quicker where the way is long or loses packets. A request costs about 250 ms more with `auto` when the
+machine has an older hop or UDP does not get through. A client that is killed is noticed only after 45 seconds, so what it
+should have stopped runs that much longer.
+
 ## Notes for each system
 
 ### Linux

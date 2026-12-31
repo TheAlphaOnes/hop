@@ -44,7 +44,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Text from a machine can't control the terminal, except in `hop terminal` and with `--raw` | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
 | With SSH, nothing new listens in the network | C | |
-| With `--direct`, hop listens. TLS 1.3 only, and both sides prove an exact key from the pairing. Who has none gets no answer, and at most 128 of them can try at once, 32 from one address, for 10 seconds each. The log counts them | C | `machine`: `ServeDirect`, `strangers` |
+| With `--direct`, hop listens, on TCP and, for QUIC, on UDP. TLS 1.3 only, and both sides prove an exact key from the pairing. Who has none gets the TLS handshake, which shows the public key of the machine, and then nothing, and at most 128 of them can try at once on each of TCP and UDP, 32 from one address, for 10 seconds each. The log counts them | C | `machine`: `ServeDirect`, `strangers` |
 | Each direct connection gets a gate of its own, without the variables of the owner's terminal | A, C | `machine`: `receive` |
 
 ## The sandbox

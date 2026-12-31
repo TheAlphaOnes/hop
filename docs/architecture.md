@@ -58,6 +58,21 @@ TLS stream, each piece has its length (2 bytes). Length 0 is a sign of life, so 
 both sides notice within 45 seconds that the other is gone, and 65535 is the end of
 one direction.
 
+`hop serve` also listens on UDP, on the same port, for the same thing over QUIC (`hop/2`, [quic-go](https://github.com/quic-go/quic-go)).
+Both sides show the same keys, and the same gate, rights and log come after it. A connection carries one stream, so it
+needs no framing of ours, and 0-RTT is off, so nothing can be sent twice. The client uses TCP unless
+`HOP_TRANSPORT` says otherwise: `auto` tries QUIC and, after 250 ms, TCP beside it; `quic` uses only QUIC. TCP stays the
+default, because the machine notices a killed client at once over TCP and only after 45 seconds over QUIC.
+
+```mermaid
+flowchart LR
+    client["client"] -- "TCP 4670, TLS 1.3, hop/1 (default)" --> serve["hop serve<br/>finds out whose key it is"]
+    client -. "UDP 4670, QUIC, hop/2 (HOP_TRANSPORT)" .-> serve
+    serve --> gate["hop gate<br/>decides on rights"] --> keeper["keeper"]
+```
+
+Not built: QUIC instead of SSH, more than one request on a connection, and moving a connection to another network.
+
 After a restart, launchd (macOS) or systemd (Linux) starts `hop serve` for your user,
 because of a file that `hop share --direct` leaves there and `hop serve --stop` takes
 away. A Mac does that when you log in. Linux does it at the start, if systemd lets your
@@ -290,6 +305,7 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 |---|---|---|
 | Use the `ssh` of the system first | An SSH library | Its keys, updates and 25 years of attacks |
 | TLS 1.3 of Go for `--direct` | An SSH library, WireGuard, own cryptography | It is in Go already, small to use, and well tested. Go has it on Windows too |
+| quic-go for QUIC, chosen by the client | Own QUIC, a C or C++ library | Go's own `crypto/tls` has only the handshake of QUIC. quic-go is pure Go, so one static file for each system stays |
 | Forced command per key, with SSH | A port of our own | Nothing new listens. A stolen key opens only the gate |
 | JSON lines | gRPC, protobuf | One can read it, and every language has it. Base64 costs a third on data, which text can bear |
 | Keeper per session | A daemon | See above |

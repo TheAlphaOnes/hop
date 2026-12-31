@@ -207,13 +207,13 @@ func UsedAddress(name string) string {
 
 // raceDirect connects to the machine at any of its addresses. The remembered one
 // is tried first, so a dead one costs little and needs no second round.
-func raceDirect(ctx context.Context, t Target, hostKey string, key ed25519.PrivateKey) (*direct.Conn, *proto.Problem) {
+func raceDirect(ctx context.Context, t Target, hostKey string, key ed25519.PrivateKey) (wired, *proto.Problem) {
 	addresses := t.Addresses()
 	known := recall(t, t.remembersFrom())
 	if known != "" {
 		addresses = append([]string{known}, slices.DeleteFunc(addresses, func(a string) bool { return a == known })...)
 	}
-	w, at, err := race(ctx, len(addresses), func(ctx context.Context, i int) (*direct.Conn, error) {
+	w, at, err := race(ctx, len(addresses), func(ctx context.Context, i int) (wired, error) {
 		w, proven, err := welcomed(ctx, addresses[i], hostKey, key)
 		switch {
 		case !proven:
@@ -224,7 +224,7 @@ func raceDirect(ctx context.Context, t Target, hostKey string, key ed25519.Priva
 			return nil, directProblem(t.Name, err)
 		}
 		return nil, fmt.Errorf("%w: %w", errRightKey, err)
-	}, func(w *direct.Conn) { w.Close() }, func(err error) bool {
+	}, func(w wired) { w.Close() }, func(err error) bool {
 		var p *proto.Problem
 		return errors.As(err, &p)
 	})

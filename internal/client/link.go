@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheAlphaOnes/hop/internal/direct"
 	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
@@ -29,7 +28,7 @@ type link struct {
 	used       func()        // tells that the connection works
 
 	// Only for a direct connection:
-	wire   *direct.Conn
+	wire   wired
 	done   func()
 	failed *proto.Problem
 }

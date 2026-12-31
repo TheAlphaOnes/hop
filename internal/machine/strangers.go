@@ -51,6 +51,23 @@ func (s *strangers) leave(from string) {
 	}
 }
 
+// Enter, Refused and Waiting count those who come over QUIC.
+func (s *strangers) Enter(a net.Addr) (known func(), ok bool) {
+	from := source(a)
+	if !s.enter(from) {
+		return nil, false
+	}
+	return sync.OnceFunc(func() { s.leave(from) }), true
+}
+
+func (s *strangers) Refused(a net.Addr) { s.refuse(source(a)) }
+
+func (s *strangers) Waiting() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.all
+}
+
 // refuse counts one without a good key. hop share looks from this machine itself
 // whether hop answers, with such a key.
 func (s *strangers) refuse(from string) {

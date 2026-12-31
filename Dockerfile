@@ -7,5 +7,5 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git openssh-client \
  && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 hop-linux-${TARGETARCH} /usr/local/bin/hop
-EXPOSE 4670
+EXPOSE 4670 4670/udp
 CMD ["hop", "serve"]
