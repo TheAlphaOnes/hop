@@ -9,8 +9,8 @@ import (
 	"io"
 	"net"
 	"os"
-	"time"
 	"strings"
+	"time"
 
 	"github.com/quic-go/quic-go"
 
