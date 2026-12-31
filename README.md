@@ -48,7 +48,7 @@ flowchart LR
         gate["Gate<br/>checks rights, writes the log"] --> keeper["Keeper<br/>keeps the work going"]
         keeper --> work["Commands and agents<br/>in a sandbox, or with full access"]
     end
-    hop -- "SSH or TLS 1.3" --> gate
+    hop -- "SSH, or TLS 1.3 over TCP or QUIC" --> gate
 ```
 
 The machine decides what is allowed, not the computer that asks. When the connection drops, the keeper

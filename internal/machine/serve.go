@@ -99,8 +99,36 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 		}
 	}()
 	visits := make(chan struct{}, maxVisits)
+	overUDP := &strangers{waiting: map[string]int{}, refused: map[string]int{}} // places of its own: junk there keeps nobody out of TCP
+	go overUDP.report(ctx)
 	strangers := &strangers{waiting: map[string]int{}, refused: map[string]int{}}
 	go strangers.report(ctx)
+	// admit hands who is let in to a gate, over either transport.
+	admit := func(w gateConn, kind, id string) {
+		select {
+		case visits <- struct{}{}:
+			defer func() { <-visits }()
+		default:
+			return
+		}
+		if err := receive(w, kind, id); err != nil {
+			fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), proto.Printable(err.Error()))
+		}
+	}
+	// UDP beside TCP, for QUIC. Without it, TCP still works.
+	if _, stop, err := direct.ListenQUIC(ctx, l.Addr().String(), key, func(key string) error {
+		_, _, err := visitor(key)
+		return err
+	}, overUDP, func(w *direct.Stream, key string) {
+		defer w.Close()
+		if kind, id, err := visitor(key); err == nil {
+			admit(w, kind, id)
+		}
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), "no QUIC, only TCP:", proto.Printable(err.Error()))
+	} else {
+		defer stop()
+	}
 	for {
 		c, err := l.Accept()
 		if ctx.Err() != nil {
@@ -121,31 +149,34 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 			defer c.Close()
 			conn, key, err := door.Greet(ctx, c)
 			if err != nil {
-				strangers.refuse(from)
+				// Who just hung up was not refused: the slower try of a client does.
+				if !errors.Is(err, io.EOF) && !errors.Is(err, syscall.ECONNRESET) {
+					strangers.refuse(from)
+				}
 				return
 			}
 			kind, id, err := visitor(key)
 			if err != nil {
 				return
 			}
-			select {
-			case visits <- struct{}{}:
-				defer func() { <-visits }()
-			default:
-				return
-			}
 			known()
-			if err := receive(conn, kind, id); err != nil {
-				fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), proto.Printable(err.Error()))
-			}
+			w := direct.NewConn(conn)
+			defer w.Close()
+			admit(w, kind, id)
 		}()
 	}
 }
 
+// gateConn is a connection to hand to a gate, over TCP or QUIC.
+type gateConn interface {
+	io.ReadWriteCloser
+	Welcome() error
+	CloseWrite() error
+	Gone()
+}
+
 // receive gives a connection to a gate of its own, as sshd does.
-func receive(c net.Conn, kind, id string) error {
-	w := direct.NewConn(c)
-	defer w.Close()
+func receive(w gateConn, kind, id string) error {
 	if err := w.Welcome(); err != nil {
 		return nil
 	}

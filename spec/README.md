@@ -61,7 +61,7 @@ A gate from before hop 0.6 has no `can`. It has all of version 1 except what [th
 ## How the bytes get there
 
 The protocol needs a stream in both directions that is private, and on which each side knows who the other one is.
-It has no passwords or tokens of its own. Two ways are defined:
+It has no passwords or tokens of its own. Two ways are defined, and QUIC is an optional third:
 
 **SSH.** The key of the client has a forced command that starts the gate, with `restrict`. The client pins the host key
 of the machine. The gate learns from its command line whose key it was.
@@ -84,6 +84,13 @@ In the stream, each piece has its length first, in 2 bytes, the higher one first
 | all others | An error |
 
 After 45 seconds without anything, the other side is gone.
+
+**QUIC**, with the ALPN name `hop/2`, on the UDP port of the same number, is optional. The keys and their checks are those
+of TLS above. There is no 0-RTT. A connection carries one request, on one stream in both directions that the client opens.
+The client first sends one byte, 0. The machine answers with two bytes, 0 0, which mean: you are let in. Everything
+after that is the protocol itself, without lengths in front. QUIC sends its own signs of life; after 45 seconds without
+anything, the other side is gone. A client must not count a failed handshake as a refusal unless the machine has proved
+its key, and it needs TCP for a machine that does not listen on UDP.
 
 Another way is fine when it gives the same: private, both sides known, and a loss that is noticed. The code
 of `hop share` is not a part of the protocol, because each implementation decides how two computers meet.
