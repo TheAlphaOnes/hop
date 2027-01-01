@@ -6,10 +6,13 @@ changed is here. Computers with different versions of hop work together, see
 
 ## Unreleased
 
-- Experimental: `hop serve` also listens for QUIC on UDP, and `HOP_TRANSPORT=auto` or `quic` makes a client use it. TCP
-  stays the default. A firewall needs UDP 4670 open for it. See [the guide](docs/guide.md#quic).
-- With `HOP_TRANSPORT=quic`, all requests to a machine share one connection, so small ones are quicker on a long way, and
-  a client that is killed is noticed at once.
+- **QUIC is the way to a machine.** `hop share` lets computers in directly, over UDP port 4670, and no longer over SSH. For
+  SSH, say `hop share --ssh`. Machines that are paired stay as they are. `hop config connect ssh` brings the old default
+  back. Open UDP 4670 in a firewall, and publish it from a container: `-p 4670:4670/udp`.
+- `hop add root@server` uses SSH only to install and pair. After that, hop connects directly. `--ssh` stays on SSH.
+- All requests to a machine share one connection, so small ones are quicker on a long way.
+- Computers with hop 0.7 still get in over TCP, and a new hop reaches machines that have it. TCP goes away in a later version.
+- `hop share` warns when strangers can reach the address of the machine.
 - `hop serve`, `hop share` and `hop status` say when UDP does not work on a machine.
 - No advice from the QUIC library about small UDP buffers on a command's error output. It is off unless
   `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING=false` is set.

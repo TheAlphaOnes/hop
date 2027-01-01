@@ -77,7 +77,7 @@ main() {
     *":$folder:"*) ;;
     *) printf 'It is not in your PATH yet. Add this to your shell profile:\n\n  export PATH="%s:$PATH"\n\n' "$folder" ;;
   esac
-  echo "On the machine to control:  hop share --direct"
+  echo "On the machine to control:  hop share"
   echo "Then here or elsewhere:     hop add <code>"
 }
 

@@ -156,7 +156,7 @@ func look(ctx context.Context, names []string) (status, error) {
 		return s, nil
 	}
 	if _, err := exec.LookPath("ssh"); err != nil && ssh {
-		s.Problems = append(s.Problems, trouble{"there is no ssh here, which some of your machines need", "install OpenSSH, or pair them with `hop share --direct`"})
+		s.Problems = append(s.Problems, trouble{"there is no ssh here, which some of your machines need", "install OpenSSH, or pair them without it: `hop share`"})
 	}
 	if exe, err := os.Executable(); err == nil {
 		if _, err := os.Lstat(filepath.Join(filepath.Dir(exe), client.GitHelper)); err == nil {

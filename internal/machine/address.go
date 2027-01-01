@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"slices"
@@ -102,3 +103,17 @@ func SplitAddresses(s string) []string {
 	}
 	return all
 }
+
+// OnInternet says whether strangers may reach this address. A name that is not of
+// Tailscale or the local network can lead anywhere.
+func OnInternet(address string) bool {
+	ip, err := netip.ParseAddr(address)
+	if err != nil {
+		return strings.Contains(address, ".") && !strings.HasSuffix(address, ".ts.net") && !strings.HasSuffix(address, ".local")
+	}
+	ip = ip.Unmap()
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !tailscaleNet.Contains(ip)
+}
+
+// tailscaleNet is for the inside of networks of providers, and Tailscale uses it.
+var tailscaleNet = netip.MustParsePrefix("100.64.0.0/10")

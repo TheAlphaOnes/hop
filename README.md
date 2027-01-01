@@ -34,7 +34,7 @@ and it goes on when you close the lid.
 - **You set the trust.** Everything without questions on a server for agents, or a sandbox on a
   machine with other things on it.
 - **Fits your tools.** MCP server, agent skill, command line, git remote, and SDKs.
-- **One binary.** It connects directly with TLS 1.3, or through the SSH server that you have.
+- **One binary.** It connects directly over QUIC, or through the SSH server that you have if you pick that.
 
 ## How it works
 
@@ -48,7 +48,7 @@ flowchart LR
         gate["Gate<br/>checks rights, writes the log"] --> keeper["Keeper<br/>keeps the work going"]
         keeper --> work["Commands and agents<br/>in a sandbox, or with full access"]
     end
-    hop -- "SSH, or TLS 1.3 over TCP or QUIC" --> gate
+    hop -- "QUIC, or SSH if you pick it" --> gate
 ```
 
 The machine decides what is allowed, not the computer that asks. When the connection drops, the keeper
@@ -97,6 +97,8 @@ hop add root@203.0.113.5     # installs hop there, pairs it, and asks what agent
 hop setup                    # lets Claude Code, Codex, Cursor and others use it
 ```
 
+hop connects over UDP port 4670, so open it in the firewall of the server, or stay on SSH with `hop add --ssh`.
+
 Then ask your agent to *"run the tests on box"*, or do it yourself: `hop run box "npm test"`.
 
 Not sure what to type? Run `hop` alone, and it asks. When something doesn't work, `hop status` says why and what to do.
@@ -109,8 +111,8 @@ Not sure what to type? Run `hop` alone, and it asks. When something doesn't work
 Install hop on the machine too, and let it print a code that works once:
 
 ```sh
-hop share --direct --mode full    # a server for agents: no sandbox, no questions
-hop share --direct                # any other machine: agents stay in a sandbox
+hop share --mode full    # a server for agents: no sandbox, no questions
+hop share                # any other machine: asks what agents may do
 ```
 
 On your computer:
@@ -135,8 +137,8 @@ CMD ["hop", "serve"]
 
 ```sh
 docker build -t agent-box .
-docker run -d --init --name box -p 4670:4670 -v hop:/root/.hop agent-box
-docker exec box hop share --direct --name box --address <address of the host>
+docker run -d --init --name box -p 4670:4670/udp -v hop:/root/.hop agent-box
+docker exec box hop share --name box --address <address of the host>
 ```
 
 Agents get full access in a container by default, because the container is the wall. So don't

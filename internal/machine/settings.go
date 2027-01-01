@@ -27,7 +27,7 @@ type setting struct {
 }
 
 var SettingList = []setting{
-	{"connect", "ssh", "how `hop share` lets computers in: ssh, or direct (only hop, no SSH)", func(v string) error {
+	{"connect", keys.Direct, "how `hop share` lets computers in: direct (QUIC, needs only hop), or ssh", func(v string) error {
 		if v != "ssh" && v != keys.Direct {
 			return errors.New("use ssh or direct")
 		}
@@ -46,7 +46,7 @@ var SettingList = []setting{
 		return nil
 	}},
 	{"listen", ":4670", "where hop listens for direct connections, such as :4670 or 192.168.1.5:4670", CheckListen},
-	{"autostart", "on", "whether hop starts by itself after a restart, to listen (`hop share --direct`) and for jobs with --restart: on or off", func(v string) error {
+	{"autostart", "on", "whether hop starts by itself after a restart, to listen (`hop share`) and for jobs with --restart: on or off", func(v string) error {
 		if v != "on" && v != "off" {
 			return errors.New("use on or off")
 		}

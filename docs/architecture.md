@@ -47,7 +47,7 @@ All are the same program.
 
 ### Without SSH
 
-`hop share --direct` puts `hop serve` in the place of sshd, and nothing else changes:
+`hop share` puts `hop serve` in the place of sshd, and nothing else changes:
 
     client ── TLS 1.3 ── hop serve ── hop gate ── keeper ── sandbox ── command
 
@@ -74,25 +74,26 @@ without a request. It decides nothing and only passes bytes on. What follows fro
 - Without `hop hold`, a `hop` connects by itself: on Windows, for a pairing, after a lost connection, and when the path of
   `~/.hop` is too long for a socket.
 
-The client uses TCP unless `HOP_TRANSPORT` says otherwise: `auto` tries QUIC and, after 250 ms, TCP beside it, with a
-connection for each request; `quic` uses only QUIC. TCP stays the default until the proposal for QUIC
-([#24](https://github.com/TheAlphaOnes/hop/issues/24)) is decided. Signs of life go every 5 seconds, and 15 seconds of silence are the end. A refused TCP does not end the try over QUIC.
+The client tries QUIC and, after 250 ms, TCP beside it, for machines with hop 0.7 or older. The first that is let in is
+used, and a refused TCP does not end the try over QUIC. Signs of life go every 5 seconds, and 15 seconds of silence are
+the end. `HOP_TRANSPORT=quic` or `tcp` takes only one, for tests. TCP goes away in a later version.
 
 `hop serve` starts the gate with the first byte of a request, so a try that lost the race costs no process.
 
 ```mermaid
 flowchart LR
-    client["hop, one for each request"] -- "TCP 4670, TLS 1.3, hop/1 (default)" --> serve["hop serve<br/>finds out whose key it is"]
-    client -. "socket, HOP_TRANSPORT=quic" .-> hold["hop hold<br/>keeps one connection"]
-    hold -. "UDP 4670, QUIC, hop/2, a stream for each request" .-> serve
+    client["hop, one for each request"] -. "TCP 4670, TLS 1.3, hop/1, for an older hop" .-> serve["hop serve<br/>finds out whose key it is"]
+    client -- "socket" --> hold["hop hold<br/>keeps one connection"]
+    hold -- "UDP 4670, QUIC, hop/2, a stream for each request" --> serve
     serve --> gate["hop gate<br/>decides on rights"] --> keeper["keeper"]
 ```
 
-**Planned**, in the drawing "Simple Connection": QUIC is the way for every machine, over the normal network or Tailscale.
-SSH stays for who picks it with `hop share --ssh`; hop never switches to it by itself. The TCP way and `HOP_TRANSPORT` go away, after one release in which older hops still get in.
+SSH is for who picks it: `hop share --ssh` or `hop add --ssh`. hop never changes the way by itself, and says what to do
+when QUIC does not get through. `hop add root@server` uses your SSH login once, to install and pair. See the drawing
+"Simple Connection".
 
 After a restart, launchd (macOS) or systemd (Linux) starts `hop serve` for your user,
-because of a file that `hop share --direct` leaves there and `hop serve --stop` takes
+because of a file that `hop share` leaves there and `hop serve --stop` takes
 away. A Mac does that when you log in. Linux does it at the start, if systemd lets your
 user linger; hop asks for that, and tells you when it is not allowed. Without systemd, or
 with another `--home`, you start `hop serve` yourself.
@@ -104,7 +105,7 @@ The first plan had a service, `hopd`. A keeper per session is better:
 - Nothing to install. Two commands stay two commands.
 - A crash ends one session and not all of them.
 - hop can be updated while sessions run.
-- There is no program that listens all the time, unless you choose `--direct`. That
+- There is no program that listens all the time, unless you share without SSH. That
   one holds no sessions, so they survive its end too.
 
 The price: work does not go on by itself after a restart of the machine. A session is
@@ -322,7 +323,7 @@ all of them. Rules and tests: [sdk.md](sdk.md).
 | Decision | Instead of | Because |
 |---|---|---|
 | Use the `ssh` of the system first | An SSH library | Its keys, updates and 25 years of attacks |
-| TLS 1.3 of Go for `--direct` | An SSH library, WireGuard, own cryptography | It is in Go already, small to use, and well tested. Go has it on Windows too |
+| TLS 1.3 of Go for the way without SSH | An SSH library, WireGuard, own cryptography | It is in Go already, small to use, and well tested. Go has it on Windows too |
 | quic-go for QUIC, chosen by the client | Own QUIC, a C or C++ library | Go's own `crypto/tls` has only the handshake of QUIC. quic-go is pure Go, so one static file for each system stays |
 | Forced command per key, with SSH | A port of our own | Nothing new listens. A stolen key opens only the gate |
 | JSON lines | gRPC, protobuf | One can read it, and every language has it. Base64 costs a third on data, which text can bear |

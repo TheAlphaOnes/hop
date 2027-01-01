@@ -234,11 +234,14 @@ If the user can log in with SSH and without a password, one command does it all.
 hop add --name box --mode sandbox root@server    # installs hop there if it is missing
 ```
 
+After that, hop needs UDP port 4670 of the server. If it says that this does not get through, tell the user: they can open
+the port, or choose `hop add --ssh ...`.
+
 Otherwise the user runs two commands, one on each side:
 
 ```sh
-hop share --direct --mode sandbox  # there: prints a code
-hop add                            # here, in the user's own terminal: asks for the code and a name
+hop share --mode sandbox  # there: prints a code
+hop add                   # here, in the user's own terminal: asks for the code and a name
 ```
 
 - The code is a password until it is used, within 10 minutes. It is best typed by the user and not sent to you. If they
@@ -247,7 +250,7 @@ hop add                            # here, in the user's own terminal: asks for 
   for a machine that is all for agents.
 - When you run them yourself, always pass `--name` and flags. Without them, `hop`, `hop add` and `hop share` ask questions in a terminal,
   which would block you.
-- In a container: `docker run -d --init -p 4670:4670 ... hop serve`, then
-  `docker exec <container> hop share --direct --name box --address <address of the host>`.
+- In a container: `docker run -d --init -p 4670:4670/udp ... hop serve`, then
+  `docker exec <container> hop share --name box --address <address of the host>`.
 
 `hop <command> --help` has all flags.

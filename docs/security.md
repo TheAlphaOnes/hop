@@ -44,7 +44,7 @@ and holes in the kernel, in OpenSSH or in the sandbox of the system.
 | Text from a machine can't control the terminal, except in `hop terminal` and with `--raw` | B | `proto`: `Printable`, `cli`: `safeWriter` |
 | One-time codes work once, for 10 minutes. The gate checks the time too | C | `machine`: `pair` |
 | With SSH, nothing new listens in the network | C | |
-| With `--direct`, hop listens, on TCP and, for QUIC, on UDP. TLS 1.3 only, and both sides prove an exact key from the pairing. Who has none gets the TLS handshake, which shows the public key of the machine, and then nothing, and at most 128 of them can try at once on each of TCP and UDP, 32 from one address, for 10 seconds each. The log counts them. A connection over QUIC can carry many requests: the key is checked again for each, each has a gate of its own, and 64 can run at once | C | `machine`: `ServeDirect`, `strangers` |
+| With the direct way, which is the usual one, hop listens, on TCP and, for QUIC, on UDP. TLS 1.3 only, and both sides prove an exact key from the pairing. Who has none gets the TLS handshake, which shows the public key of the machine, and then nothing, and at most 128 of them can try at once on each of TCP and UDP, 32 from one address, for 10 seconds each. The log counts them. A connection over QUIC can carry many requests: the key is checked again for each, each has a gate of its own, and 64 can run at once | C | `machine`: `ServeDirect`, `strangers` |
 | Each direct connection gets a gate of its own, without the variables of the owner's terminal | A, C | `machine`: `receive` |
 
 ## The sandbox
@@ -150,9 +150,9 @@ Please read this before you give an agent rights.
   Give it `--mode sandbox` when that is enough. The link can never do more than the computer that made it, but if that has
   full rights on db, an agent with a link in full mode could also change the rules there. `hop link --remove`, or `hop revoke` on db, ends it.
   hop stops work that came through more than 3 machines. That is against accidents: with full rights, a program can lie about it.
-- **`--direct` is new.** The encryption is Go's own TLS, but the code around it has not
+- **The direct way is new.** The encryption is Go's own TLS, but the code around it has not
   had the years and the eyes that OpenSSH had. Strangers can also keep it busy, so that
-  you don't get in. Use it at home or in Tailscale, and SSH on the open internet.
+  you don't get in. Use it at home or in Tailscale, and `hop share --ssh` on the open internet.
   `hop config listen` binds it to one address.
 - **Requests share an SSH connection** for a minute after the last one. Whoever is your user on
   your own computer can use it, as they can use the key. The rights are checked for each request, so `hop revoke`

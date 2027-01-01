@@ -58,7 +58,7 @@ func (o *ShareOptions) Fill(directSaid bool) error {
 		return nil
 	}
 	if o.AuthorizedKeys != "" {
-		return errors.New("--authorized-keys is only for SSH")
+		return errors.New("--authorized-keys is only for SSH; add --ssh")
 	}
 	host, port, err := net.SplitHostPort(set.Get("listen"))
 	if err != nil {
@@ -109,7 +109,7 @@ func hostKey(port int) (string, error) {
 	if runtime.GOOS == "darwin" {
 		hint = "System Settings > General > Sharing > Remote Login"
 	}
-	return "", fmt.Errorf("SSH doesn't answer on port %d; turn it on first: %s\nOr use hop without SSH: hop share --direct", port, hint)
+	return "", fmt.Errorf("SSH doesn't answer on port %d; turn it on first: %s\nOr use hop without SSH: hop share", port, hint)
 }
 
 func Share(o ShareOptions) (keys.Code, error) {

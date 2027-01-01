@@ -98,7 +98,7 @@ func slow(t *testing.T, listen, server string, delay time.Duration) {
 
 // A wrong key must be told, also when it shows only after TCP has started too.
 func TestASlowWrongKeyIsStillTold(t *testing.T) {
-	t.Setenv("HOP_TRANSPORT", "auto")
+	t.Setenv("HOP_TRANSPORT", "")
 	machine, _ := newKey(t)
 	me, _ := newKey(t)
 	_, expected := newKey(t)
@@ -118,7 +118,7 @@ func TestASlowWrongKeyIsStillTold(t *testing.T) {
 
 // A no from somebody who did not prove to be the machine counts for nothing.
 func TestARefusalWithoutProofIsNone(t *testing.T) {
-	t.Setenv("HOP_TRANSPORT", "auto")
+	t.Setenv("HOP_TRANSPORT", "")
 	me, _ := newKey(t)
 	_, hostKey := newKey(t)
 	alert := []byte{21, 3, 3, 0, 2, 2, 42} // bad_certificate, as anybody can send it
@@ -134,7 +134,7 @@ func TestARefusalWithoutProofIsNone(t *testing.T) {
 
 // A TCP that fails at once must not leave one waiting for UDP that never answers.
 func TestAFailureDoesNotWaitForQUIC(t *testing.T) {
-	t.Setenv("HOP_TRANSPORT", "auto")
+	t.Setenv("HOP_TRANSPORT", "")
 	me, _ := newKey(t)
 	_, hostKey := newKey(t)
 	address := silentTCP(t, []byte("nothing of hop")).Addr().String()
@@ -149,7 +149,7 @@ func TestAFailureDoesNotWaitForQUIC(t *testing.T) {
 
 // A network can refuse TCP and let UDP through. Then auto must wait for QUIC.
 func TestARefusedTCPDoesNotEndQUIC(t *testing.T) {
-	t.Setenv("HOP_TRANSPORT", "auto")
+	t.Setenv("HOP_TRANSPORT", "")
 	machine, hostKey := newKey(t)
 	me, _ := newKey(t)
 	server, stop, err := direct.ListenQUIC(context.Background(), "127.0.0.1:0", machine, func(string) error { return nil }, anyone{}, func(w *direct.Stream, _ string) {

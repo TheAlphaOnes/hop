@@ -24,8 +24,8 @@ ssh-keygen -A
 mkdir -p /run/sshd
 /usr/sbin/sshd -p 2222
 cd /home/worker
-su worker -c 'hop share --direct --name box' >direct
-su worker -c 'hop share --address 127.0.0.1 --port 2222 --name box' >ssh
+su worker -c 'hop share --name box' >direct
+su worker -c 'hop share --ssh --address 127.0.0.1 --port 2222 --name box' >ssh
 '@ -replace "`r", "" | Set-Content -NoNewline setup.sh
 wsl -d Ubuntu-24.04 -u root bash setup.sh
 foreach ($via in "direct", "ssh") {

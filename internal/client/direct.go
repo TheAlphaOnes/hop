@@ -68,41 +68,46 @@ type wired interface {
 // errNoHold says that there is no hop hold to use here.
 var errNoHold = errors.New("no shared connection")
 
+// dialer greets a machine, over one transport.
+type dialer func(ctx context.Context, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error)
+
 // reach gives a way for one request to the machine at this address. Over QUIC, that
 // is a place on the connection that hop hold keeps, if it can.
 func (t Target) reach(ctx context.Context, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error) {
-	if os.Getenv("HOP_TRANSPORT") == "quic" {
+	return overAny(ctx, func(ctx context.Context, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error) {
 		w, proven, err := viaHold(ctx, t, address)
-		if !errors.Is(err, errNoHold) {
-			return w, proven, err
+		if errors.Is(err, errNoHold) {
+			return welcomedQUIC(ctx, address, hostKey, key)
 		}
-	}
-	return welcomed(ctx, address, hostKey, key)
+		return w, proven, err
+	}, address, hostKey, key)
+}
+
+// welcomed is for a connection of its own to the machine.
+func welcomed(ctx context.Context, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error) {
+	return overAny(ctx, welcomedQUIC, address, hostKey, key)
 }
 
 // quicGrace is how long QUIC still has when TCP has already failed.
 const quicGrace = time.Second
 
-// welcomed gives a connection to the machine that lets this computer in. proven
-// says that the other side holds the key of the machine, also when it failed.
+// overAny gives a connection to the machine that lets this computer in. proven says
+// that the other side holds the key of the machine, also when it failed.
 //
-// TCP is the default. HOP_TRANSPORT=quic takes QUIC, and auto tries QUIC first and
-// TCP soon after, for networks that drop UDP and machines with an older hop. QUIC
-// is not the default yet: a client that is killed says nothing over UDP, so the
-// machine notices it only after the idle timeout.
-func welcomed(ctx context.Context, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error) {
+// QUIC is the way. TCP comes soon after for machines with an older hop, and goes away
+// in a later version. HOP_TRANSPORT takes only one of them: quic or tcp.
+func overAny(ctx context.Context, overQUIC dialer, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error) {
 	switch os.Getenv("HOP_TRANSPORT") {
-	case "auto":
 	case "quic":
-		return welcomedQUIC(ctx, address, hostKey, key)
-	default:
+		return overQUIC(ctx, address, hostKey, key)
+	case "tcp":
 		return welcomedTCP(ctx, address, hostKey, key)
 	}
 	gaveUp, giveUp := context.WithCancel(context.Background())
 	defer giveUp()
 	var proven [2]bool
 	var failed [2]error
-	over := [2]func(context.Context, string, string, ed25519.PrivateKey) (wired, bool, error){welcomedQUIC, welcomedTCP}
+	over := [2]dialer{overQUIC, welcomedTCP}
 	w, _, err := race(ctx, 2, func(ctx context.Context, i int) (wired, error) {
 		if i == 0 {
 			var cancel context.CancelFunc
@@ -178,6 +183,7 @@ func refusedByPeer(err error) bool {
 // directProblem says what went wrong. Only who has proven to be the machine can
 // say that this computer has no access any more.
 func directProblem(name string, proven bool, err error) *proto.Problem {
+	var late net.Error
 	switch {
 	case errors.Is(err, direct.ErrOtherKey):
 		return proto.NewProblem(proto.WrongHost, "can't talk to %s: it has another key than when you paired it. If the machine was not set up again, somebody may be in between", name)
@@ -186,9 +192,11 @@ func directProblem(name string, proven bool, err error) *proto.Problem {
 	case refusedByPeer(err):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: what answers there did not prove to be that machine", name)
 	case errors.Is(err, direct.ErrSilent):
-		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there, or a firewall stops UDP; run `hop serve` on it", name)
+		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there, or a firewall stops UDP; run `hop serve` on it, or pair again over SSH with `hop share --ssh`", name)
 	case errors.Is(err, errRefused):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there; run `hop serve` on it", name)
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &late) && late.Timeout():
+		return proto.NewProblem(proto.Unreachable, "can't talk to %s: no answer. See that it is on, and that its firewall lets UDP through to hop. Where that can't be, pair again over SSH: `hop share --ssh` on it", name)
 	}
 	return proto.NewProblem(proto.Unreachable, "can't talk to %s: %s", name, proto.Printable(err.Error())) // the machine can put text there
 }

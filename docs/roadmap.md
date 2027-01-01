@@ -16,7 +16,7 @@ what a remote agent needs comes first.
   and going on with an earlier talk
 - Logins that the agent can use and not see
 - Network by name
-- Without SSH: `hop share --direct`, also after a restart. Settings with `hop config`
+- Without SSH: `hop share`, over QUIC, also after a restart. Settings with `hop config`
 - A built-in sandbox for Linux without bubblewrap
 - Windows for the computer with your agent
 - Full rights for servers and containers, without questions and time limits
@@ -50,8 +50,7 @@ what the best remote-machine tools do, but for
 every agent and every program, without an account.
 
 1. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
-2. **QUIC as the way to every machine**, and SSH only for who picks it:
-   [plan](architecture.md).
+2. **Less on a slow line**: compressed connections, and a terminal that skips old screens.
 3. **More packages**: winget (sent, waits for Microsoft) and apt.
 
 ## Then

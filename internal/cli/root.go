@@ -53,7 +53,7 @@ Alone, hop asks what you want to do. Or get started with:
   hop run <machine> "ls"    that's it
   hop setup                 lets Claude Code, Codex and others use it
 
-For any other machine: hop share --direct there, and hop add <code> here.`, Version: proto.Hop,
+For any other machine: hop share there, and hop add <code> here.`, Version: proto.Hop,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if inTerminal() {
 				return menu(cmd.Context())
