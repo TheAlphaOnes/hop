@@ -20,7 +20,7 @@ temporary folder. They change no settings of your computer. Set
 `HOP_TEST_SANDBOX=1` to make a missing sandbox a failure and not a skip, and
 `HOP_TEST_VIA=direct` to run them all without SSH.
 
-On a Mac, also run them with `TMPDIR=/tmp`. With the usual long path, hop can't share SSH connections, so
+On a Mac, also run them with `TMPDIR=/tmp`. With the usual long path, hop can't share connections, so
 the tests would not see that part.
 
 On Windows, run `go vet ./... && go test ./internal/...`. The controlled side and `e2e` are only for Linux and macOS, so

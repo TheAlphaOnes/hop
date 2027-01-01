@@ -50,7 +50,7 @@ what the best remote-machine tools do, but for
 every agent and every program, without an account.
 
 1. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
-2. **QUIC as the way to every machine**, with one connection for all requests, and SSH only for who picks it:
+2. **QUIC as the way to every machine**, and SSH only for who picks it:
    [plan](architecture.md).
 3. **More packages**: winget (sent, waits for Microsoft) and apt.
 

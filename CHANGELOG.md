@@ -8,6 +8,8 @@ changed is here. Computers with different versions of hop work together, see
 
 - Experimental: `hop serve` also listens for QUIC on UDP, and `HOP_TRANSPORT=auto` or `quic` makes a client use it. TCP
   stays the default. A firewall needs UDP 4670 open for it. See [the guide](docs/guide.md#quic).
+- With `HOP_TRANSPORT=quic`, all requests to a machine share one connection, so small ones are quicker on a long way, and
+  a client that is killed is noticed at once.
 - `hop serve`, `hop share` and `hop status` say when UDP does not work on a machine.
 - No advice from the QUIC library about small UDP buffers on a command's error output. It is off unless
   `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING=false` is set.
