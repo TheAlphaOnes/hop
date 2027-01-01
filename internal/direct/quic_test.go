@@ -1,6 +1,7 @@
 package direct
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -245,5 +247,129 @@ func TestQUICAGivenUpHandshake(t *testing.T) {
 	}
 	if n := g.refused.Load(); n != 0 {
 		t.Fatal("counted as refused:", n)
+	}
+}
+
+// Many requests share one connection, and each gets its own answer.
+func TestQUICManyRequests(t *testing.T) {
+	friend, text := key(t)
+	address, hostKey, _, served := machine(t, text)
+	ctx := context.Background()
+	l, err := DialQUIC(ctx, address, hostKey, friend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	var all sync.WaitGroup
+	for i := range maxRequests {
+		all.Go(func() {
+			w, err := l.Open(ctx)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer w.Close()
+			sent := bytes.Repeat([]byte{byte(i)}, 300<<10)
+			go func() { w.Write(sent); w.CloseWrite() }()
+			if got, err := io.ReadAll(w); err != nil || !bytes.Equal(got, sent) {
+				t.Errorf("request %d: %d of %d bytes, %v", i, len(got), len(sent), err)
+			}
+		})
+	}
+	all.Wait()
+	if n := served.Load(); n != maxRequests {
+		t.Fatal(n, "were served")
+	}
+	l.Retire()
+	<-l.Done()
+}
+
+// A client that begins requests and leaves at once must not have more of them
+// running on the machine than the limit.
+func TestQUICLimitHoldsForWhoLeaves(t *testing.T) {
+	priv, hostKey := key(t)
+	friend, _ := key(t)
+	var running, most atomic.Int32
+	release := make(chan struct{})
+	a, stop, err := ListenQUIC(context.Background(), "127.0.0.1:0", priv, func(string) error { return nil }, &guard{}, func(w *Stream, _ string) {
+		n := running.Add(1)
+		defer running.Add(-1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		w.Welcome()
+		<-release // a gate that needs time to end
+		w.Gone()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	l, err := DialQUIC(context.Background(), a.String(), hostKey, friend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	open := func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		w, err := l.Open(ctx)
+		if err == nil {
+			w.Close()
+		}
+		return err
+	}
+	for range maxRequests {
+		if err := open(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(200 * time.Millisecond) // for a new place, if the machine gave one
+	if err := open(); !errors.Is(err, ErrFull) {
+		t.Fatal("one more got in:", err)
+	}
+	close(release)
+	waitFor(t, "there is room again", func() bool { return open() == nil })
+	if n := most.Load(); n > maxRequests {
+		t.Fatal(n, "ran at once")
+	}
+}
+
+// Who loses the access gets nothing more on a connection that is open.
+func TestQUICAsksAgainForEachRequest(t *testing.T) {
+	priv, hostKey := key(t)
+	friend, _ := key(t)
+	var gone atomic.Bool
+	var served atomic.Int32
+	a, stop, err := ListenQUIC(context.Background(), "127.0.0.1:0", priv, func(string) error {
+		if gone.Load() {
+			return errors.New("unknown key")
+		}
+		return nil
+	}, &guard{}, func(w *Stream, _ string) { served.Add(1); w.Welcome(); w.Gone() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	l, err := DialQUIC(context.Background(), a.String(), hostKey, friend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	w, err := l.Open(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	gone.Store(true)
+	if _, err := l.Open(context.Background()); !errors.Is(err, ErrRefused) {
+		t.Fatal("not told as a refusal:", err)
+	}
+	if n := served.Load(); n != 1 {
+		t.Fatal(n, "were served")
+	}
+	select {
+	case <-l.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the connection stays")
 	}
 }

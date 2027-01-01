@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quic-go/quic-go"
-
 	"github.com/TheAlphaOnes/hop/internal/direct"
 	"github.com/TheAlphaOnes/hop/internal/keys"
 	"github.com/TheAlphaOnes/hop/internal/proto"
@@ -34,7 +32,7 @@ func dialDirect(ctx context.Context, t Target, req proto.Request) (*link, error)
 	var proven bool
 	if len(t.Also) > 0 {
 		w, l.failed = raceDirect(ctx, t, hostKey, key)
-	} else if w, proven, err = welcomed(ctx, t.Addresses()[0], hostKey, key); err != nil {
+	} else if w, proven, err = t.reach(ctx, t.Addresses()[0], hostKey, key); err != nil {
 		l.failed = directProblem(t.Name, proven, err)
 	}
 	if l.failed != nil {
@@ -65,6 +63,21 @@ func pinnedKey(t Target) (string, error) {
 type wired interface {
 	io.ReadWriteCloser
 	CloseWrite() error
+}
+
+// errNoHold says that there is no hop hold to use here.
+var errNoHold = errors.New("no shared connection")
+
+// reach gives a way for one request to the machine at this address. Over QUIC, that
+// is a place on the connection that hop hold keeps, if it can.
+func (t Target) reach(ctx context.Context, address, hostKey string, key ed25519.PrivateKey) (wired, bool, error) {
+	if os.Getenv("HOP_TRANSPORT") == "quic" {
+		w, proven, err := viaHold(ctx, t, address)
+		if !errors.Is(err, errNoHold) {
+			return w, proven, err
+		}
+	}
+	return welcomed(ctx, address, hostKey, key)
 }
 
 // quicGrace is how long QUIC still has when TCP has already failed.
@@ -159,17 +172,7 @@ func (w wireInput) Close() error { return w.CloseWrite() }
 // refusedByPeer says whether the other side ended the handshake with a reason.
 func refusedByPeer(err error) bool {
 	var remote *net.OpError
-	var overQUIC *quic.TransportError // a TLS alert from there
-	return errors.As(err, &remote) && remote.Op == "remote error" ||
-		errors.As(err, &overQUIC) && overQUIC.Remote && overQUIC.ErrorCode.IsCryptoError()
-}
-
-// unansweredQUIC says that nothing came back over UDP: a closed port looks the
-// same as a firewall.
-func unansweredQUIC(err error) bool {
-	var idle *quic.IdleTimeoutError
-	var greeting *quic.HandshakeTimeoutError
-	return errors.As(err, &idle) || errors.As(err, &greeting)
+	return errors.Is(err, direct.ErrRefused) || errors.As(err, &remote) && remote.Op == "remote error"
 }
 
 // directProblem says what went wrong. Only who has proven to be the machine can
@@ -182,7 +185,7 @@ func directProblem(name string, proven bool, err error) *proto.Problem {
 		return proto.NewProblem(proto.NoAccess, "can't talk to %s: it doesn't accept this computer any more", name)
 	case refusedByPeer(err):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: what answers there did not prove to be that machine", name)
-	case unansweredQUIC(err):
+	case errors.Is(err, direct.ErrSilent):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there, or a firewall stops UDP; run `hop serve` on it", name)
 	case errors.Is(err, errRefused):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there; run `hop serve` on it", name)

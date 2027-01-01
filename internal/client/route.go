@@ -150,7 +150,7 @@ func reason(err error) string {
 		return "another key"
 	case errors.Is(err, errRefused):
 		return "nothing listens there"
-	case unansweredQUIC(err):
+	case errors.Is(err, direct.ErrSilent):
 		return "no answer over UDP"
 	case errors.As(err, &lookup):
 		return "no such name"
@@ -216,7 +216,7 @@ func raceDirect(ctx context.Context, t Target, hostKey string, key ed25519.Priva
 		addresses = append([]string{known}, slices.DeleteFunc(addresses, func(a string) bool { return a == known })...)
 	}
 	w, at, err := race(ctx, len(addresses), func(ctx context.Context, i int) (wired, error) {
-		w, proven, err := welcomed(ctx, addresses[i], hostKey, key)
+		w, proven, err := t.reach(ctx, addresses[i], hostKey, key)
 		switch {
 		case !proven:
 			return nil, err

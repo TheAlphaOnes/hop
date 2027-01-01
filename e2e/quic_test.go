@@ -242,3 +242,64 @@ func TestNoGateBeforeARequest(t *testing.T) {
 	}
 	t.Fatal("no gate for a request")
 }
+
+// Every hop on the agent's computer uses the same connection, and the rights still
+// count for each request.
+func TestQUICSharedConnection(t *testing.T) {
+	r := newRigVia(t, true)
+	short, err := os.MkdirTemp("/tmp", "hop") // the path of a socket has to be short
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(short) })
+	r.agent = short
+	r.ok(r.agent, "add", r.share("--mode", "full"))
+	c := newUDPCutter(t, r.port)
+	r.lookAt(c.front.LocalAddr().(*net.UDPAddr).Port)
+	connections := func() int { // each has a port of its own
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return len(c.ways)
+	}
+
+	var all sync.WaitGroup
+	for i := range 20 {
+		all.Go(func() {
+			want := fmt.Sprintf("%d\n", i)
+			if out, err := r.with("quic", "run", "box", fmt.Sprintf("sleep 1; echo %d", i)).CombinedOutput(); err != nil || string(out) != want {
+				t.Errorf("%v: %q, not %q", err, out, want)
+			}
+		})
+	}
+	all.Wait()
+	if n := connections(); n != 1 {
+		t.Fatal(n, "connections")
+	}
+
+	// Who is killed says nothing, but hop hold sees it, so nobody waits for silence.
+	cmd := r.with("quic", "run", "--keep", "0", "box", ticker)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	r.waitFile("tick")
+	cmd.Process.Kill()
+	cmd.Wait()
+	r.stillWithin(3 * time.Second)
+
+	// A connection that died, as after a sleep or in another network, costs a moment.
+	c.cut()
+	start := time.Now()
+	if out, err := r.with("quic", "run", "box", "echo hi").CombinedOutput(); err != nil || string(out) != "hi\n" {
+		t.Fatalf("%v %s", err, out)
+	}
+	t.Logf("%v after the cut", time.Since(start).Round(time.Millisecond))
+	if n := connections(); n != 2 {
+		t.Fatal(n, "connections after the cut")
+	}
+
+	// Without access, the connection that is open is worth nothing.
+	r.ok(r.target, "revoke", strings.Fields(r.ok(r.target, "peers"))[0])
+	if out, err := r.with("quic", "run", "box", "true").CombinedOutput(); err == nil || !strings.Contains(string(out), "doesn't accept this computer") {
+		t.Fatalf("%v %s", err, out)
+	}
+}

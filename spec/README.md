@@ -86,11 +86,15 @@ In the stream, each piece has its length first, in 2 bytes, the higher one first
 After 45 seconds without anything, the other side is gone.
 
 **QUIC**, with the ALPN name `hop/2`, on the UDP port of the same number, is optional. The keys and their checks are those
-of TLS above. There is no 0-RTT. A connection carries one request, on one stream in both directions that the client opens.
-The client first sends one byte, 0. The machine answers with two bytes, 0 0, which mean: you are let in. Everything
-after that is the protocol itself, without lengths in front. QUIC sends its own signs of life, at least every 5 seconds;
-after 15 seconds without anything, the other side is gone. A client must not count a failed handshake as a refusal unless the machine has proved
-its key, and it needs TCP for a machine that does not listen on UDP.
+of TLS above. There is no 0-RTT. A connection carries many requests. For each, the client opens one stream in both
+directions, and first sends one byte, 0. The machine answers with two bytes, 0 0, which mean: you are let in. Everything
+after that is the protocol itself, without lengths in front. The machine must check for each stream that the key is still
+known. If it is not, it closes the connection with the application error code 1: this computer has no access any more. It
+may limit how many requests run at once. A client that closes both directions of a stream has left that request.
+
+QUIC sends its own signs of life, at least every 5 seconds; after 15 seconds without anything, the other side is gone.
+A client must not count a failed handshake as a refusal unless the machine has proved its key, and it needs TCP for a
+machine that does not listen on UDP.
 
 Another way is fine when it gives the same: private, both sides known, and a loss that is noticed. The code
 of `hop share` is not a part of the protocol, because each implementation decides how two computers meet.

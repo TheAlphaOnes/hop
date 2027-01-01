@@ -59,24 +59,37 @@ both sides notice within 45 seconds that the other is gone, and 65535 is the end
 one direction.
 
 `hop serve` also listens on UDP, on the same port, for the same thing over QUIC (`hop/2`, [quic-go](https://github.com/quic-go/quic-go)).
-Both sides show the same keys, and the same gate, rights and log come after it. A connection carries one stream, so it
-needs no framing of ours, and 0-RTT is off, so nothing can be sent twice. The client uses TCP unless
-`HOP_TRANSPORT` says otherwise: `auto` tries QUIC and, after 250 ms, TCP beside it; `quic` uses only QUIC. TCP stays the
-default for now, because the machine notices a killed client at once over TCP and within 20 seconds over QUIC: signs of
-life go every 5 seconds, and 15 seconds of silence are the end. A refused TCP does not end the try over QUIC.
+Both sides show the same keys, and the same gate, rights and log come after it. 0-RTT is off, so nothing can be sent twice.
+
+One connection carries many requests, each on its own stream with a gate of its own, so a lost packet of one holds up no
+other. Each `hop` is a process that soon ends, so on your computer **`hop hold`** keeps the connection, as `ssh` does with
+ControlMaster. The first request starts it, the others reach it at a socket in `~/.hop/quic`, and it leaves after a minute
+without a request. It decides nothing and only passes bytes on. What follows from that:
+
+- A `hop` that is killed closes the socket, so the machine hears it at once.
+- A connection that gives no answer within 3 seconds, such as after a sleep, is replaced. Nothing of a request was sent
+  before the answer, so none runs twice.
+- `hop serve` asks for each stream whether the key is still known, and ends the whole connection if not. It allows 64
+  requests at once on a connection, and one counts until its gate has ended.
+- Without `hop hold`, a `hop` connects by itself: on Windows, for a pairing, after a lost connection, and when the path of
+  `~/.hop` is too long for a socket.
+
+The client uses TCP unless `HOP_TRANSPORT` says otherwise: `auto` tries QUIC and, after 250 ms, TCP beside it, with a
+connection for each request; `quic` uses only QUIC. TCP stays the default until the proposal for QUIC
+([#24](https://github.com/TheAlphaOnes/hop/issues/24)) is decided. Signs of life go every 5 seconds, and 15 seconds of silence are the end. A refused TCP does not end the try over QUIC.
 
 `hop serve` starts the gate with the first byte of a request, so a try that lost the race costs no process.
 
 ```mermaid
 flowchart LR
-    client["client"] -- "TCP 4670, TLS 1.3, hop/1 (default)" --> serve["hop serve<br/>finds out whose key it is"]
-    client -. "UDP 4670, QUIC, hop/2 (HOP_TRANSPORT)" .-> serve
+    client["hop, one for each request"] -- "TCP 4670, TLS 1.3, hop/1 (default)" --> serve["hop serve<br/>finds out whose key it is"]
+    client -. "socket, HOP_TRANSPORT=quic" .-> hold["hop hold<br/>keeps one connection"]
+    hold -. "UDP 4670, QUIC, hop/2, a stream for each request" .-> serve
     serve --> gate["hop gate<br/>decides on rights"] --> keeper["keeper"]
 ```
 
-**Planned**, in the drawing "Simple Connection": QUIC is the way for every machine, over the normal network or Tailscale,
-with one connection for many requests. SSH stays for who picks it with `hop share --ssh`; hop never switches to it by
-itself. The TCP way and `HOP_TRANSPORT` go away, after one release in which older hops still get in.
+**Planned**, in the drawing "Simple Connection": QUIC is the way for every machine, over the normal network or Tailscale.
+SSH stays for who picks it with `hop share --ssh`; hop never switches to it by itself. The TCP way and `HOP_TRANSPORT` go away, after one release in which older hops still get in.
 
 After a restart, launchd (macOS) or systemd (Linux) starts `hop serve` for your user,
 because of a file that `hop share --direct` leaves there and `hop serve --stop` takes
