@@ -22,10 +22,14 @@ const protocolQUIC = "hop/2"
 // costs a round trip, so that forged addresses can't fill the places.
 const manyStrangers = 32
 
+// silenceQUIC is shorter than with TCP, where the system of a client that is killed
+// says so at once. Over UDP nobody does, and what it ran should not go on for long.
+const silenceQUIC = 15 * time.Second
+
 func quicConfig() *quic.Config {
 	// No 0-RTT: a request that starts something must not be sent twice.
 	// quic-go gives a handshake twice its idle timeout.
-	return &quic.Config{HandshakeIdleTimeout: greetTime / 2, MaxIdleTimeout: silence, KeepAlivePeriod: silence / 3,
+	return &quic.Config{HandshakeIdleTimeout: greetTime / 2, MaxIdleTimeout: silenceQUIC, KeepAlivePeriod: silenceQUIC / 3,
 		MaxIncomingStreams: 1, MaxIncomingUniStreams: -1}
 }
 

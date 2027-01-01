@@ -122,7 +122,7 @@ func routeProblem(name string, addresses []string, err error) *proto.Problem {
 		if p := (*proto.Problem)(nil); errors.As(err, &p) {
 			return p
 		}
-		return directProblem(name, err)
+		return directProblem(name, false, err)
 	}
 	wrong, right := false, false
 	reasons := make([]string, len(addresses))
@@ -150,6 +150,8 @@ func reason(err error) string {
 		return "another key"
 	case errors.Is(err, errRefused):
 		return "nothing listens there"
+	case unansweredQUIC(err):
+		return "no answer over UDP"
 	case errors.As(err, &lookup):
 		return "no such name"
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled), errors.As(err, &late) && late.Timeout():
@@ -221,7 +223,7 @@ func raceDirect(ctx context.Context, t Target, hostKey string, key ed25519.Priva
 		case err == nil:
 			return w, nil
 		case refusedByPeer(err): // the machine itself said no, so no other address will do
-			return nil, directProblem(t.Name, err)
+			return nil, directProblem(t.Name, true, err)
 		}
 		return nil, fmt.Errorf("%w: %w", errRightKey, err)
 	}, func(w wired) { w.Close() }, func(err error) bool {
@@ -354,18 +356,20 @@ func CheckAddresses(ctx context.Context, name string) ([]AddressState, error) {
 	if err != nil {
 		return nil, err
 	}
-	try := func(ctx context.Context, address string) error { return probe(ctx, address, hostKey) }
+	try := func(ctx context.Context, address string) (proven bool, err error) {
+		return false, probe(ctx, address, hostKey)
+	}
 	if t.Via == keys.Direct {
 		key, err := keys.ReadPrivateKey(t.key)
 		if err != nil {
 			return nil, err
 		}
-		try = func(ctx context.Context, address string) error {
-			w, _, err := welcomed(ctx, address, hostKey, key)
+		try = func(ctx context.Context, address string) (bool, error) {
+			w, proven, err := welcomed(ctx, address, hostKey, key)
 			if err == nil {
 				w.Close()
 			}
-			return err
+			return proven, err
 		}
 	}
 	list := make([]AddressState, len(t.Addresses()))
@@ -375,11 +379,11 @@ func CheckAddresses(ctx context.Context, name string) ([]AddressState, error) {
 			ctx, cancel := context.WithTimeout(ctx, raceLimit)
 			defer cancel()
 			began := time.Now()
-			err := try(ctx, a)
+			proven, err := try(ctx, a)
 			list[i] = AddressState{Address: a, Answers: err == nil, Milliseconds: time.Since(began).Milliseconds()}
 			switch {
 			case err == nil:
-			case refusedByPeer(err):
+			case proven && refusedByPeer(err):
 				list[i].Error = "it doesn't accept this computer any more"
 			case ctx.Err() != nil:
 				list[i].Error = reason(ctx.Err())

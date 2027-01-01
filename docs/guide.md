@@ -338,8 +338,11 @@ it, and `~/.hop`. Your shared folder stays.
 Experimental, and only for machines that you share with `--direct`. `hop serve` listens on TCP and UDP with the same port.
 A computer that sets `HOP_TRANSPORT=auto` tries QUIC and then TCP, and one that sets `quic` uses only QUIC. Without it, hop
 uses TCP. QUIC is quicker where the way is long or loses packets. A request costs about 250 ms more with `auto` when the
-machine has an older hop or UDP does not get through. A client that is killed is noticed only after 45 seconds, so what it
-should have stopped runs that much longer.
+machine has an older hop or UDP does not get through. A client that is killed is noticed within 20 seconds, and not at once
+as over TCP, so what it should have stopped runs that much longer.
+
+`hop serve` and `hop share` say when UDP does not work on the machine, and so does `hop status` there. A firewall in between
+shows only on the other side, where `quic` gets no answer.
 
 ## Notes for each system
 

@@ -30,6 +30,7 @@ import (
 // connection, until the test ends or stop is called.
 func listen(t *testing.T, serve func(net.Conn)) (address string, stop func()) {
 	t.Helper()
+	onlyTCP(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

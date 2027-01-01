@@ -8,6 +8,9 @@ changed is here. Computers with different versions of hop work together, see
 
 - Experimental: `hop serve` also listens for QUIC on UDP, and `HOP_TRANSPORT=auto` or `quic` makes a client use it. TCP
   stays the default. A firewall needs UDP 4670 open for it. See [the guide](docs/guide.md#quic).
+- `hop serve`, `hop share` and `hop status` say when UDP does not work on a machine.
+- Only a machine that has proved its key can say that it doesn't accept this computer any more. Before, anything that
+  answered at its address could cause that message.
 - The agent skill works for people who find it on [skills.sh](https://skills.sh/thealphaones/hop) before they have hop: it
   tells the agent to ask, and how to install hop.
 

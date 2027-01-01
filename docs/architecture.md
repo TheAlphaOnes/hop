@@ -62,7 +62,10 @@ one direction.
 Both sides show the same keys, and the same gate, rights and log come after it. A connection carries one stream, so it
 needs no framing of ours, and 0-RTT is off, so nothing can be sent twice. The client uses TCP unless
 `HOP_TRANSPORT` says otherwise: `auto` tries QUIC and, after 250 ms, TCP beside it; `quic` uses only QUIC. TCP stays the
-default, because the machine notices a killed client at once over TCP and only after 45 seconds over QUIC.
+default for now, because the machine notices a killed client at once over TCP and within 20 seconds over QUIC: signs of
+life go every 5 seconds, and 15 seconds of silence are the end. A refused TCP does not end the try over QUIC.
+
+`hop serve` starts the gate with the first byte of a request, so a try that lost the race costs no process.
 
 ```mermaid
 flowchart LR
@@ -71,7 +74,9 @@ flowchart LR
     serve --> gate["hop gate<br/>decides on rights"] --> keeper["keeper"]
 ```
 
-Not built: QUIC instead of SSH, more than one request on a connection, and moving a connection to another network.
+**Planned**, in the drawing "Simple Connection": QUIC is the way for every machine, over the normal network or Tailscale,
+with one connection for many requests. SSH stays for who picks it with `hop share --ssh`; hop never switches to it by
+itself. The TCP way and `HOP_TRANSPORT` go away, after one release in which older hops still get in.
 
 After a restart, launchd (macOS) or systemd (Linux) starts `hop serve` for your user,
 because of a file that `hop share --direct` leaves there and `hop serve --stop` takes
@@ -119,7 +124,7 @@ A screen needs no daemon of ours either. See [below](#screen-control-planned).
       proto/              what both sides say to each other
       store/              files in ~/.hop
     e2e/                  tests of the whole program
-    spec/                 the protocol for others: schema, kit, and a second gate in Python
+    spec/                 the protocol for others: schema, kit, and two small gates in Python and JavaScript
     sdk/                  TypeScript, Go and Rust
     skills/               what agents should know about hop; a part of the program
 

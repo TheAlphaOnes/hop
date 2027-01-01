@@ -4,6 +4,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"strings"
 
@@ -59,6 +60,9 @@ func share(o machine.ShareOptions, asJSON bool) (keys.Code, error) {
 	tellSandbox(cmp.Or(o.Mode, s.Mode))
 	if code.Via == keys.Direct {
 		fmt.Println("hop listens in the background now, until `hop serve --stop`.")
+		if !machine.AnswersQUIC(context.Background(), o.Listen) {
+			fmt.Println("It does not answer over UDP, so there is no QUIC, only TCP. An older hop may still run: `hop serve --stop`, then share again.")
+		}
 		tellAutostart(machine.Autostart(o.Listen))
 	}
 	fmt.Printf("\nPaste this on your agent's computer. The code works once, within %d minutes, so keep it\nprivate. The connection that it makes never expires:\n\n  hop add %s\n\n", int(o.Life.Minutes()), code)
