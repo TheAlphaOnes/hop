@@ -9,11 +9,22 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/quic-go/quic-go"
 )
+
+func init() {
+	// quic-go wants UDP buffers of 7 MiB and says on stderr, once, when it can't
+	// get them. Most systems can't: Ubuntu's rmem_max is 208 KiB. The line starts
+	// with "failed" for a command that worked, and lands in whatever reads the
+	// command's output. Who wants to see it can set the variable to false.
+	if _, set := os.LookupEnv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING"); !set {
+		os.Setenv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING", "true")
+	}
+}
 
 // protocolQUIC differs from that of TCP, so that neither is mistaken for the other.
 const protocolQUIC = "hop/2"

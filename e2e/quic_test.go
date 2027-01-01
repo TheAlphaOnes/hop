@@ -143,14 +143,19 @@ func TestQUICNoByteIsLost(t *testing.T) {
 	c := newUDPCutter(t, r.port)
 	r.lookAt(c.front.LocalAddr().(*net.UDPAddr).Port)
 
-	// auto must find the way too, although TCP is refused at once.
-	if out, err := r.with("auto", "run", "box", "echo hi").CombinedOutput(); err != nil || string(out) != "hi\n" {
-		t.Fatalf("auto: %v %s", err, out)
+	// auto must find the way too, although TCP is refused at once. Nothing may be
+	// written beside the answer: quic-go's advice about the UDP buffers used to
+	// land here, and anything that reads the command's output saw it.
+	cmd := r.with("auto", "run", "box", "echo hi")
+	var autoOut, autoErr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &autoOut, &autoErr
+	if err := cmd.Run(); err != nil || autoOut.String() != "hi\n" || autoErr.Len() != 0 {
+		t.Fatalf("auto: %v stdout %q stderr %q", err, autoOut.String(), autoErr.String())
 	}
 
 	data := make([]byte, 12<<20)
 	rand.New(rand.NewSource(1)).Read(data)
-	cmd := r.with("quic", "exec", "box", "--", "/bin/sh", "-c", "cat; echo done >&2")
+	cmd = r.with("quic", "exec", "box", "--", "/bin/sh", "-c", "cat; echo done >&2")
 	var out, errOut bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(data), &out, &errOut
 	c.cut() // counts from here
