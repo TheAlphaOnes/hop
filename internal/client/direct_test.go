@@ -11,6 +11,7 @@ import (
 
 	"github.com/TheAlphaOnes/hop/internal/direct"
 	"github.com/TheAlphaOnes/hop/internal/keys"
+	"github.com/TheAlphaOnes/hop/internal/proto"
 )
 
 type anyone struct{}
@@ -126,6 +127,9 @@ func TestARefusalWithoutProofIsNone(t *testing.T) {
 	if proven || err == nil || !refusedByPeer(err) {
 		t.Fatal(proven, err)
 	}
+	if p := directProblem("box", proven, err); p.Code == proto.NoAccess {
+		t.Fatal("somebody else can say that the access is gone:", p)
+	}
 }
 
 // A TCP that fails at once must not leave one waiting for UDP that never answers.
@@ -141,4 +145,28 @@ func TestAFailureDoesNotWaitForQUIC(t *testing.T) {
 	if took := time.Since(start); took > 3*time.Second {
 		t.Fatal("it took", took)
 	}
+}
+
+// A network can refuse TCP and let UDP through. Then auto must wait for QUIC.
+func TestARefusedTCPDoesNotEndQUIC(t *testing.T) {
+	t.Setenv("HOP_TRANSPORT", "auto")
+	machine, hostKey := newKey(t)
+	me, _ := newKey(t)
+	server, stop, err := direct.ListenQUIC(context.Background(), "127.0.0.1:0", machine, func(string) error { return nil }, anyone{}, func(w *direct.Stream, _ string) {
+		w.Welcome()
+		w.Gone()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	closed := silentTCP(t, nil)
+	address := closed.Addr().String()
+	closed.Close()
+	slow(t, address, server.String(), raceStagger) // so TCP has failed before QUIC is done
+	w, proven, err := welcomed(context.Background(), address, hostKey, me)
+	if err != nil || !proven {
+		t.Fatal(proven, err)
+	}
+	w.Close()
 }

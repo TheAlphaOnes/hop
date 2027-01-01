@@ -3,6 +3,7 @@
 package machine
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -74,7 +75,8 @@ func visitor(key string) (kind, id string, err error) {
 }
 
 // ServeDirect listens until ctx ends. What runs in sessions goes on after that.
-func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error {
+// ready learns where, and why there is no QUIC if it can't listen on UDP.
+func ServeDirect(ctx context.Context, listen string, ready func(at net.Addr, noQUIC error)) error {
 	key, err := serveKey()
 	if err != nil {
 		return err
@@ -92,12 +94,6 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 	}
 	defer l.Close()
 	context.AfterFunc(ctx, func() { l.Close() })
-	ready(l.Addr())
-	go func() {
-		if err := startAgainAside(); err != nil {
-			fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), "can't start the jobs again:", err)
-		}
-	}()
 	visits := make(chan struct{}, maxVisits)
 	overUDP := &strangers{waiting: map[string]int{}, refused: map[string]int{}} // places of its own: junk there keeps nobody out of TCP
 	go overUDP.report(ctx)
@@ -116,7 +112,7 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 		}
 	}
 	// UDP beside TCP, for QUIC. Without it, TCP still works.
-	if _, stop, err := direct.ListenQUIC(ctx, l.Addr().String(), key, func(key string) error {
+	_, stop, noQUIC := direct.ListenQUIC(ctx, l.Addr().String(), key, func(key string) error {
 		_, _, err := visitor(key)
 		return err
 	}, overUDP, func(w *direct.Stream, key string) {
@@ -124,11 +120,16 @@ func ServeDirect(ctx context.Context, listen string, ready func(net.Addr)) error
 		if kind, id, err := visitor(key); err == nil {
 			admit(w, kind, id)
 		}
-	}); err != nil {
-		fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), "no QUIC, only TCP:", proto.Printable(err.Error()))
-	} else {
+	})
+	if noQUIC == nil {
 		defer stop()
 	}
+	ready(l.Addr(), noQUIC)
+	go func() {
+		if err := startAgainAside(); err != nil {
+			fmt.Fprintln(os.Stderr, time.Now().Format(time.DateTime), "can't start the jobs again:", err)
+		}
+	}()
 	for {
 		c, err := l.Accept()
 		if ctx.Err() != nil {
@@ -180,6 +181,12 @@ func receive(w gateConn, kind, id string) error {
 	if err := w.Welcome(); err != nil {
 		return nil
 	}
+	// A client that tries several ways leaves the slower ones without a word. A
+	// gate for each of those would be a process for nothing.
+	first := make([]byte, 1)
+	if _, err := io.ReadFull(w, first); err != nil {
+		return nil
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -202,7 +209,7 @@ func receive(w gateConn, kind, id string) error {
 	left := make(chan struct{})
 	go func() {
 		defer close(left)
-		io.Copy(in, w)
+		io.Copy(in, io.MultiReader(bytes.NewReader(first), w))
 		in.Close()
 		io.Copy(io.Discard, w) // the gate may have ended before its input did
 		w.Gone()
@@ -321,6 +328,30 @@ func startServing(listen string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("hop does not answer at %s (%v); if `hop serve` runs with another address, end it with `hop serve --stop`", ownAddress(listen), err)
+}
+
+// AnswersQUIC says whether hop serve answers over UDP at listen. It asks with a
+// key that nobody knows: to be refused by the right machine is an answer.
+func AnswersQUIC(ctx context.Context, listen string) bool {
+	key, err := serveKey()
+	if err != nil {
+		return false
+	}
+	hostKey, err := keys.PublicText(key.Public().(ed25519.PublicKey))
+	if err != nil {
+		return false
+	}
+	_, stranger, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	w, proven, err := direct.ConnectQUIC(ctx, ownAddress(listen), hostKey, stranger)
+	if err == nil {
+		w.Close()
+	}
+	return proven
 }
 
 // StopServing ends hop serve, also for the time after a restart.

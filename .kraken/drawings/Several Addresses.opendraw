@@ -60,7 +60,7 @@
       "type": "rectangle",
       "x": 566.5625,
       "y": 12.5,
-      "width": 213,
+      "width": 201,
       "height": 97,
       "angle": 0,
       "strokeColor": "#e8590c",
@@ -70,43 +70,13 @@
       "strokeStyle": "solid",
       "roughness": 1,
       "opacity": 100,
-      "seed": 2048860945,
+      "seed": 1302076457,
       "version": 1,
-      "versionNonce": "aWEXiocX",
+      "versionNonce": "tJHgcqYb",
       "locked": false,
       "groupIds": [],
       "frameId": null,
       "roundness": "round"
-    },
-    {
-      "id": "cmd-text",
-      "type": "text",
-      "x": 583.9324951171875,
-      "y": 23.5,
-      "width": 178.260009765625,
-      "height": 75,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "seed": 169889435,
-      "version": 1,
-      "versionNonce": "3G6BmpYt",
-      "locked": false,
-      "groupIds": [],
-      "frameId": null,
-      "text": "hop address --add\nbox 192.168.1.5\nor by hand",
-      "originalText": "hop address --add box 192.168.1.5\nor by hand",
-      "containerId": "cmd",
-      "fontSize": 20,
-      "fontFamily": "hand",
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "lineHeight": 1.25
     },
     {
       "id": "file",
@@ -166,8 +136,8 @@
       "type": "rectangle",
       "x": 418.8125,
       "y": 399,
-      "width": 246,
-      "height": 147,
+      "width": 254,
+      "height": 222,
       "angle": 0,
       "strokeColor": "#2f9e44",
       "backgroundColor": "#b2f2bb",
@@ -176,43 +146,13 @@
       "strokeStyle": "solid",
       "roughness": 1,
       "opacity": 100,
-      "seed": 1642740041,
+      "seed": 268279568,
       "version": 1,
-      "versionNonce": "W8Eytldx",
+      "versionNonce": "zoeLowtc",
       "locked": false,
       "groupIds": [],
       "frameId": null,
       "roundness": "round"
-    },
-    {
-      "id": "race-text",
-      "type": "text",
-      "x": 429.1024932861328,
-      "y": 422.5,
-      "width": 225.42001342773438,
-      "height": 100,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "seed": 1871334014,
-      "version": 1,
-      "versionNonce": "GZLpJWZk",
-      "locked": false,
-      "groupIds": [],
-      "frameId": null,
-      "text": "route: tries the first,\nand 250 ms later\nthe next. The first\nwith the right key wins",
-      "originalText": "route: tries the first, and 250 ms later\nthe next. The first with the right key wins",
-      "containerId": "race",
-      "fontSize": 20,
-      "fontFamily": "hand",
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "lineHeight": 1.25
     },
     {
       "id": "cache",
@@ -533,9 +473,9 @@
     {
       "id": "cmd-to-file",
       "type": "arrow",
-      "x": 637.2357105106265,
+      "x": 632.8736442868671,
       "y": 115.5,
-      "width": 59.538158145363354,
+      "width": 56.81580927318305,
       "height": 90.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -557,7 +497,7 @@
           "y": 0
         },
         {
-          "x": -59.538158145363354,
+          "x": -56.81580927318305,
           "y": 90.5
         }
       ],
@@ -584,9 +524,9 @@
     {
       "id": "file-to-race",
       "type": "arrow",
-      "x": 541.836802809462,
+      "x": 542.7105102834928,
       "y": 315,
-      "width": 0.00014716634041178622,
+      "width": 1.2508134862982843,
       "height": 78,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -608,7 +548,7 @@
           "y": 0
         },
         {
-          "x": 0.00014716634041178622,
+          "x": 1.2508134862982843,
           "y": 78
         }
       ],
@@ -635,10 +575,10 @@
     {
       "id": "race-to-cache",
       "type": "arrow",
-      "x": 422.58342748487985,
-      "y": 539.4385429011979,
-      "width": 194.17503035612287,
-      "height": 108.96888081363602,
+      "x": 412.8125,
+      "y": 572.2703012727708,
+      "width": 176.80741796623488,
+      "height": 82.73552313572668,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -659,8 +599,8 @@
           "y": 0
         },
         {
-          "x": -194.17503035612287,
-          "y": 108.96888081363602
+          "x": -176.80741796623488,
+          "y": 82.73552313572668
         }
       ],
       "startBinding": {
@@ -686,10 +626,10 @@
     {
       "id": "race-to-home",
       "type": "arrow",
-      "x": 515.316677932213,
-      "y": 552,
-      "width": 38.53679546821098,
-      "height": 115.5,
+      "x": 497.12350863403265,
+      "y": 627,
+      "width": 16.865874125874143,
+      "height": 40.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -710,8 +650,8 @@
           "y": 0
         },
         {
-          "x": -38.53679546821098,
-          "y": 115.5
+          "x": -16.865874125874143,
+          "y": 40.5
         }
       ],
       "startBinding": {
@@ -737,10 +677,10 @@
     {
       "id": "race-to-ts",
       "type": "arrow",
-      "x": 584.5760884807746,
-      "y": 552,
-      "width": 62.10397607519235,
-      "height": 115.5,
+      "x": 618.21671529709,
+      "y": 627,
+      "width": 25.05896007218587,
+      "height": 40.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -761,8 +701,8 @@
           "y": 0
         },
         {
-          "x": 62.10397607519235,
-          "y": 115.5
+          "x": 25.05896007218587,
+          "y": 40.5
         }
       ],
       "startBinding": {
@@ -788,10 +728,10 @@
     {
       "id": "race-to-wrong",
       "type": "arrow",
-      "x": 655.4490141418519,
-      "y": 544.5219302716218,
-      "width": 153.98077776241757,
-      "height": 97.59301571046558,
+      "x": 678.8125,
+      "y": 581.7307238145054,
+      "width": 125.34353969440053,
+      "height": 67.59336144775261,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -812,8 +752,8 @@
           "y": 0
         },
         {
-          "x": 153.98077776241757,
-          "y": 97.59301571046558
+          "x": 125.34353969440053,
+          "y": 67.59336144775261
         }
       ],
       "startBinding": {
@@ -966,6 +906,66 @@
       "fontFamily": "hand",
       "textAlign": "left",
       "verticalAlign": "top",
+      "lineHeight": 1.25
+    },
+    {
+      "id": "cmd-text",
+      "type": "text",
+      "x": 583.7225036621094,
+      "y": 23.5,
+      "width": 166.67999267578125,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "seed": 107605318,
+      "version": 1,
+      "versionNonce": "fs1bb10G",
+      "locked": false,
+      "groupIds": [],
+      "frameId": null,
+      "text": "hop address box\n--add 192.168.1.5\nor by hand",
+      "originalText": "hop address box\n--add 192.168.1.5\nor by hand",
+      "containerId": "cmd",
+      "fontSize": 20,
+      "fontFamily": "hand",
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1.25
+    },
+    {
+      "id": "race-text",
+      "type": "text",
+      "x": 424.6524963378906,
+      "y": 410,
+      "width": 242.32000732421875,
+      "height": 200,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "seed": 1029458044,
+      "version": 1,
+      "versionNonce": "yJO1BE1S",
+      "locked": false,
+      "groupIds": [],
+      "frameId": null,
+      "text": "route: tries the first,\nand 250 ms later the\nnext. The first with the\nright key wins. Direct is\nTCP; with\nHOP_TRANSPORT=auto\n, QUIC and TCP race at\neach address",
+      "originalText": "route: tries the first, and 250 ms later the next. The first with the right key wins. Direct is TCP; with HOP_TRANSPORT=auto, QUIC and TCP race at each address",
+      "containerId": "race",
+      "fontSize": 20,
+      "fontFamily": "hand",
+      "textAlign": "center",
+      "verticalAlign": "middle",
       "lineHeight": 1.25
     }
   ],

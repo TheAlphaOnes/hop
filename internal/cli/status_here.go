@@ -3,6 +3,8 @@
 package cli
 
 import (
+	"context"
+
 	"github.com/TheAlphaOnes/hop/internal/machine"
 	"github.com/TheAlphaOnes/hop/internal/sandbox"
 	"github.com/TheAlphaOnes/hop/internal/session"
@@ -47,6 +49,9 @@ func lookHere() (*hereStatus, []trouble, error) {
 	}
 	if direct && h.Listens == "" {
 		problems = append(problems, trouble{"hop does not listen, so paired computers can't come in", "run `hop share --direct` for another computer, or `hop serve`"})
+	}
+	if direct && h.Listens != "" && !machine.AnswersQUIC(context.Background(), h.Listens) {
+		problems = append(problems, trouble{"hop does not answer over UDP, so there is no QUIC, only TCP", "run `hop serve --stop`, then `hop serve`, and look at what it says"})
 	}
 	if why := sandbox.Ready(); why == nil {
 		h.Sandbox = sandbox.Kind()

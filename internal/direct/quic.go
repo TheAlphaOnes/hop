@@ -9,11 +9,22 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/quic-go/quic-go"
 )
+
+func init() {
+	// quic-go wants UDP buffers of 7 MiB and says on stderr, once, when it can't
+	// get them. Most systems can't: Ubuntu's rmem_max is 208 KiB. The line starts
+	// with "failed" for a command that worked, and lands in whatever reads the
+	// command's output. Who wants to see it can set the variable to false.
+	if _, set := os.LookupEnv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING"); !set {
+		os.Setenv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING", "true")
+	}
+}
 
 // protocolQUIC differs from that of TCP, so that neither is mistaken for the other.
 const protocolQUIC = "hop/2"
@@ -22,10 +33,14 @@ const protocolQUIC = "hop/2"
 // costs a round trip, so that forged addresses can't fill the places.
 const manyStrangers = 32
 
+// silenceQUIC is shorter than with TCP, where the system of a client that is killed
+// says so at once. Over UDP nobody does, and what it ran should not go on for long.
+const silenceQUIC = 15 * time.Second
+
 func quicConfig() *quic.Config {
 	// No 0-RTT: a request that starts something must not be sent twice.
 	// quic-go gives a handshake twice its idle timeout.
-	return &quic.Config{HandshakeIdleTimeout: greetTime / 2, MaxIdleTimeout: silence, KeepAlivePeriod: silence / 3,
+	return &quic.Config{HandshakeIdleTimeout: greetTime / 2, MaxIdleTimeout: silenceQUIC, KeepAlivePeriod: silenceQUIC / 3,
 		MaxIncomingStreams: 1, MaxIncomingUniStreams: -1}
 }
 

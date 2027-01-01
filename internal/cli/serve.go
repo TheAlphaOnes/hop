@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/TheAlphaOnes/hop/internal/machine"
+	"github.com/TheAlphaOnes/hop/internal/proto"
 	"github.com/TheAlphaOnes/hop/internal/store"
 )
 
@@ -43,8 +44,13 @@ func serveCommand() *cobra.Command {
 			if err := store.WriteAtomic(machine.ServePidPath(), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
 				return err
 			}
-			return machine.ServeDirect(cmd.Context(), listen, func(a net.Addr) {
-				fmt.Printf("hop listens on %s. Only paired computers get in.\n", a)
+			return machine.ServeDirect(cmd.Context(), listen, func(a net.Addr, noQUIC error) {
+				if noQUIC != nil {
+					fmt.Printf("hop listens on %s, TCP only. Only paired computers get in.\n", a)
+					fmt.Fprintf(os.Stderr, "hop: no QUIC, because UDP does not work there: %s\n", proto.Printable(noQUIC.Error()))
+					return
+				}
+				fmt.Printf("hop listens on %s, TCP and UDP. Only paired computers get in.\n", a)
 			})
 		}}
 	c.Flags().StringVar(&listen, "listen", "", "address and port (default from `hop config listen`)")

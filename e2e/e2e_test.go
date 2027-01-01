@@ -158,6 +158,23 @@ func (r *rig) ticks(want bool) {
 	}
 }
 
+// stillWithin waits until the ticker has stopped.
+func (r *rig) stillWithin(limit time.Duration) {
+	r.t.Helper()
+	path := filepath.Join(r.ws, "tick")
+	last, changed, start := "", time.Now(), time.Now()
+	for time.Since(start) < limit {
+		if b, _ := os.ReadFile(path); string(b) != last {
+			last, changed = string(b), time.Now()
+		} else if time.Since(changed) > 700*time.Millisecond {
+			r.t.Logf("it stopped after %v", changed.Sub(start).Round(100*time.Millisecond))
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	r.t.Fatalf("it still runs after %v", limit)
+}
+
 const ticker = "n=0; while true; do n=$((n+1)); echo $n > tick; sleep 0.1; done"
 
 func (r *rig) waitFile(name string) {
@@ -188,6 +205,9 @@ func TestWorkStopsWithTheClient(t *testing.T) {
 		r.ticks(true)
 		cmd.Process.Signal(way.signal)
 		cmd.Wait()
+		if way.signal == syscall.SIGKILL && r.direct && mayUseQUIC() {
+			r.stillWithin(25 * time.Second) // over UDP, only silence tells that it is gone
+		}
 		time.Sleep(time.Second)
 		r.ticks(false)
 	}

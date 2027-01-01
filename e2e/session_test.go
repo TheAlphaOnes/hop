@@ -30,6 +30,8 @@ type cutter struct {
 }
 
 func newCutter(t *testing.T, to string) *cutter {
+	t.Helper()
+	onlyTCP(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

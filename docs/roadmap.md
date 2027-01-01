@@ -33,7 +33,7 @@ what a remote agent needs comes first.
 - Release 0.5.0: `hop add root@server`, `hop status`, `hop setup`, `hop update`, notices,
   sending a project (`--here`, `hop fetch`), terminals, ports, and the container image
 - Homebrew and Scoop, and the TypeScript SDK on npm
-- [The protocol](../spec/README.md) for others: schema, a kit that checks a gate, and a second gate in Python
+- [The protocol](../spec/README.md) for others: schema, a kit that checks a gate, and two small gates in Python and JavaScript
 - News from all machines: `hop watch`, and `watch` in `hop api` and the SDKs, for the sidebar of a harness
 - Several addresses for one machine, and the one that works: at home, Tailscale, a domain
 - A machine picked by itself: `hop run @linux/arm64 "npm test"`, the least busy one that fits
@@ -50,7 +50,8 @@ what the best remote-machine tools do, but for
 every agent and every program, without an account.
 
 1. **A screen** on servers and containers: [plan](architecture.md#screen-control-planned).
-2. **One connection for all requests** when direct, as with SSH already.
+2. **QUIC as the way to every machine**, with one connection for all requests, and SSH only for who picks it:
+   [plan](architecture.md).
 3. **More packages**: winget (sent, waits for Microsoft) and apt.
 
 ## Then

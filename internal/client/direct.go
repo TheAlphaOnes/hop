@@ -31,10 +31,11 @@ func dialDirect(ctx context.Context, t Target, req proto.Request) (*link, error)
 	}
 	l := &link{target: t, out: bufio.NewReader(strings.NewReader(""))}
 	var w wired
+	var proven bool
 	if len(t.Also) > 0 {
 		w, l.failed = raceDirect(ctx, t, hostKey, key)
-	} else if w, _, err = welcomed(ctx, t.Addresses()[0], hostKey, key); err != nil {
-		l.failed = directProblem(t.Name, err)
+	} else if w, proven, err = welcomed(ctx, t.Addresses()[0], hostKey, key); err != nil {
+		l.failed = directProblem(t.Name, proven, err)
 	}
 	if l.failed != nil {
 		return l, nil
@@ -106,9 +107,9 @@ func welcomed(ctx context.Context, address, hostKey string, key ed25519.PrivateK
 		}
 		return w, err
 	}, func(w wired) { w.Close() }, func(err error) bool {
-		// The machine said no, it has another key, or it does not listen at all.
-		// A no counts only from who proved to be the machine.
-		return errors.Is(err, errRightKey) && refusedByPeer(err) || errors.Is(err, direct.ErrOtherKey) || errors.Is(err, errRefused)
+		// The machine said no, or it has another key. A no counts only from who proved
+		// to be the machine. A TCP port that is closed says nothing about UDP.
+		return errors.Is(err, errRightKey) && refusedByPeer(err) || errors.Is(err, direct.ErrOtherKey)
 	})
 	switch {
 	case err == nil:
@@ -117,6 +118,8 @@ func welcomed(ctx context.Context, address, hostKey string, key ed25519.PrivateK
 		return nil, true, err
 	case errors.Is(err, direct.ErrOtherKey): // before what the cancelled try says
 		return nil, false, err
+	case proven[0] && !proven[1]: // only QUIC found the machine
+		return nil, true, failed[0]
 	case failed[1] != nil: // TCP says best what was wrong
 		return nil, proven[1], failed[1]
 	}
@@ -161,12 +164,26 @@ func refusedByPeer(err error) bool {
 		errors.As(err, &overQUIC) && overQUIC.Remote && overQUIC.ErrorCode.IsCryptoError()
 }
 
-func directProblem(name string, err error) *proto.Problem {
+// unansweredQUIC says that nothing came back over UDP: a closed port looks the
+// same as a firewall.
+func unansweredQUIC(err error) bool {
+	var idle *quic.IdleTimeoutError
+	var greeting *quic.HandshakeTimeoutError
+	return errors.As(err, &idle) || errors.As(err, &greeting)
+}
+
+// directProblem says what went wrong. Only who has proven to be the machine can
+// say that this computer has no access any more.
+func directProblem(name string, proven bool, err error) *proto.Problem {
 	switch {
 	case errors.Is(err, direct.ErrOtherKey):
 		return proto.NewProblem(proto.WrongHost, "can't talk to %s: it has another key than when you paired it. If the machine was not set up again, somebody may be in between", name)
-	case refusedByPeer(err):
+	case refusedByPeer(err) && proven:
 		return proto.NewProblem(proto.NoAccess, "can't talk to %s: it doesn't accept this computer any more", name)
+	case refusedByPeer(err):
+		return proto.NewProblem(proto.Unreachable, "can't talk to %s: what answers there did not prove to be that machine", name)
+	case unansweredQUIC(err):
+		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there, or a firewall stops UDP; run `hop serve` on it", name)
 	case errors.Is(err, errRefused):
 		return proto.NewProblem(proto.Unreachable, "can't talk to %s: hop doesn't listen there; run `hop serve` on it", name)
 	}

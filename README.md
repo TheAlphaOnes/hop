@@ -20,7 +20,7 @@ Pair once. No accounts, no cloud, no time limits.
 ```console
 $ hop run box "npm test"
 $ hop agent --here box claude "fix the failing tests"
-$ hop fetch
+$ hop fetch box <job>
 ```
 
 Your agent stays on your laptop, or runs on the server. The work happens on the server either way,
@@ -163,8 +163,8 @@ hop config notify https://ntfy.sh/… # on the machine: tells your phone when a 
 
 ```sh
 hop agent -d --here box claude "fix the failing tests"   # takes your folder along, also what is not committed
-hop fetch                                                # gets the work back as a branch
-hop fetch --apply                                        # or puts it into your files
+hop fetch box <job>                                      # gets the work back as a branch
+hop fetch --apply box <job>                              # or puts it into your files
 hop agent --continue <job> box claude "now update the docs"
 hop agent --here --browser box claude "fix the login page, and look at it"   # with a browser on the machine
 ```
@@ -173,7 +173,7 @@ hop agent --here --browser box claude "fix the login page, and look at it"   # w
 
 ```sh
 hop move box "finish the tests"     # Claude Code or Codex goes on there
-hop fetch --apply --chat            # the work and the chat are back
+hop fetch --apply --chat box <job>  # the work and the chat are back
 ```
 
 **Move code and files**
