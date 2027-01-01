@@ -17,7 +17,7 @@ CGO_ENABLED=0 go build -o "$dir/hop" .
 mkdir "$dir/image"
 cp "$dir/hop" "$dir/image/hop-linux-$(go env GOARCH)"
 docker build -q -f Dockerfile -t "$box" "$dir/image" >/dev/null
-docker run -d --init --name "$box" -p 127.0.0.1:4670:4670 "$box" >/dev/null
+docker run -d --init --name "$box" -p 127.0.0.1:4670:4670/udp "$box" >/dev/null
 here() { "$dir/hop" --home "$dir/home" "$@"; }
 expect() {
   want=$1
@@ -27,7 +27,7 @@ expect() {
 }
 
 for try in 1 2 3 4 5; do
-  docker exec "$box" hop share --direct --address 127.0.0.1 --name box >"$dir/share" 2>&1 && break
+  docker exec "$box" hop share --address 127.0.0.1 --name box >"$dir/share" 2>&1 && break
   sleep 1
 done
 cat "$dir/share" | sed 's/hop_[A-Za-z0-9_-]*/hop_.../'

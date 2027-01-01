@@ -36,3 +36,15 @@ func TestAddressesWithCommas(t *testing.T) {
 		t.Fatal("wrong")
 	}
 }
+
+func TestOnInternet(t *testing.T) {
+	for address, want := range map[string]bool{
+		"203.0.113.5": true, "2001:db8::1": true, "box.example.com": true,
+		"192.168.1.5": false, "10.0.0.1": false, "127.0.0.1": false, "::1": false, "fd00::1": false, "::ffff:192.168.1.5": false,
+		"100.84.1.2": false, "box.my-net.ts.net": false, "box.local": false, "box": false,
+	} {
+		if OnInternet(address) != want {
+			t.Errorf("%s: not %v", address, want)
+		}
+	}
+}

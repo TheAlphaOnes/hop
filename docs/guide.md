@@ -16,18 +16,18 @@ What the [README](../README.md) leaves out. `hop <command> --help` has all flags
 ## Connecting
 
 `hop add root@server` uses your SSH login once: it installs hop there if it is missing, runs `hop share`, and
-pairs. From then on hop uses a key of its own, which can only start hop. Names from `~/.ssh/config` work too, also
-with a jump host. In a script, give `--name` and `--mode`, and have a key that needs no password.
+pairs. From then on your computer talks to hop itself, with a key of its own, so UDP port 4670 must get through. With
+`--ssh`, it stays on SSH, and its key can only start hop. Names from `~/.ssh/config` work too; behind a jump host, take `--ssh`. In a script, give `--name` and `--mode`, and have a key that needs no password.
 
 Everything else pairs with a code from `hop share` on the machine:
 
-| | Direct: `hop share --direct` | SSH: `hop share --direct=false` |
+| | Direct: `hop share` | SSH: `hop share --ssh` |
 |---|---|---|
 | Needs | only hop | an SSH server |
-| Listens | hop, on port 4670 | your SSH server, as before |
-| Best for | containers, Tailscale, home networks | servers on the open internet |
+| Listens | hop, with QUIC on UDP port 4670 | your SSH server, as before |
+| Best for | containers, Tailscale, home networks | servers on the open internet, and networks that stop UDP |
 
-`hop share` without options asks in a terminal. Both ways encrypt, and check the exact key of the other side.
+hop never changes the way by itself: to change it, pair again. `hop share` without options asks in a terminal. Both ways encrypt, and check the exact key of the other side.
 Take SSH where strangers can reach the port, because it has decades of scrutiny and hop has not. hop
 doesn't go through a router by itself; [Tailscale](https://tailscale.com) does.
 
@@ -310,7 +310,7 @@ tells only of what this computer started. An agent that waits for one job uses `
 
 ```sh
 hop config                           # all of them, with what they do
-hop config connect direct            # make --direct the default
+hop config connect ssh               # make --ssh the default of hop share
 hop config listen 192.168.1.5:4670   # only one network, or another port
 hop config autostart off             # don't listen again after a restart
 ```
@@ -335,16 +335,17 @@ it, and `~/.hop`. Your shared folder stays.
 
 ### QUIC
 
-Experimental, and only for machines that you share with `--direct`. `hop serve` listens on TCP and UDP with the same port.
-A computer that sets `HOP_TRANSPORT=auto` tries QUIC and then TCP, and one that sets `quic` uses only QUIC. Without it, hop
-uses TCP. QUIC is quicker where the way is long or loses packets. A request costs about 250 ms more with `auto` when the
-machine has an older hop or UDP does not get through. With `quic`, all requests to a machine share one
-connection, so those after the first are quicker: on a line with 50 ms there and back, a small one took 131 ms instead of
-198. A process `hop hold` keeps the connection, and ends after a minute without a request. With `auto` and on Windows each
-request connects by itself, and there a client that is killed is noticed only within 20 seconds.
+The direct way uses QUIC, on UDP. All requests to a machine share one connection, so those after the first are quicker: on
+a line with 50 ms there and back, a small one took 131 ms instead of 198. A process `hop hold` keeps the connection, and
+ends after a minute without a request. On Windows each request connects by itself, and a client there that is killed is
+noticed only within 20 seconds.
+
+A machine with hop 0.7 or older knows only TCP. For those, hop also tries TCP a quarter of a second later, and `hop serve`
+still listens on it. Both go away in a later version, so update your machines: `hop update box`. To look for a mistake,
+`HOP_TRANSPORT=quic` or `tcp` takes only one of them.
 
 `hop serve` and `hop share` say when UDP does not work on the machine, and so does `hop status` there. A firewall in between
-shows only on the other side, where `quic` gets no answer.
+shows only on the other side, where nothing answers over UDP.
 
 ## Notes for each system
 
@@ -361,7 +362,7 @@ The firewall may ask whether hop may accept connections when you share directly.
 ### Windows
 
 `hop.exe` controls other machines. To let agents work on Windows, install the Linux version in WSL 2
-and run `hop share --direct` there. Other computers must be able to reach WSL, for example with
+and run `hop share` there. Other computers must be able to reach WSL, for example with
 Tailscale in it. Open WSL once after a restart.
 
 The same Windows can use that WSL without anything else. Leave out `--address 127.0.0.1`: hop finds the address of WSL
@@ -371,5 +372,5 @@ so hop uses it only when the other address is gone. For a machine from before, r
 
 ### Android
 
-In Termux, share with `hop share --direct --mode full`. Android has no sandbox for hop, so agents get
+In Termux, share with `hop share --mode full`. Android has no sandbox for hop, so agents get
 everything that Termux can do. Termux must keep running; `termux-wake-lock` helps.

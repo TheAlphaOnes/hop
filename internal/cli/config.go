@@ -28,7 +28,7 @@ func followAutostart() error {
 		return err
 	}
 	if free != nil {
-		return free.Close() // `hop share --direct` does it
+		return free.Close() // `hop share` does it
 	}
 	tellAutostart(machine.Autostart(set.Get("listen")))
 	return nil

@@ -21,8 +21,7 @@ import (
 )
 
 func mayUseQUIC() bool {
-	v := os.Getenv("HOP_TRANSPORT")
-	return v == "quic" || v == "auto"
+	return os.Getenv("HOP_TRANSPORT") != "tcp"
 }
 
 // onlyTCP is for what stands in between and understands nothing else. The same
@@ -146,7 +145,7 @@ func TestQUICNoByteIsLost(t *testing.T) {
 	// auto must find the way too, although TCP is refused at once. Nothing may be
 	// written beside the answer: quic-go's advice about the UDP buffers used to
 	// land here, and anything that reads the command's output saw it.
-	cmd := r.with("auto", "run", "box", "echo hi")
+	cmd := r.with("", "run", "box", "echo hi")
 	var autoOut, autoErr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &autoOut, &autoErr
 	if err := cmd.Run(); err != nil || autoOut.String() != "hi\n" || autoErr.Len() != 0 {

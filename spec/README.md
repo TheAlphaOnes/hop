@@ -61,7 +61,7 @@ A gate from before hop 0.6 has no `can`. It has all of version 1 except what [th
 ## How the bytes get there
 
 The protocol needs a stream in both directions that is private, and on which each side knows who the other one is.
-It has no passwords or tokens of its own. Two ways are defined, and QUIC is an optional third:
+It has no passwords or tokens of its own. Three ways are defined. QUIC is the recommended one:
 
 **SSH.** The key of the client has a forced command that starts the gate, with `restrict`. The client pins the host key
 of the machine. The gate learns from its command line whose key it was.
@@ -71,7 +71,8 @@ of the machine. The gate learns from its command line whose key it was.
 The shell of the user may print something before the gate does. So a client skips lines until one begins with `{`,
 but not more than 200.
 
-**TLS 1.3**, with the ALPN name `hop/1`, by default on port 4670. Both sides have a certificate, of which only the
+**TLS 1.3 over TCP**, with the ALPN name `hop/1`, by default on port 4670. It is deprecated: offer it only for older
+implementations. Both sides have a certificate, of which only the
 Ed25519 key counts: names, dates and authorities are not checked, and the key must be exactly the one from the
 pairing. Older versions of TLS must be refused, and a client without a known key must get no byte of an answer.
 In the stream, each piece has its length first, in 2 bytes, the higher one first:
@@ -85,7 +86,7 @@ In the stream, each piece has its length first, in 2 bytes, the higher one first
 
 After 45 seconds without anything, the other side is gone.
 
-**QUIC**, with the ALPN name `hop/2`, on the UDP port of the same number, is optional. The keys and their checks are those
+**QUIC**, with the ALPN name `hop/2`, by default on UDP port 4670. The keys and their checks are those
 of TLS above. There is no 0-RTT. A connection carries many requests. For each, the client opens one stream in both
 directions, and first sends one byte, 0. The machine answers with two bytes, 0 0, which mean: you are let in. Everything
 after that is the protocol itself, without lengths in front. The machine must check for each stream that the key is still
@@ -93,8 +94,8 @@ known. If it is not, it closes the connection with the application error code 1:
 may limit how many requests run at once. A client that closes both directions of a stream has left that request.
 
 QUIC sends its own signs of life, at least every 5 seconds; after 15 seconds without anything, the other side is gone.
-A client must not count a failed handshake as a refusal unless the machine has proved its key, and it needs TCP for a
-machine that does not listen on UDP.
+A client must not count a failed handshake as a refusal unless the machine has proved its key, and it must not change to
+another way without its user knowing, except to TLS over TCP for an older machine.
 
 Another way is fine when it gives the same: private, both sides known, and a loss that is noticed. The code
 of `hop share` is not a part of the protocol, because each implementation decides how two computers meet.

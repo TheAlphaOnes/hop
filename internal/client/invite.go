@@ -35,8 +35,13 @@ if ! command -v hop >/dev/null; then
   echo "Installing hop there ..." >&2
   install_hop ` + InstallScript + ` >&2 || exit 1
 fi
-port=${SSH_CONNECTION##* }
-exec hop share --direct=false --port "${port:-22}" "$@"
+way=$1
+shift
+if [ "$way" = ssh ]; then
+  port=${SSH_CONNECTION##* }
+  exec hop share --direct=false --port "${port:-22}" "$@"
+fi
+exec hop share --direct "$@"
 `
 
 var (
@@ -50,36 +55,40 @@ func IsDestination(s string) bool {
 	return destinationRe.MatchString(s) && !strings.HasPrefix(s, "hop_")
 }
 
-// sshSettings asks ssh which user and port it would take, with the settings of the user.
-func sshSettings(ctx context.Context, destination string, port int) (user string, _ int, err error) {
+// sshSettings asks ssh which user, host and port it would take, with the settings of the user.
+func sshSettings(ctx context.Context, destination string, port int) (user, host string, _ int, err error) {
 	args := []string{"-G"}
 	if port != 0 {
 		args = append(args, "-p", strconv.Itoa(port))
 	}
 	out, err := exec.CommandContext(ctx, "ssh", append(args, "--", destination)...).Output()
 	if err != nil {
-		return "", 0, fmt.Errorf("ssh can't use %q: %w", destination, err)
+		return "", "", 0, fmt.Errorf("ssh can't use %q: %w", destination, err)
 	}
 	for line := range strings.Lines(string(out)) {
 		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
 		switch key {
 		case "user":
 			user = value
+		case "hostname":
+			host = value
 		case "port":
 			port, err = strconv.Atoi(value)
 		}
 	}
-	return user, port, err
+	return user, host, port, err
 }
 
 type InviteOptions struct {
 	Name, Mode string // empty: what the machine takes by itself
 	Port       int    // of SSH; 0 for that of the user's settings
 	Ask        bool   // somebody can type a password
+	SSH        bool   // stay on SSH after the pairing
 }
 
 // Invite logs in to a server with the SSH of the user, installs hop there if it is
-// missing, and brings back a code. Only this once it uses the keys of the user.
+// missing, and brings back a code. Only this once it uses the keys of the user. Without
+// o.SSH, the code is for hop itself, which then needs no SSH any more.
 func Invite(ctx context.Context, destination string, o InviteOptions) (keys.Code, error) {
 	var code keys.Code
 	_, address, found := strings.Cut(destination, "@")
@@ -94,12 +103,18 @@ func Invite(ctx context.Context, destination string, o InviteOptions) (keys.Code
 	case strings.Trim(o.Mode, "abcdefghijklmnopqrstuvwxyz-") != "":
 		return code, fmt.Errorf("there is no mode %q", o.Mode)
 	}
-	user, port, err := sshSettings(ctx, destination, o.Port)
+	user, host, port, err := sshSettings(ctx, destination, o.Port)
 	if err != nil {
 		return code, err
 	}
 	// The remote shell puts the words together again, and all of them were checked.
-	remote := "sh -s -- --address " + address
+	way := "ssh"
+	if !o.SSH { // a name of ~/.ssh/config means something only to ssh
+		if way, address = "direct", host; !keys.AddrRe.MatchString(address) {
+			return code, fmt.Errorf("ssh knows no address for %q that works without it; use --ssh", destination)
+		}
+	}
+	remote := "sh -s -- " + way + " --address " + address
 	if o.Mode != "" {
 		remote += " --mode " + o.Mode
 	}
@@ -141,7 +156,10 @@ func Invite(ctx context.Context, destination string, o InviteOptions) (keys.Code
 	}
 	// The way that just worked, and not how the machine sees itself: it can be
 	// behind a router, or have its address only in the settings of ssh here.
-	code.Address, code.Port, code.User = address, port, user
+	code.Address, code.User = address, user
+	if o.SSH {
+		code.Port = port
+	}
 	// The machine was told this address, so its code names no other. Should one
 	// name more, they come after it: only the machine with the key is used there.
 	return code, code.Validate()

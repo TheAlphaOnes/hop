@@ -19,7 +19,7 @@ import (
 func serveCommand() *cobra.Command {
 	var listen string
 	var stop bool
-	c := &cobra.Command{Use: "serve", Short: "Let paired computers in without SSH (hop share --direct starts this)", Args: cobra.NoArgs,
+	c := &cobra.Command{Use: "serve", Short: "Let paired computers in without SSH (hop share starts this)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if stop {
 				return machine.StopServing()

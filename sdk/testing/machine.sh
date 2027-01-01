@@ -60,7 +60,7 @@ CONF
 done
 [ -n "$pid" ] || { echo "sshd did not start" >&2; exit 1; }
 
-code=$("$HOP_BIN" --home "$dir/target" share --address 127.0.0.1 --port "$port" --name box \
+code=$("$HOP_BIN" --home "$dir/target" share --ssh --address 127.0.0.1 --port "$port" --name box \
   --dir "$dir/folder" --authorized-keys "$dir/authorized_keys" | grep -o 'hop_[A-Za-z0-9_-]*')
 "$HOP_BIN" --home "$dir/agent" add "$code" >/dev/null
 

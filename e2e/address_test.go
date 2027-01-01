@@ -475,7 +475,7 @@ func TestShareAddresses(t *testing.T) {
 	r.ok(r.target, "config", "address", "one.example,two.example")
 	args := []string{"share", "--json", "--dir", r.ws}
 	if r.direct {
-		args = append(args, "--direct")
+		args = append(args, "--direct") // as an older hop asks for it
 	} else {
 		args = append(args, "--direct=false", "--port", r.port, "--authorized-keys", r.authorized)
 	}

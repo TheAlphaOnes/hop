@@ -39,7 +39,7 @@ func TestInvite(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	if out, err := hop("add", "--name", "web", "--mode", "full", "someone@127.0.0.1"); err != nil || !strings.Contains(out, "Connected to web") {
+	if out, err := hop("add", "--ssh", "--name", "web", "--mode", "full", "someone@127.0.0.1"); err != nil || !strings.Contains(out, "Connected to web") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if out, err := hop("run", "web", "cat '"+r.secret+"'"); err != nil || out != "TOPSECRET" {
@@ -52,6 +52,21 @@ func TestInvite(t *testing.T) {
 	}
 	if out, err := hop("add", "--name", "web2", "--mode", "x;y", "someone@127.0.0.1"); err == nil || !strings.Contains(out, "there is no mode") {
 		t.Fatal(out)
+	}
+
+	// Without --ssh, only the pairing needs it. "server" means something only to ssh.
+	port := freePort(t)
+	r.ok(r.target, "config", "listen", "127.0.0.1:"+port)
+	t.Cleanup(func() { r.hop(r.target, "serve", "--stop") })
+	if out, err := hop("add", "--name", "web3", "--mode", "full", "someone@server"); err != nil || !strings.Contains(out, "Connected to web3") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if list, err := hop("list", "--json"); err != nil || !strings.Contains(list, `"port": `+port) || !strings.Contains(list, `"via": "direct"`) {
+		t.Fatalf("%v\n%s", err, list)
+	}
+	os.Remove(filepath.Join(r.dir, "here", "ssh"))
+	if out, err := hop("run", "web3", "cat '"+r.secret+"'"); err != nil || out != "TOPSECRET" {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }
 

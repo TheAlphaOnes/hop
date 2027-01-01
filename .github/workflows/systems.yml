@@ -35,7 +35,7 @@ jobs:
           done
           # This is what the host is called in the virtual machine.
           share() { ./hop-here share --name box --mode full --address 192.168.122.2 "$@" | grep -o 'hop_[A-Za-z0-9_-]*' | head -1; }
-          { share --direct; share --port 22; } >codes
+          { share; share --ssh --port 22; } >codes
           [ "$(wc -l <codes)" -eq 2 ]
           cat >there.sh <<'END'
           set -eu

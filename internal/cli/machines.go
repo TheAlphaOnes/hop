@@ -151,7 +151,7 @@ func addCommand() *cobra.Command {
 	var o client.InviteOptions
 	var asJSON bool
 	c := &cobra.Command{Use: "add [<code>|<user>@<server>]", Short: "Add a machine: with its code, or with your SSH login", Args: cobra.ArbitraryArgs,
-		Long:    "Add a machine, in one of two ways:\n\n  hop add hop_...        with the code that `hop share` prints on it\n  hop add root@server    with your SSH login: hop installs itself there and shares the machine.\n                         After this, it uses a key of its own that can only start hop",
+		Long:    "Add a machine, in one of two ways:\n\n  hop add hop_...        with the code that `hop share` prints on it\n  hop add root@server    with your SSH login: hop installs itself there and shares the machine.\n                         After this, it connects to hop itself, with a key of its own",
 		Example: "  hop add --name box hop_...\n  hop add --mode full root@203.0.113.5\n  hop add myserver           a name from ~/.ssh/config",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && inTerminal() {
@@ -176,6 +176,7 @@ func addCommand() *cobra.Command {
 		}}
 	c.Flags().StringVar(&o.Name, "name", "", "name for the machine here (default: asks, or takes that of the machine)")
 	c.Flags().StringVar(&o.Mode, "mode", "", "with a login: what this computer may do there: full, sandbox, host or read-only")
+	c.Flags().BoolVar(&o.SSH, "ssh", false, "with a login: stay on SSH, for where UDP doesn't get through")
 	c.Flags().IntVar(&o.Port, "port", 0, "with a login: port of SSH (default that of your SSH settings)")
 	jsonFlag(c, &asJSON)
 	return c
@@ -184,6 +185,7 @@ func addCommand() *cobra.Command {
 // addAny takes a code or a login. It asks for what is missing if there is somebody
 // to ask, which l says.
 func addAny(ctx context.Context, l *lines, text string, o client.InviteOptions) (string, error) {
+	login, port := "", 0
 	if client.IsDestination(text) {
 		if o.Name != "" { // before anything happens on the machine
 			if err := client.CheckNewName(o.Name); err != nil {
@@ -205,9 +207,9 @@ func addAny(ctx context.Context, l *lines, text string, o client.InviteOptions) 
 		if err != nil {
 			return "", err
 		}
-		text = code.String()
-	} else if o.Mode != "" || o.Port != 0 {
-		return "", errors.New("--mode and --port are for a login; a code has them in it already")
+		login, port, text = text, code.Port, code.String()
+	} else if o.Mode != "" || o.Port != 0 || o.SSH {
+		return "", errors.New("--mode, --port and --ssh are for a login; a code has them in it already")
 	}
 	if o.Name == "" && l != nil {
 		var err error
@@ -215,7 +217,11 @@ func addAny(ctx context.Context, l *lines, text string, o client.InviteOptions) 
 			return "", err
 		}
 	}
-	return client.AddMachine(ctx, text, o.Name)
+	name, err := client.AddMachine(ctx, text, o.Name)
+	if err != nil && login != "" && !o.SSH && proto.AsProblem(err).Code == proto.Unreachable {
+		return "", fmt.Errorf("hop runs on %[1]s now, but this computer can't reach it over UDP (%[2]w).\nOpen UDP port %[3]d in its firewall, or use SSH: hop add --ssh %[1]s", login, err, port)
+	}
+	return name, err
 }
 
 func listCommand() *cobra.Command {

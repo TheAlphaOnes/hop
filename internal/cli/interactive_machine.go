@@ -50,8 +50,8 @@ func guidedShare(ctx context.Context, l *lines) error {
 		}
 	}
 	n, err = l.choose("How should the other computer get in?", usual,
-		"Directly, over Tailscale or your network. Needs nothing else",
-		"Through the SSH server of this machine. Better on the open internet")
+		"Directly, over Tailscale or your network. Needs only hop, and a network that lets UDP through",
+		"Through the SSH server of this machine. For where UDP does not get through, or the open internet")
 	if err != nil {
 		return err
 	}
