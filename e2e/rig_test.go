@@ -222,7 +222,7 @@ func oneMoreRig(t *testing.T, direct bool) *rig {
 		r.server.Process.Kill()
 		r.server.Wait()
 		// It would stay for a minute, and keep the space of this program so long.
-		exec.Command("pkill", "-f", regexp.QuoteMeta("--home "+r.agent+" hold ")).Run()
+		exec.Command("pkill", "-f", regexp.QuoteMeta(r.bin)+" .* hold ").Run()
 		if t.Failed() {
 			b, _ := os.ReadFile(p("sshd.log"))
 			for line := range strings.Lines(string(b)) {

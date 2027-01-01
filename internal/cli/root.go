@@ -113,7 +113,9 @@ For any other machine: hop share --direct there, and hop add <code> here.`, Vers
 	root.AddCommand(&cobra.Command{Use: "git-remote", Hidden: true, Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error { return serveGit(args[1]) }})
 	root.AddCommand(&cobra.Command{Use: "hold", Hidden: true, Args: cobra.ExactArgs(3),
-		RunE: func(cmd *cobra.Command, args []string) error { return client.Hold(cmd.Context(), args[0], args[1], args[2]) }})
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return client.Hold(cmd.Context(), args[0], args[1], args[2])
+		}})
 	explainArguments(root)
 	return root
 }
